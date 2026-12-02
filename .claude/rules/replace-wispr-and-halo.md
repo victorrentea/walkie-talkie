@@ -332,6 +332,14 @@ will receive the input … [if it is] a hidden terminal … don't display the ar
   first word to the ⌘V. Every 0.2 s it reads the frontmost app's focused window
   (`TerminalBinding.focusedWindow(pid:)`, AX then the window server) and its caret
   (`TerminalBinding.caret(pid:in:)`), off main, one read in flight at a time.
+- **A plain sentence the auto-bind turned to the tab under the caret keeps both** (2026-12-02,
+  Victor: *"mi-a dispărut iarăși caretul în mijlocul dictării … a apărut inițial … doar apoi a
+  dispărut"*). 🔽 over Claude Code in Terminal → `bindClaudeInFront` → `retarget` cleared `pasteMode`
+  ~1 s in, so `atCaret` went false and the outline and the pin went with it (`🟧 focus frame off`
+  right after `📍 a plain dictation over Claude Code on ttysNNN`). `plainAutoBoundHere`
+  (`cleanSentence && cleanRedirected && cleanAutoBound`) counts as *at the caret* for the halo sync
+  while he talks and for `beginSettling` — display only, routing untouched. A gesture's redirect
+  clears `cleanAutoBound`, so 🔼 → / ⌘⌃B still take them down.
 - **Visible or nothing.** The window must be in the on-screen window list at the same frame (not
   minimised, not on another Space) and not wholly covered by layer-0 windows in front (9 × 9 sample
   grid); the caret must be on a screen and uncovered. Not visible → no outline and no heads.

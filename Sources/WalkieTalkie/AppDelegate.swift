@@ -4612,7 +4612,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // is. A **bound** sentence is settled too now that the relay inserts it
         // itself — the settle ends at `⚡ ring down: routed to …`, which is the
         // one line that says the wrap worked.
-        beginSettling(atCaret: latchedAtCaret)
+        beginSettling(atCaret: latchedAtCaret || plainAutoBoundHere)
         syncBorrowedGestures()
         overlay.setListening(false)
         // **The chip says the words are coming**, now that the ring no longer
@@ -4672,6 +4672,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A plain sentence, as the hand knows it: not redirected, or redirected
     /// only by the auto-bind.
     private var plainToTheHand: Bool { cleanSentence && (!cleanRedirected || cleanAutoBound) }
+
+    /// **A plain sentence the auto-bind turned still lands under the caret** (2026-12-02,
+    /// Victor: *"mi-a dispărut iarăși caretul în mijlocul dictării … a apărut inițial …
+    /// doar apoi a dispărut"*). `bindClaudeInFront` aims it at the tab that holds the
+    /// caret, so the outline and the red pin keep standing on that caret instead of
+    /// going ~1 s in (`🟧 focus frame off` at the auto-bind, 15:54:22). Display only:
+    /// routing still reads `pasteMode` / `latchedAtCaret`.
+    private var plainAutoBoundHere: Bool { cleanSentence && cleanRedirected && cleanAutoBound }
 
     /// **The terminal half of the same decision** — see `Message.target`. Set at
     /// the close, taken (and cleared) by `deliver`, which hands it to `send`; a
@@ -9274,6 +9282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // sentence unbound under him does not go to the caret (kept instead,
         // 2026-11-22), and the heads promise a caret.
         let atCaret = !foreignMic && (pasteMode
+            || (listening && plainAutoBoundHere)
             || (speculative && !listening)
             || (settling && settlingAtCaret))
         // **The heads stay up through the settle of a caret sentence**

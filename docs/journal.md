@@ -17481,3 +17481,16 @@ să se miște pe ecranul pe care am și mouse-ul, exact cum se mișcă și efect
   there with the usual 300 ms crossfade — the square's size is the screen's, so a move is a rebuild. The
   collapse and the landing stay where they were. Log `◯ caret halo: the pointer is on the W×H screen — Mosaic
   moves there`. The live caption band stays on the Retina.
+
+## 2026-12-02 — 📍 The pin stays when the auto-bind turns a plain sentence to the tab under the caret
+
+Victor: *"Am dictat la caret … și mi-a dispărut iarăși caretul în mijlocul dictării. În această sesiune a apărut
+inițial caretul acela roșu, doar apoi a dispărut."*
+
+- **What happened (relay.log 15:54:21–22):** 🔽 over Claude Code on ttys017, already bound. `🟧 focus frame on`,
+  then 1 s later `📍 a plain dictation over Claude Code on ttys017 — already bound, the words go there` →
+  `aimAtBoundTerminal` → `retarget` set `pasteMode = false` → `atCaret` false in `syncBorrowedGestures` →
+  `🟧 focus frame off`, the pin down. The words were going into the very tab the pin stood on.
+- **Fix:** `plainAutoBoundHere` (`cleanSentence && cleanRedirected && cleanAutoBound`) counts as at the caret for
+  the halo sync while listening and for `beginSettling`. Display only; the route is unchanged. A deliberate
+  redirect (🔼 →, ⌘⌃B, 🔼 ↑) clears `cleanAutoBound`, so those still take the pin down.
