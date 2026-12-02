@@ -7,6 +7,14 @@ import AppKit
 /// place every route reports a landing (bound terminal, caret, new session, ⚡
 /// question). Never for an `undelivered` prompt or a desk test route.
 ///
+/// **Thinner since 2026-12-02** (Victor: *"a less intense sound, shorter, thinner,
+/// quieter — it's a bit disturbing"*): Messages' own send swoop (`SentMessage.caf`,
+/// 0.49 s against Mail's 1.5 s) at volume 0.3 instead of Mail Sent at 0.5.
+///
+/// **At the caret only** (same day, Victor: *"only when I prompt or dictate at the
+/// caret … to understand when it was taken, sent"*): a terminal, a new session and
+/// a ⚡ question show their own landing; the caret shows none.
+///
 /// On unless the `sentWhoosh` default says off (no menu row yet).
 enum SentSound {
 
@@ -16,11 +24,11 @@ enum SentSound {
         UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
     }
 
-    static let path = "/System/Applications/Mail.app/Contents/Resources/Mail Sent.aiff"
+    static let path = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/SentMessage.caf"
 
     private static let sound: NSSound? = {
         guard let s = NSSound(contentsOfFile: path, byReference: true) else { return nil }
-        s.volume = 0.5
+        s.volume = 0.3
         return s
     }()
 

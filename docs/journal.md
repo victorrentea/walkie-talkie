@@ -17454,3 +17454,15 @@ actually shipped, delivered into the terminal, bound, caret or wherever it goes.
 place every route reports its landing: bound terminal, caret, new session, ⚡ question — plain
 dictations included. Not for an `undelivered` prompt, not for `via: test`. On unless the `sentWhoosh`
 default says off; no menu row yet. Log `📨 sent whoosh → <to>`.
+
+## 2026-12-02 — 📨 The sent sound is Messages' swoop, quieter
+
+Victor: *"instead of the whoosh when you deliver, put a less intense sound — shorter, thinner, quieter;
+it's a bit disturbing."* `SentSound` now plays the system's `SentMessage.caf` (Messages' send swoop,
+0.49 s, from `CoreAudio.component/…/SystemSounds/system/`) at volume 0.3, instead of Mail's *Mail Sent*
+(1.5 s with its tail) at 0.5. Supersedes the sound and volume of 2026-11-27; the trigger is unchanged.
+
+**At the caret only** (same morning, Victor: *"I want this sound only when I prompt or dictate at the caret —
+only then, to understand when it was taken, sent"*). `recordDelivery` plays it for `to == "caret"` alone —
+the caret prompt (🔼) and the plain dictation (🔽) at the caret. A bound terminal, a new session and a ⚡
+question are silent: each shows its own landing.
