@@ -15,13 +15,14 @@ import AppKit
 /// caret … to understand when it was taken, sent"*): a terminal, a new session and
 /// a ⚡ question show their own landing; the caret shows none.
 ///
-/// On unless the `sentWhoosh` default says off (no menu row yet).
+/// **Off by default since 2026-12-02** (Victor: *"scoate cu totul sunetul pentru
+/// moment"*): plays only when the `sentWhoosh` default is set to true.
 enum SentSound {
 
     static let defaultsKey = "sentWhoosh"
 
     static var isOn: Bool {
-        UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
+        UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? false
     }
 
     static let path = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/SentMessage.caf"

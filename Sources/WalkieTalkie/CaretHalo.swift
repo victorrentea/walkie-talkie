@@ -717,9 +717,14 @@ final class CaretHalo {
     /// with the pointer elsewhere, the puzzle has no place to start from there
     /// and sits in the Retina's middle like Stars. No built-in display (lid
     /// shut): the pointer's screen, as before.
+    ///
+    /// **Superseded 2026-12-02: the pointer's screen, and it follows the pointer
+    /// there** (Victor: *"când promptez / dictez la caret, puzzle-ul să se miște pe
+    /// ecranul pe care am și mouse-ul, exact cum se mișcă și efectul de edge"*) —
+    /// `follow` moves it with the edge's `ScreenFollow` dwell.
     private func anchoredFrame() -> NSRect? {
         let mouse = NSEvent.mouseLocation
-        let f = (Self.retina ?? NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]).frame
+        let f = Self.pointerScreenFrame()
         // The question mark is the screen itself, not a square on it.
         if drawn == .questionMark { return f }
         guard let preset = drawn.preset else { return nil }
@@ -731,6 +736,18 @@ final class CaretHalo {
         }
         return NSRect(x: place(mouse.x, f.minX, f.width).rounded(), y: place(mouse.y, f.minY, f.height).rounded(), width: s, height: s)
     }
+
+    /// The screen under the pointer (the main one if it is on none).
+    static func pointerScreenFrame() -> NSRect {
+        EdgeDust.screen(under: NSEvent.mouseLocation, of: NSScreen.screens.map(\.frame))
+            ?? (NSScreen.main ?? NSScreen.screens[0]).frame
+    }
+
+    /// The screen an `anchored` dress was placed on this sentence, and the dwell
+    /// that moves it to the pointer's (2026-12-02, the edge's own rule).
+    private var anchorScreen: NSRect?
+    private var screenFollow = EdgeDust.ScreenFollow()
+    private var screenRecheck = false
 
     /// The built-in display, if the lid is open.
     static var retina: NSScreen? {
@@ -2356,9 +2373,12 @@ final class CaretHalo {
         if !rewinding { fadeAim = nil }
         if drawn.isAnchored, let a = anchoredFrame() {
             anchor = a
+            anchorScreen = Self.pointerScreenFrame()
+            screenFollow = EdgeDust.ScreenFollow()
             panel.setFrameOrigin(a.origin)
         } else {
             anchor = nil
+            anchorScreen = nil
         }
         aimEffectAtPointer()
         CATransaction.begin()
@@ -3043,6 +3063,24 @@ final class CaretHalo {
         // the caret (`headsAt`, 2026-10-13).
         // An `anchored` preset's square stays where `show` put it; only the arrow rides the pointer.
         if drawn.isAnchored, anchor != nil {
+            // **To the pointer's screen, after the edge's dwell** (2026-12-02) — only
+            // while he speaks; the collapse and the landing stay where they are.
+            if live, let shown = anchorScreen {
+                let pointer = Self.pointerScreenFrame()
+                if screenFollow.step(shown: shown, pointer: pointer, now: CFAbsoluteTimeGetCurrent()) != nil {
+                    Log.info("◯ caret halo: the pointer is on the \(Int(pointer.width))×\(Int(pointer.height)) screen — \(drawn.rawValue) moves there")
+                    rebuild()
+                    return
+                }
+                // A pointer that stops just past the seam sends no more events.
+                if screenFollow.candidate != nil, !screenRecheck {
+                    screenRecheck = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + EdgeDust.ScreenFollow.dwell + 0.05) { [weak self] in
+                        self?.screenRecheck = false
+                        self?.follow()
+                    }
+                }
+            }
             placeHeads()
             return
         }
@@ -4136,7 +4174,8 @@ final class CaretHalo {
         } else if let preset = drawn.preset, let host = Self.engineHost(preset: preset,
                                                               // a trail's panel is the screen; its square is the preset's
                                                               side: drawn.hasTrail ? (max(frame.width, frame.height) * preset.scale).rounded() : frame.width,
-                                                              screen: ((preset.anchored ? Self.retina : nil) ?? NSScreen.screens.first { NSMouseInRect(aim, $0.frame, false) } ?? NSScreen.main)?.frame.size ?? frame.size) {
+                                                              screen: preset.anchored ? Self.pointerScreenFrame().size
+                                                                  : (NSScreen.screens.first { NSMouseInRect(aim, $0.frame, false) } ?? NSScreen.main)?.frame.size ?? frame.size) {
             // **The engine, in its own page** (`MilkDropHalo`) or natively
             // (`ProjectMHalo`, `HaloEngine.current`). The square follows the
             // pointer as a window (`follow`).

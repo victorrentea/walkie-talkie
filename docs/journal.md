@@ -17466,3 +17466,18 @@ it's a bit disturbing."* `SentSound` now plays the system's `SentMessage.caf` (M
 only then, to understand when it was taken, sent"*). `recordDelivery` plays it for `to == "caret"` alone —
 the caret prompt (🔼) and the plain dictation (🔽) at the caret. A bound terminal, a new session and a ⚡
 question are silent: each shows its own landing.
+
+## 2026-12-02 — 🔇 The sent sound off; the puzzle follows the pointer's screen
+
+Victor: *"scoate cu totul sunetul pentru moment … și fă grijă că atunci când promptez, dictez la caret, puzzle-ul
+să se miște pe ecranul pe care am și mouse-ul, exact cum se mișcă și efectul de edge."*
+
+- **`SentSound` is off by default** — the code stays; `defaults write ro.victorrentea.wispr-relay sentWhoosh
+  -bool true` brings the caret swoop back.
+- **The anchored dresses (Mosaic — the puzzle —, Sparks, the ❓) are placed on the pointer's screen and follow
+  it.** Supersedes *Stars and the puzzle always on the Retina (2026-10-05)*. `CaretHalo.anchoredFrame` reads
+  `pointerScreenFrame()`; `follow`, while the microphone is open, runs the edge's `EdgeDust.ScreenFollow`
+  (0.3 s dwell on another screen, a re-check when the pointer stops past the seam) and `rebuild`s the panel
+  there with the usual 300 ms crossfade — the square's size is the screen's, so a move is a rebuild. The
+  collapse and the landing stay where they were. Log `◯ caret halo: the pointer is on the W×H screen — Mosaic
+  moves there`. The live caption band stays on the Retina.
