@@ -737,6 +737,9 @@ final class ProjectMHalo: NSView, HaloWebHost {
                 let cycle = floor(t / 3), inCycle = t - cycle * 3
                 t = cycle * 1.5 + min(inCycle, 1.5)
             }
+            // `WT_PM_ORBIT=fast`: four times the pace — a flick, ~2 screen widths
+            // a second, the sweep that left beads (2026-12-02)
+            if ProcessInfo.processInfo.environment["WT_PM_ORBIT"] == "fast" { t *= 4 }
             let w = Double(screen.width * Self.renderScale), h = Double(screen.height * Self.renderScale)
             pmh_set_pointer(r, Float(w / 2 + w * 0.32 * sin(t * 1.3)), Float(h / 2 + h * 0.3 * sin(t * 2.6)))
         }

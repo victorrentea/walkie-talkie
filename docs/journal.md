@@ -17521,3 +17521,26 @@ it read the contents of the mail thread? I'd like it to"*, then *"build it and l
   `POST /test/editor-context {"app": "<bundle id>"}` shows it without asking the model.
 - Not measured: whether it fixes more words than it harms over many sentences (the 2026-11-21 eval's *talk
   before* arm — text, not a picture — cut Sonnet's harms 14 → 6, the nearest evidence).
+
+## 💨 The pointer's dust draws its stroke as a line, not a knot per frame (2026-12-02)
+
+Victor: *"the dust effect, if I move my mouse quite fast, it somehow lags or does a very strange
+effect sometimes. It clips somehow … but sometimes it's visible even at a lower speed."*
+
+- **Cause 1 — one splat per frame.** `render_pure_fluid` splatted the whole frame's move (push and
+  dye) at the pointer's new spot, once per 1/30 s. The page Smoke copies splats every mousemove (~60/s);
+  here a fast sweep put all its momentum into one point, which the vorticity confinement wound into a
+  **curled knot at the head** (seen on the engine's own frames at 4× the orbit's pace). Now the move is
+  cut into splats ≤ 0.6σ apart along the segment (σ = √radius in the shader's units, ≤ 32 per frame),
+  push **and** dye shared out — the frame puts in exactly the momentum and ink it did before.
+  A first pass gave the dye the page's 60-a-second rate: 2.2× the ink on a fast sweep (mean alpha
+  2.79 → 6.12), too opaque against 2026-10-04's ask, so it was dropped.
+- **Cause 2 — the cubed speed was noisy.** The motion weight (`motionKnee`, s³/(s³+k³)) read the
+  frame's move over a nominal 1/30 s; mouse events and the strict timer are not in step and a late
+  frame read as double speed → ×8 in push and dye: pulsing at moderate pace. Now the move is over the
+  frame's real time (`steady_clock`, clamped 0.5…4 frames) and smoothed over ~50 ms (`strokeSpeed`,
+  zeroed by `pmh_reset_trail` / `pmh_lift_pointer`).
+- Measured offscreen (`WT_PM_ORBIT=fast`, new: the figure-eight ×4, ~2 screen widths/s; empty
+  preferences, `WT_PM_SHOOT` 3–8 s): mean alpha 2.79 → 3.25, p99.5 28 → 36, the heads smooth tapers
+  instead of knots. Applies to every pure fluid (modes 3–6) and the corner's Dust wheel. **Not yet seen
+  by his hand on the real pointer.**

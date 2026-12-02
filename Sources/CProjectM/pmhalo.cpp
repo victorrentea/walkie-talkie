@@ -339,6 +339,10 @@ struct pmh {
     float seconds = 0.6f, lag = 0.06f;
     bool havePointer = false, fresh = true;
     float tx = 0, ty = 0, sx = 0, sy = 0;
+    // the pointer's stroke (2026-12-02): the wall clock of the last fluid frame,
+    // and the pointer's speed smoothed over ~3 frames — see `render_pure_fluid`
+    std::chrono::steady_clock::time_point strokeAt{}; bool strokeClock = false;
+    float strokeSpeed = 0.f;
     GLuint dyeProg = 0;
     // fluid
     int vw = 0, vh = 0;
@@ -661,10 +665,10 @@ void pmh_set_pointer(pmh* h, float x, float y) {
     if (!h->havePointer) { h->sx = x; h->sy = y; h->havePointer = true; }
 }
 
-void pmh_reset_trail(pmh* h) { h->fresh = true; h->havePointer = false; }
+void pmh_reset_trail(pmh* h) { h->fresh = true; h->havePointer = false; h->strokeSpeed = 0; h->strokeClock = false; }
 // The pointer lifted off the canvas: the next `pmh_set_pointer` puts it down with
 // no move from where it was (a jump would splat as a fast stroke). The fluid stays.
-void pmh_lift_pointer(pmh* h) { h->havePointer = false; }
+void pmh_lift_pointer(pmh* h) { h->havePointer = false; h->strokeSpeed = 0; }
 
 void pmh_output_size(pmh* h, int* w, int* hgt) { *w = h->ow; *hgt = h->oh; }
 
@@ -962,24 +966,53 @@ IOSurfaceRef render_pure_fluid(pmh* h, const Look& L) {
         float hh = (float)std::rand() / RAND_MAX;
         h->cr = hue_channel(hh, 5) * L.gain; h->cg = hue_channel(hh, 3) * L.gain; h->cb = hue_channel(hh, 1) * L.gain;
     }
+    // **The stroke is a line, not a dot per frame** (2026-12-02, Victor: *"the dust
+    // effect, if I move my mouse quite fast, it somehow lags or does a very strange
+    // effect … it clips … sometimes it's visible even at a lower speed"*). Two
+    // causes. (1) One splat per frame at 30 fps: a sweep of 60+ pt between frames
+    // left beads ~2σ apart — the page this copies splats every mousemove, ~60 a
+    // second. Now the move is cut into splats no further apart than 0.6σ along
+    // the segment, push and dye both shared out — the frame puts in exactly the
+    // momentum and the ink it did before, only along the stroke instead of in
+    // one knot at its end (the page's 60-a-second dye measured 2.2× the ink on
+    // a fast sweep: too opaque, against 2026-10-04's ask). (2) The speed the cube weighs
+    // was the frame's move over a *nominal* 1/30 s: mouse events and this timer
+    // are not in step, a late frame read as twice the speed, and s³ turned that
+    // into ×8 bursts of push and dye — the pulsing even at a moderate pace. Now
+    // it is the move over the frame's real time (clamped), smoothed over ~50 ms.
+    const auto now = std::chrono::steady_clock::now();
+    float realDt = dt;
+    if (h->strokeClock) realDt = std::min(4.f * dt, std::max(0.5f * dt, std::chrono::duration<float>(now - h->strokeAt).count()));
+    h->strokeAt = now; h->strokeClock = true;
     float ax = h->sx, ay = h->sy;
     if (h->havePointer) {
         float a = h->lag > 0 ? 1.f - std::exp(-dt / h->lag) : 1.f;
         h->sx += (h->tx - h->sx) * a; h->sy += (h->ty - h->sy) * a;
         float dx = (h->sx - ax) / h->ow, dy = (h->sy - ay) / h->oh;
+        float aspect = (float)h->ow / h->oh;
+        const float sp = std::hypot(dx, dy / aspect) / realDt;
+        h->strokeSpeed += (sp - h->strokeSpeed) * (1.f - std::exp(-realDt / 0.05f));
         if (std::fabs(dx) + std::fabs(dy) > 1e-5f) {
             if (L.palette == 2) h->colorTimer += 1.f;
-            float aspect = (float)h->ow / h->oh;
             float radius = L.radius * (L.radiusByAspect && aspect > 1 ? aspect : 1.f);
-            float x = h->sx / h->ow, y = h->sy / h->oh;
             float ddy = L.deltaByAspect && aspect > 1 ? dy / aspect : dy;
             float g = 1.f, push = 1.f;
             if (L.motionKnee > 0) {
-                const float sp = std::hypot(dx, dy / aspect) / dt, s3 = sp * sp * sp, k3 = L.motionKnee * L.motionKnee * L.motionKnee;
+                const float s = h->strokeSpeed, s3 = s * s * s, k3 = L.motionKnee * L.motionKnee * L.motionKnee;
                 g = s3 / (s3 + k3); push = g * L.motionBoost;
             }
-            splat(h, h->vel, h->vc, h->vw, h->vh, x, y, dx * L.force * push, ddy * L.force * push, 0, radius);
-            splat(h, h->dye, h->dc, h->dw, h->dh, x, y, h->cr * g, h->cg * g, h->cb * g, radius);
+            // the splat's σ in the shader's units (x scaled by the aspect), and
+            // the move in the same units
+            const float sigma = std::sqrt(std::max(radius, 1e-6f));
+            const float len = std::hypot(dx * aspect, dy);
+            const int n = std::min(32, std::max(1, (int)std::ceil(len / (0.6f * sigma))));
+            const float share = 1.f / n, ink = g * share;
+            for (int i = 1; i <= n; ++i) {
+                const float t = (float)i / n;
+                const float x = (ax + (h->sx - ax) * t) / h->ow, y = (ay + (h->sy - ay) * t) / h->oh;
+                splat(h, h->vel, h->vc, h->vw, h->vh, x, y, dx * share * L.force * push, ddy * share * L.force * push, 0, radius);
+                splat(h, h->dye, h->dc, h->dw, h->dh, x, y, h->cr * ink, h->cg * ink, h->cb * ink, radius);
+            }
         }
     }
     if (L.puffs) voice_puffs(h, L, dt);
