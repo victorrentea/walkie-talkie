@@ -17494,3 +17494,30 @@ inițial caretul acela roșu, doar apoi a dispărut."*
 - **Fix:** `plainAutoBoundHere` (`cleanSentence && cleanRedirected && cleanAutoBound`) counts as at the caret for
   the halo sync while listening and for `beginSettling`. Display only; the route is unchanged. A deliberate
   redirect (🔼 →, ⌘⌃B, 🔼 ↑) clears `cleanAutoBound`, so those still take the pin down.
+
+## 2026-12-02 — ✍️ The Redactor reads the conversation above the field
+
+Victor, replying to a Gmail thread at 18:25: *"I'm curious if it read the entire email thread above … would
+it read the contents of the mail thread? I'd like it to"*, then *"build it and log the full message"*, and
+*"does this ever work on WhatsApp [desktop] as well, to get the past messages in that thread?"*
+
+- **What it had at 18:25** (`relay.log`): `0 before / 102 after the caret, 50 names, a URL`. The caret sat at
+  the top of the reply box, the 102 after it were his signature; Gmail folds the quoted thread behind `•••`,
+  outside the field. The 50 names came from the breadth-first walk from the window's top, which spends its
+  400 elements / 150 ms on ~60 tab titles and the inbox list first — the thread never reached the model.
+- **`textAbove`**: from the focused element up to the `AXWebArea` (or the window), the siblings *before* it at
+  each level, nearest first, in reading order. Text = `AXStaticText` values, leaf values (WhatsApp's messages
+  are leaf `AXButton`s whose value is `message, <text>, <time>, Received from <name>`), descriptions of
+  non-button leaves. → `<text_above>`, ≤ 2000 chars nearest the field, 0.2 s / 3000 elements of its own.
+- **Measured, first cut** (caret in the reply box / the typing bar): Gmail 2000 chars in 177 ms, but only the
+  last ~900 were the thread — the rest the inbox list's senders; WhatsApp 2000 in 116 ms, the open chat
+  preceded by the other chats' last messages. **Climb stops after a level that brought ≥ 400 chars**
+  (`aboveEnough`): Gmail 783 chars / 72 ms, the thread alone; WhatsApp 2000 / 122 ms, the Eurotenda chat alone.
+- **Prompt**: `<text_above>` is in the spelling list, plus one rule — use it to spell what was said and to know
+  what the reply is about, nothing more. Checked with Sonnet against the WhatsApp chat (9165 / 10078 euro in
+  it): `nine thousand euro no actually ten thousand` → `10,000 euro`; `victor renteya consulting` →
+  `Victor Rentea Consulting`; 1.1–1.6 s.
+- **The whole message is logged** — `✍️ editor: message — …`, one line, `⏎` for its line breaks.
+  `POST /test/editor-context {"app": "<bundle id>"}` shows it without asking the model.
+- Not measured: whether it fixes more words than it harms over many sentences (the 2026-11-21 eval's *talk
+  before* arm — text, not a picture — cut Sonnet's harms 14 → 6, the nearest evidence).

@@ -746,6 +746,18 @@ he hesitated**; what the agent does about it lives in CLAUDE.md, not in the tag.
   focused window's tree, **the page's `AXURL`** (its `AXWebArea`), and **in VS Code / Cursor /
   Windsurf / IntelliJ the file names on screen** (`fileNames`, ≤ 30). Nothing from a secure field or a
   password manager. Never a screenshot.
+- **`<text_above>`: the conversation above the field** (2026-12-02, Victor: *"would it read the contents
+  of the mail thread? I'd like it to"*). `textAbove` climbs from the focused element to the page
+  (`AXWebArea`) or the window and reads, at each level, the siblings *before* it, nearest first: in Gmail
+  the open thread above the reply box, in WhatsApp desktop the chat above the typing bar (its messages are
+  leaf buttons whose `AXValue` is the message). ≤ 2000 chars, the part nearest the field kept;
+  own budget 0.2 s / 3000 elements; **the climb stops after a level that brought ≥ 400 chars**
+  (`aboveEnough`) — one level more read the whole inbox list / every other chat (measured: Gmail 783 chars,
+  72 ms; WhatsApp 2000, 122 ms). Bare buttons' labels are left out. The prompt allows it for spelling and
+  for knowing what the reply is about, never for copying (Sonnet kept `nine… no, ten thousand` → `10,000`
+  with 9165/10078 euro in the chat).
+  **Why the names walk could not do it**: it starts at the window's top and spends its 400 elements on
+  ~60 tab titles and the inbox list (18:25 that day: `0 before / 102 after, 50 names` — the thread never in).
 - **His vocabulary and name with every sentence** (Wispr sends ~50 dictionary words, starred first,
   and the account's first/last name): `~/.walkie-talkie/vocabulary.txt`, one term a line, `heard →
   written` for a replacement, re-read on change — seeded 2026-10-22 from his Wispr dictionary (own and
@@ -767,7 +779,8 @@ he hesitated**; what the agent does about it lives in CLAUDE.md, not in the tag.
   niciun caz"* — the subscription stays). A session silent 30 s is replaced. **Budget 4 s**
   (`WT_EDITOR_BUDGET`): past it the raw words go and the late edit is only logged. An edit of the wrong
   shape (empty, a tag echoed, a length an answer would have) is refused (`acceptable`).
-- Log: `✍️ editor: context …`, `✍️ editor: «raw» → «edited» in N ms`.
+- Log: `✍️ editor: context … N above the field …`, **`✍️ editor: message — …` = the whole message the model
+  gets, one line, line breaks as `⏎`** (2026-12-02), `✍️ editor: «raw» → «edited» in N ms`.
 - **Haiku copies the screen** (measured 2026-10-22, 21:40): with `in ziua doi, nu în ziua trei` on
   screen above the caret, the dictation `în ziua doi nu de fapt în ziua trei` came back inverted
   2 runs in 3, even with the rule *never copy words … that were not spoken*; Sonnet (low effort) got it

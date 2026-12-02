@@ -48,6 +48,29 @@ final class DictationEditorTests: XCTestCase {
         XCTAssertEqual(DictationEditor.message("x", nil), "<dictation>x</dictation>")
     }
 
+    func testTheTextAboveTheFieldGoesInItsOwnTagBeforeTheDictation() {
+        var c = DictationEditor.Context(app: "Google Chrome", window: nil)
+        c.above = "Atindrita Biswal: the budget is 5000 EUR all inclusive"
+        let m = DictationEditor.message("is VAT included", c)
+        XCTAssertTrue(m.contains("<text_above>Atindrita Biswal: the budget is 5000 EUR all inclusive</text_above>\n"))
+        XCTAssertTrue(m.hasSuffix("<dictation>is VAT included</dictation>"))
+        XCTAssertFalse(DictationEditor.message("x", DictationEditor.Context(app: "Notes", window: nil)).contains("<text_above>"))
+    }
+
+    func testTheTextAboveIsOneLineWithoutRepeatsOrDirectionMarks() {
+        XCTAssertEqual(DictationEditor.joinedText(["\u{200E}Chats", "Hello  \n there", "Hello there", "", "Bye"]),
+                       "Chats Hello there Bye")
+    }
+
+    func testTheWholeMessageIsLoggedOnOneLine() {
+        XCTAssertEqual(DictationEditor.oneLine("<a>x</a>\n<dictation>y</dictation>"), "<a>x</a> ⏎ <dictation>y</dictation>")
+    }
+
+    func testTheSystemPromptNamesTheTextAboveAsSpellingOnly() {
+        XCTAssertTrue(DictationEditor.systemPrompt.contains("<text_above> is what the screen shows above the field"))
+        XCTAssertTrue(DictationEditor.systemPrompt.contains("never copy words"))
+    }
+
     func testFileNamesAreDottedWordsWithAShortExtensionNotAddresses() {
         let files = DictationEditor.fileNames(in: [
             "OwnerController.java ● relay-restart.sh docs/journal.md",

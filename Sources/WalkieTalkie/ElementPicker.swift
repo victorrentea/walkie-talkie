@@ -1335,6 +1335,25 @@ final class ElementPicker {
                 }
             }
 
+        // **What the ✍️ Redactor would be told, without asking it** (2026-12-02):
+        // `{"app": "<bundle id>", "words": "…"}` → the context read from that app's
+        // focused field (the front app when no `app`) and the whole message.
+        case ("POST", "/test/editor-context"):
+            let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+            let words = body["words"] as? String ?? "(the dictation)"
+            let pid = (body["app"] as? String).flatMap {
+                NSRunningApplication.runningApplications(withBundleIdentifier: $0).first?.processIdentifier
+            }
+            if body["app"] != nil, pid == nil { return respond(conn, 404, ["ok": false, "error": "app not running"]) }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let c = DictationEditor.readContext(pid: pid)
+                let message = DictationEditor.message(words, c, vocabulary: DictationEditor.vocabulary(),
+                                                      user: DictationEditor.userName)
+                DispatchQueue.main.async { self?.respond(conn, 200, ["ok": true, "read": c != nil, "app": c?.app ?? "",
+                                          "above": c?.above ?? "", "aboveChars": c?.above.count ?? 0,
+                                          "readMs": c?.readMs ?? 0, "message": message]) }
+            }
+
         case ("POST", "/test/type-in"):
             let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
             guard let hook = onTestTypeIn else { return respond(conn, 503, ["ok": false, "error": "no handler"]) }
