@@ -1036,8 +1036,8 @@ fade out foarte repede, după ce dictarea s-a injectat cu succes. În timp cât 
   circunferință … dacă la orice moment se întrerupe … nu faci fade out, ci pur și simplu nu mai continui
   mișcarea"*): a fresh show is `collapse` backwards — no alpha fade, the ring's radius 0 → full over
   `collapseTime` (smoothstep), the stamp ×2 → ×1 (`startCircling(grow:)`). `cut` on the dust: the
-  stamp stands where it is, fed silence, for `dieOut`, then out (0.2 s for leftovers); other dresses
-  still go at once.
+  stamp stands where it is, fed silence, fading over `dieOut` (see the 2026-12-04 bullet below); other
+  dresses still go at once.
 - **The cancel's "no wheel" mark lasts 2 s** (2026-11-22): a cancel that opened no settle left `CornerTunnel.cancelled`
   up and the next sentence drew the atom instead of the Dust wheel; `cancelledAt` + `cancelSettleWindow`.
 - **No corner wheel for a cancelled sentence** (2026-11-21, Victor: *"if I cancel a dictation, there
@@ -1054,6 +1054,15 @@ fade out foarte repede, după ce dictarea s-a injectat cu succes. În timp cât 
   ring, at the angle it had. **The collapse waits `collapseGrace` 0.3 s, still circling** — the
   settle's end and the atom's hold come ms apart, and a collapse begun between them drew two comets
   (same evening: *"apar de două ori"*). The tunnel dress keeps its `fadeOut`.
+- **⚠️ …and the dying-out is a slow fade with no cut at the end** (2026-12-04, Victor: *"se oprește
+  din învârtire, face un pic de difuzie fumului. Dar apoi … un fade foarte rapid, ori pur și simplu îl
+  dispare cu totul. Trebuie să facă fade natural cât mai lent până dispare cu totul de la sine"*).
+  Supersedes *`dieOut` 1.6 s, then 0.2 s* above: the dye dissipates at `fade` 0.9/s (≈ e^−0.9t), so
+  ~20 % of it was still there when the 0.2 s fade cut it. Now `CornerTunnel.dieOut(_:_:after:)` — for
+  the collapse (from the moment the stamp reaches the centre) and for `cut` — fades the panel's alpha
+  over `dieOut` **3.5 s**, eased in (`controlPoints 0.5, 0, 0.9, 0.7`), and the dye dissipates at a third of
+  its 0.9/s meanwhile (`dieOutFade`) — at 0.9/s it was gone in ~2.5 s on screen, before the alpha moved.
+  A `show` meanwhile animates the alpha back and restores the dissipation.
 - **The pointer's own smoke is the wheel — one unbroken movement** (2026-11-16, third pass: *"dustul
   care vine de la mouse trebuie să devină mai mic și mai intens pentru a da senzația că chiar el
   începe să se învârtă. ideal chiar acel smoke să se învârtă pe bune … ca o animație continuă"*).

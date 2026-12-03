@@ -159,10 +159,21 @@ final class CornerTunnel {
     /// over `collapseTime` the ring tightens to nothing (smoothstep), turning faster as it
     /// does, while the stamp grows to twice its size; then it stands still on the centre,
     /// fed silence, and the smoke's own dissipation takes it over `dieOut` before the
-    /// panel goes (a last 0.2 s fade only for what is left).
+    /// panel goes.
+    ///
+    /// **…and it dies out slowly, with no cut at the end** (2026-12-04, Victor: *"se oprește
+    /// din învârtire, face un pic de difuzie fumului. Dar apoi … un fade foarte rapid, ori pur
+    /// și simplu îl dispare cu totul. Trebuie să facă fade natural cât mai lent până dispare cu
+    /// totul de la sine"*). The dye dissipates at `fade` 0.9/s (≈ e^−0.9t): after the old 1.6 s
+    /// ~20 % of it was still on screen, and the 0.2 s fade that followed was the cut he saw.
+    /// Now the dye dissipates at a third of that while it dies out (`dieOutFade`), and the
+    /// panel's alpha falls over the whole `dieOut`, 3.5 s, eased in — it hardly moves while the
+    /// smoke is still spreading, and takes the last of it to 0, so nothing is left to cut.
     static let collapseTime: TimeInterval = 0.7
     static let collapseGrace: TimeInterval = 0.3
-    static let dieOut: TimeInterval = 1.6
+    static let dieOut: TimeInterval = 3.5
+    /// The dye's dissipation while it dies out, as a share of its own (0.9/s → 0.3/s).
+    static let dieOutFade: Float = 1.0 / 3
     /// The ring has reached its centre: the voice stops feeding it.
     private var quiet = false
     /// `cut` was called: this sentence's settle draws nothing (cleared at its end).
@@ -264,7 +275,7 @@ final class CornerTunnel {
     /// A cancel. **The dust stops where it is and dies out by itself** (2026-11-21, Victor:
     /// *"dacă la orice moment se întrerupe … nu faci fade out, ci pur și simplu nu mai continui
     /// mișcarea, pentru că animația de Dust se va opri singură"*): the stamp stands still, fed
-    /// silence, for `dieOut`; any other dress is off the screen in this call, no fade.
+    /// silence, fading over `dieOut`; any other dress is off the screen in this call, no fade.
     func cut() {
         // **And it does not come up for the cancel's own short settle** (2026-11-21, Victor:
         // *"if I cancel a dictation, there should be no spinning wheel in the left corner top"*):
@@ -281,19 +292,7 @@ final class CornerTunnel {
             circling = false
             quiet = true
             Log.info("🌀 the corner's dust stops where it is — the sentence was cancelled; it dies out by itself")
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.dieOut) { [weak self] in
-                guard let self, self.turn == mine else { return }
-                NSAnimationContext.runAnimationGroup({ ctx in
-                    ctx.duration = 0.2
-                    p.animator().alphaValue = 0
-                }, completionHandler: { [weak self] in
-                    guard let self, self.turn == mine else { return }
-                    p.orderOut(nil)
-                    self.feedTimer?.invalidate(); self.feedTimer = nil
-                    self.host?.stop()
-                    self.running = false
-                })
-            }
+            dieOut(p, mine)
             return
         }
         panel?.alphaValue = 0
@@ -446,6 +445,7 @@ final class CornerTunnel {
             if resume { pathTimer?.invalidate(); pathTimer = nil; startCircling(keepPhase: true) }
             quiet = false
             host?.setFluid(Int32(PMH_FLUID_RADIUS), Self.dustKnobs[Int32(PMH_FLUID_RADIUS)] ?? 0.003)
+            host?.setFluid(Int32(PMH_FLUID_FADE), Self.dustKnobs[Int32(PMH_FLUID_FADE)] ?? 0.9)
         }
         if built == .dust, pathTimer == nil { startCircling(grow: fresh) }
         if !running { host?.start(); running = true }
@@ -509,13 +509,26 @@ final class CornerTunnel {
         }
         pathTimer = t
         RunLoop.main.add(t, forMode: .common)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.collapseTime + Self.dieOut) { [weak self] in
-            guard let self, self.turn == hiding else { return }
+        dieOut(p, hiding, after: Self.collapseTime)
+    }
+
+    /// The stamp stands still, fed silence: the smoke spreads and thins by itself while the
+    /// panel's alpha falls over `dieOut`, eased in, to nothing — no last cut. A `show` in the
+    /// meantime animates the alpha back (its 0.15 s fade-in overrides this one) and `turn`
+    /// keeps the completion from ordering out a wheel that is up again.
+    private func dieOut(_ p: NSPanel, _ generation: Int, after delay: TimeInterval = 0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.turn == generation else { return }
+            // The smoke lingers: at its everyday 0.9/s it was gone in ~2.5 s (measured on the
+            // screen, 2026-12-04), before the alpha had moved. `show` puts it back.
+            let fade = Self.dustKnobs[Int32(PMH_FLUID_FADE)] ?? 0.9
+            self.host?.setFluid(Int32(PMH_FLUID_FADE), fade * Self.dieOutFade)
             NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.2
+                ctx.duration = Self.dieOut
+                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.9, 0.7)
                 p.animator().alphaValue = 0
             }, completionHandler: { [weak self] in
-                guard let self, self.turn == hiding else { return }
+                guard let self, self.turn == generation else { return }
                 p.orderOut(nil)
                 self.feedTimer?.invalidate(); self.feedTimer = nil
                 self.pathTimer?.invalidate(); self.pathTimer = nil
