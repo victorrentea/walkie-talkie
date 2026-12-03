@@ -28,22 +28,41 @@ import AppKit
 /// fac gestul de tras în dreapta"*) — `.questions`: the same grains drifting
 /// right, and over them `marks` ❓, each popping up at its own moment (a small
 /// overshoot), then riding right and up with the grains, fading, `askSeconds`.
+///
+/// **The ❓ are the left edge's, and the pop-up turns into them** (2026-12-03, Victor:
+/// *"nu niște semne de întrebare roșii, ci același semn al întrebării … din efectul de
+/// edge din partea stângă … să se transforme panelul în semne de întrebare, cumva să se
+/// dizolve în semne de întrebare"*): the red emoji is gone. The grains shrink where they
+/// are while dots in the edge's palette leave from them and gather into question marks
+/// drawn like `EdgeDustV7`'s (`v7_qmark`, its five cuts, upright), which drift right and
+/// lose their dots one by one, as the edge's marks do.
+///
+/// **A session's pop-up goes in TV snow** (2026-12-03, Victor: *"panelul să dispară într-un
+/// efect de dizolvare … purici albi și negri, ca un televizor vechi când pierde semnalul
+/// … să meargă cu sunetul de inițierea unei noi conversații bound"*) — `.snow`: the
+/// picture tears in horizontal lines, snow comes up over it, flickers and goes, ~0.65 s —
+/// the length of the bound start's radio squelch (`StartChime.boundFile`, 0.15 s silence
+/// + 0.26 s hiss), which plays as the microphone opens right after.
 final class ReplyBurst {
     enum Style {
         /// 🔼 →: grains drift off to the right.
         case dissolve
         /// ☠️: shards blown out from this point (pop-up points, bottom-left origin).
         case explode(from: CGPoint)
-        /// 🔼 → over a ⚡ answer (a follow-up): the grains, and ❓ over them.
+        /// 🔼 → over a ⚡ answer (a follow-up): the pop-up turns into the edge's question marks.
         case questions
+        /// 🔼 → over a session's pop-up (an answer to the agent): an old TV losing its signal.
+        case snow
     }
 
     static let seconds = 0.75
     static let blastSeconds = 0.9
-    static let askSeconds = 1.0
-    /// How many ❓, and their size range (points).
-    static let marks = 12
-    static let markSide: ClosedRange<CGFloat> = 18...38
+    static let askSeconds = 1.45
+    static let snowSeconds = 0.65
+    /// How far a torn line of `.snow` slides sideways, at most (points).
+    static let tear: CGFloat = 16
+    /// Room round the pop-up for the question marks' drift.
+    static let askRoom: CGFloat = 50, askReach: CGFloat = 140
     /// Room round the pop-up for the shards' flight.
     static let blastSide: CGFloat = 520, blastTop: CGFloat = 320, blastBottom: CGFloat = 720
     /// A shard's cell side, in points — larger on a large pop-up (≤ ~90 cells).
@@ -92,13 +111,27 @@ final class ReplyBurst {
     private var tiles: [Tile] = []
     private var shards: [Shard] = []
     private var flash: CALayer?
-    /// A ❓: where it pops, where it goes, when.
-    private struct Mark {
+    /// A dot of a question mark: it leaves a grain of the pop-up (`from`, host
+    /// points), lands on its mark (`to`) and rides with it, then drops out.
+    private struct Dot {
         let layer: CALayer
-        let dx: CGFloat, dy: CGFloat, spin: CGFloat
-        let delay: Double
+        let from: CGPoint, to: CGPoint
+        /// Which mark it belongs to (`drift`).
+        let mark: Int
+        /// The sideways bow of its flight, points.
+        let bend: CGFloat
+        let leave: Double, land: Double, drop: Double
+        let twinkle: Double, phase: Double
+        let alpha: Float
     }
-    private var marks: [Mark] = []
+    private var dots: [Dot] = []
+    /// Each mark's ride once formed: how far right and up, its bob's phase.
+    private var drift: [(dx: CGFloat, dy: CGFloat, phase: Double)] = []
+    /// `.snow`: the picture in horizontal lines, the snow over it, its frames.
+    private var lines: [CALayer] = []
+    private var snowLayer: CALayer?
+    private var snowFrames: [CGImage] = []
+    private var lineSeed: UInt64 = 0
     private static let lag = 0.3
 
     /// `image` is the pop-up at `scale` pixels per point; `panel` its size in points.
@@ -112,8 +145,20 @@ final class ReplyBurst {
             crack(image, scale: scale, panel: panel, from: o, seed: seed)
             return
         }
-        inset = CGPoint(x: 0, y: Self.spread)
-        size = CGSize(width: panel.width + Self.reach + 80, height: panel.height + 2 * Self.spread)
+        if case .snow = style {
+            inset = CGPoint(x: Self.tear, y: 0)
+            size = CGSize(width: panel.width + 2 * Self.tear, height: panel.height)
+            host = CALayer()
+            host.frame = CGRect(origin: .zero, size: size)
+            static_(image, scale: scale, panel: panel, seed: seed)
+            return
+        }
+        let asking: Bool
+        if case .questions = style { asking = true } else { asking = false }
+        // The question marks need room to drift right and up; the plain dissolve its 70 pt.
+        let room = asking ? Self.askRoom : Self.spread
+        inset = CGPoint(x: 0, y: room)
+        size = CGSize(width: panel.width + (asking ? Self.askReach : Self.reach + 80), height: panel.height + 2 * room)
         host = CALayer()
         host.frame = CGRect(origin: .zero, size: size)
         var rng = SplitMix(seed)
@@ -129,7 +174,7 @@ final class ReplyBurst {
                 func px(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
                 let x0 = px(CGFloat(c) * w), x1 = px(CGFloat(c + 1) * w)
                 let y0 = px(CGFloat(r) * h), y1 = px(CGFloat(r + 1) * h)
-                l.frame = CGRect(x: x0, y: Self.spread + y0, width: x1 - x0, height: y1 - y0)
+                l.frame = CGRect(x: x0, y: inset.y + y0, width: x1 - x0, height: y1 - y0)
                 l.edgeAntialiasingMask = []
                 l.contents = image
                 l.contentsScale = scale
@@ -140,53 +185,221 @@ final class ReplyBurst {
                 l.actions = ["position": NSNull(), "transform": NSNull(), "opacity": NSNull(), "bounds": NSNull()]
                 host.addSublayer(l)
                 let delay = Self.lag * Double(fx) * 0.6 + Double(rng.range(0, CGFloat(Self.lag) * 0.4))
+                // Asking, a grain shrinks about where it is: its picture goes into the dots.
                 tiles.append(Tile(layer: l,
-                                  dx: Self.reach * rng.range(0.5, 1),
-                                  dy: fy * Self.spread * 0.6 + rng.range(-12, 18),
+                                  dx: asking ? rng.range(6, 22) : Self.reach * rng.range(0.5, 1),
+                                  dy: asking ? rng.range(-4, 8) : fy * Self.spread * 0.6 + rng.range(-12, 18),
                                   spin: rng.range(-0.5, 0.5),
                                   delay: delay,
-                                  span: Double(rng.range(0.35, 0.45)) * Self.seconds / 0.75))
+                                  span: asking ? Double(rng.range(0.22, 0.32))
+                                               : Double(rng.range(0.35, 0.45)) * Self.seconds / 0.75))
             }
         }
-        if case .questions = style { sprinkle(panel: panel, scale: scale, rng: &rng) }
+        if asking { gather(panel: panel, rng: &rng) }
     }
 
-    /// The ❓ over the pop-up — one picture of the emoji, every mark a layer of it.
-    private func sprinkle(panel: CGSize, scale: CGFloat, rng: inout SplitMix) {
-        guard let glyph = Self.glyph("❓", side: Self.markSide.upperBound, scale: scale) else { return }
-        for i in 0..<Self.marks {
-            let side = rng.range(Self.markSide.lowerBound, Self.markSide.upperBound)
-            // Spread over the pop-up: one per column of a loose grid, its height random.
-            let fx = (CGFloat(i) + rng.range(0.15, 0.85)) / CGFloat(Self.marks)
-            let l = CALayer()
-            l.bounds = CGRect(x: 0, y: 0, width: side, height: side)
-            l.position = CGPoint(x: fx * panel.width * 0.92 + panel.width * 0.04,
-                                 y: Self.spread + rng.range(0.15, 0.85) * panel.height)
-            l.contents = glyph
-            l.contentsScale = scale
-            l.contentsGravity = .resizeAspect
-            l.opacity = 0
-            l.actions = ["position": NSNull(), "transform": NSNull(), "opacity": NSNull(), "bounds": NSNull()]
-            host.addSublayer(l)
-            marks.append(Mark(layer: l, dx: Self.reach * rng.range(0.6, 1.3), dy: rng.range(4, Self.spread - 6),
-                              spin: rng.range(-0.5, 0.5), delay: Double(fx) * 0.25 + Double(rng.range(0, 0.12))))
+    /// The edge's five cuts of a question mark (`v7_mark`'s `cR`, `cHw`, `cOpen`): the
+    /// hook's radius, the stroke's half-width, where the hook's free end stops.
+    static let cuts: [(r: CGFloat, hw: CGFloat, open: CGFloat)] =
+        [(15, 4.2, 2.97), (16.5, 5.8, 3.05), (14, 2.7, 2.9), (12.5, 3.6, 2.7), (17, 3.1, 3.3)]
+
+    /// `v7_qmark` in Swift: the signed distance (glyph units, negative inside) to a
+    /// question mark standing upright, the dot's foot near y = 0, ~68 tall.
+    static func qmark(_ g: CGPoint, r: CGFloat, hw: CGFloat, open: CGFloat) -> CGFloat {
+        let c = CGPoint(x: 0, y: 34 + r)
+        let vx = g.x - c.x, vy = g.y - c.y
+        let ang = atan2(vy, vx)
+        let arc: CGFloat
+        if ang >= -1.5708 && ang <= open { arc = abs(hypot(vx, vy) - r) }
+        else { arc = min(hypot(g.x - (c.x + r * cos(open)), g.y - (c.y + r * sin(open))), hypot(g.x - c.x, g.y - (c.y - r))) }
+        // The stem, from the hook's foot (0, 34) down to (0, 25).
+        let sy = max(25, min(34, g.y))
+        let stem = hypot(g.x, g.y - sy)
+        let dot = hypot(g.x, g.y - 7) - hw * 1.1
+        return min(min(arc, stem) - hw, dot)
+    }
+
+    /// The edge's palette (`v7_palette`): rose, amber, green, sky, violet, round a circle.
+    static func palette(_ x: CGFloat) -> NSColor {
+        let c: [(CGFloat, CGFloat, CGFloat)] = [(1, 0.40, 0.62), (1, 0.70, 0.28), (0.42, 0.92, 0.52), (0.36, 0.72, 1), (0.70, 0.48, 1)]
+        let k = (x - floor(x)) * 5
+        let i = min(4, Int(k)), a = c[i], b = c[(i + 1) % 5]
+        var f = k - CGFloat(i)
+        f = f * f * (3 - 2 * f)
+        return NSColor(srgbRed: a.0 + (b.0 - a.0) * f, green: a.1 + (b.1 - a.1) * f, blue: a.2 + (b.2 - a.2) * f, alpha: 1)
+    }
+
+    /// How many marks a pop-up of `panel` turns into: one per ~140 pt, 2…7.
+    static func markCount(for panel: CGSize) -> Int { max(2, min(7, Int((panel.width / 140).rounded()))) }
+
+    /// **The pop-up gathers into question marks** (2026-12-03): `markCount` of them in a
+    /// row across it, each in one of the edge's cuts, ~85 % of its height (64…170 pt).
+    /// A dot every `pitch` points inside each stroke (a few loose ones round it, fainter,
+    /// like the edge's dust), each leaving from a grain within ~70 pt of where it lands.
+    private func gather(panel: CGSize, rng: inout SplitMix) {
+        let n = Self.markCount(for: panel)
+        let tall = max(64, min(170, panel.height * 0.85))
+        var plans: [(cut: Int, sc: CGFloat, centre: CGPoint, hue: CGFloat)] = []
+        for i in 0..<n {
+            let cut = min(4, Int(rng.range(0, 5)))
+            let k = Self.cuts[cut]
+            let sc = tall * rng.range(0.85, 1.08) / (34 + 2 * k.r + k.hw)
+            let x = (CGFloat(i) + 0.5 + rng.range(-0.15, 0.15)) / CGFloat(n) * panel.width
+            plans.append((cut, sc, CGPoint(x: x, y: panel.height / 2 + rng.range(-8, 8)), rng.range(0, 1)))
+            drift.append((dx: rng.range(35, 70), dy: rng.range(6, 22), phase: Double(rng.range(0, 6.28))))
+        }
+        // ~720 glyph units² of stroke in a mark: ≤ ~1600 dots in all, sparser on a big pop-up.
+        let ink = plans.reduce(CGFloat(0)) { $0 + 720 * $1.sc * $1.sc }
+        let pitch = max(3.0, (ink / 1600).squareRoot())
+        let grow = (pitch / 3).squareRoot()
+        for (m, p) in plans.enumerated() {
+            let k = Self.cuts[p.cut]
+            let top = 34 + 2 * k.r + k.hw
+            let mid = (7 - 1.1 * k.hw + top) / 2
+            let step = pitch / p.sc
+            let half = k.r + k.hw + 3
+            var gy = -4.0 as CGFloat
+            while gy <= top + 3 {
+                var gx = -half
+                while gx <= half {
+                    let g = CGPoint(x: gx + rng.range(-0.35, 0.35) * step, y: gy + rng.range(-0.35, 0.35) * step)
+                    let sd = Self.qmark(g, r: k.r, hw: k.hw, open: k.open) * p.sc
+                    gx += step
+                    let loose = sd > 0.5
+                    if loose && (sd > 9 || rng.range(0, 1) > 0.16) { continue }
+                    let to = CGPoint(x: p.centre.x + g.x * p.sc, y: p.centre.y + (g.y - mid) * p.sc)
+                    let a = rng.range(0, 2 * .pi), far = 70 * rng.range(0, 1).squareRoot()
+                    let from = CGPoint(x: max(2, min(panel.width - 2, to.x + cos(a) * far)),
+                                       y: max(2, min(panel.height - 2, to.y + sin(a) * far)))
+                    let leave = Self.lag * 0.6 * Double(from.x / max(panel.width, 1)) + Double(rng.range(0, 0.15))
+                    let land = leave + Double(rng.range(0.32, 0.5))
+                    let side = rng.range(1.6, 3.4) * grow
+                    let l = CALayer()
+                    l.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+                    l.cornerRadius = side / 2
+                    // Each mark its own hue, drifting a little up the glyph; some grains paler, as the edge's near its base.
+                    let colour = Self.palette(p.hue + (g.y / top) * 0.18 + rng.range(-0.06, 0.06))
+                    l.backgroundColor = colour.blended(withFraction: rng.range(0, 0.3), of: .white)?.cgColor ?? colour.cgColor
+                    l.position = CGPoint(x: inset.x + from.x, y: inset.y + from.y)
+                    l.opacity = 0
+                    l.actions = ["position": NSNull(), "transform": NSNull(), "opacity": NSNull(), "bounds": NSNull()]
+                    host.addSublayer(l)
+                    dots.append(Dot(layer: l, from: l.position, to: CGPoint(x: inset.x + to.x, y: inset.y + to.y),
+                                    mark: m, bend: rng.range(-14, 14), leave: leave, land: land,
+                                    drop: Double(rng.range(CGFloat(max(land + 0.12, 0.8)), CGFloat(Self.askSeconds - 0.1))),
+                                    twinkle: Double(rng.range(2.5, 7.5)), phase: Double(rng.range(0, 6.28)),
+                                    alpha: loose ? 0.5 : 1))
+                }
+                gy += step
+            }
         }
     }
 
-    /// An emoji drawn once at `side` points.
-    private static func glyph(_ s: String, side: CGFloat, scale: CGFloat) -> CGImage? {
-        let text = NSAttributedString(string: s, attributes: [.font: NSFont.systemFont(ofSize: side * 0.82)])
-        let px = Int(ceil(side * scale))
-        guard let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpaceCreateDeviceRGB(),
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else { return nil }
-        ctx.scaleBy(x: scale, y: scale)
-        let was = NSGraphicsContext.current
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
-        let size = text.size()
-        text.draw(at: NSPoint(x: (side - size.width) / 2, y: (side - size.height) / 2))
-        NSGraphicsContext.current = was
-        return ctx.makeImage()
+    /// **`.snow`'s layers** (2026-12-03): the picture cut in lines ~6 pt tall (each
+    /// tears sideways on its own), and over them one layer of snow whose picture is
+    /// one of `snowFrames`, a new one every 1/30 s.
+    private func static_(_ image: CGImage, scale: CGFloat, panel: CGSize, seed: UInt64) {
+        lineSeed = seed
+        let rows = max(4, Int((panel.height / 6).rounded()))
+        let h = panel.height / CGFloat(rows)
+        func px(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        for r in 0..<rows {
+            let y0 = px(CGFloat(r) * h), y1 = px(CGFloat(r + 1) * h)
+            let l = CALayer()
+            l.frame = CGRect(x: inset.x, y: inset.y + y0, width: panel.width, height: y1 - y0)
+            l.edgeAntialiasingMask = []
+            l.contents = image
+            l.contentsScale = scale
+            l.contentsRect = CGRect(x: 0, y: CGFloat(r) / CGFloat(rows), width: 1, height: 1 / CGFloat(rows))
+            l.contentsGravity = .resize
+            l.actions = ["position": NSNull(), "transform": NSNull(), "opacity": NSNull(), "bounds": NSNull()]
+            host.addSublayer(l)
+            lines.append(l)
+        }
+        snowFrames = Self.snow(image, panel: panel, seed: seed)
+        let s = CALayer()
+        s.frame = CGRect(x: inset.x, y: inset.y, width: panel.width, height: panel.height)
+        s.contents = snowFrames.first
+        s.contentsGravity = .resize
+        s.magnificationFilter = .nearest
+        s.opacity = 0
+        s.actions = ["contents": NSNull(), "transform": NSNull(), "opacity": NSNull()]
+        host.addSublayer(s)
+        snowLayer = s
+    }
+
+    /// TV snow in the pop-up's own outline (its alpha, rounded corners and all):
+    /// `count` frames of fleas ~1.5 pt each (coarser past ~120 k of them), mostly
+    /// black or white, each frame with a band or two brighter or darker across it,
+    /// as a lost signal rolls.
+    static func snow(_ image: CGImage, panel: CGSize, seed: UInt64, count: Int = 8) -> [CGImage] {
+        let pitch = max(1.5, (panel.width * panel.height / 120_000).squareRoot())
+        let w = max(1, Int(panel.width / pitch)), h = max(1, Int(panel.height / pitch))
+        let space = CGColorSpaceCreateDeviceRGB(), info = CGImageAlphaInfo.premultipliedLast.rawValue
+        var mask = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn: Bool = mask.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                      bytesPerRow: w * 4, space: space, bitmapInfo: info) else { return false }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return [] }
+        var rng = SplitMix(seed ^ 0x5a0f_5a0f)
+        var out: [CGImage] = []
+        for _ in 0..<count {
+            var px = [UInt8](repeating: 0, count: w * h * 4)
+            let bands = (0..<2).map { _ in (y: Int(rng.range(0, CGFloat(h))), half: Int(rng.range(1, CGFloat(max(2, h / 7)))),
+                                            gain: rng.range(0.5, 1.4)) }
+            for y in 0..<h {
+                var gain: CGFloat = 1
+                for b in bands where abs(y - b.y) <= b.half { gain = b.gain }
+                for x in 0..<w {
+                    let i = (y * w + x) * 4
+                    let a = mask[i + 3]
+                    guard a > 0 else { continue }
+                    let r = rng.next()
+                    let f = CGFloat(r >> 40) / CGFloat(1 << 24)               // 0…1
+                    let v = min(1, ((r & 1) == 0 ? f * 0.22 : 0.7 + f * 0.3) * gain)
+                    let c = UInt8(v * CGFloat(a))
+                    px[i] = c; px[i + 1] = c; px[i + 2] = c; px[i + 3] = a
+                }
+            }
+            let frame: CGImage? = px.withUnsafeMutableBytes { buf in
+                CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                          space: space, bitmapInfo: info)?.makeImage()
+            }
+            if let frame { out.append(frame) }
+        }
+        return out
+    }
+
+    /// `.snow` at `u` ∈ 0…1 of `snowSeconds`: torn lines for ~0.2 s, the snow coming
+    /// up over them from 0.03 s and full by 0.23 s, the lines gone under it by ~0.4 s,
+    /// the snow flickering until it fades from 0.42 s to the end.
+    private func tvAt(_ u: Double) {
+        let now = u * Self.snowSeconds
+        let tick = Int(now * 30)
+        var rng = SplitMix(lineSeed &+ UInt64(tick) &* 0x9E37_79B9)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let amp = Self.tear * CGFloat(min(1, now / 0.22))
+        var torn: CGFloat = 0
+        for (i, l) in lines.enumerated() {
+            var own = SplitMix(lineSeed &+ UInt64(i) &* 7919)
+            let goes = 0.14 + Double(own.range(0, 0.22))
+            // Lines tear in runs: a line mostly follows the one under it, now and then a new shift.
+            if rng.range(0, 1) < 0.35 { torn = rng.range(0, 1) < 0.4 ? 0 : rng.range(-1, 1) * amp }
+            l.transform = CATransform3DMakeTranslation(torn, 0, 0)
+            l.opacity = u >= 1 ? 0 : Float(max(0, min(1, 1 - (now - goes) / 0.06)))
+        }
+        if let s = snowLayer, !snowFrames.isEmpty {
+            s.contents = snowFrames[tick % snowFrames.count]
+            let up = max(0, min(1, (now - 0.03) / 0.2))
+            let down = 1 - max(0, min(1, (now - 0.42) / (Self.snowSeconds - 0.42)))
+            let flicker = 0.82 + 0.18 * Double(rng.range(0, 1))
+            s.opacity = u >= 1 ? 0 : Float(up * down * flicker)
+            s.transform = CATransform3DMakeTranslation(rng.range(-1.5, 1.5), 0, 0)
+        }
+        CATransaction.commit()
     }
 
     /// Cracks the picture into triangles on a jittered grid — every shard its
@@ -279,9 +492,11 @@ final class ReplyBurst {
         return l
     }
 
-    /// The burst at `u` ∈ 0…1 of `seconds` (`blastSeconds` for a blast, `askSeconds` for ❓).
+    /// The burst at `u` ∈ 0…1 of `seconds` (`blastSeconds` for a blast, `askSeconds`
+    /// for the question marks, `snowSeconds` for the snow).
     func apply(_ u: Double) {
         if case .explode = style { return blast(u) }
+        if case .snow = style { return tvAt(u) }
         let now: Double
         if case .questions = style { now = u * Self.askSeconds } else { now = u * Self.seconds }
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -295,18 +510,25 @@ final class ReplyBurst {
             t.layer.transform = m
             t.layer.opacity = Float(max(0, 1 - local))
         }
-        for m in marks {
-            let t = max(0, now - m.delay)
-            // Pops in 0.15 s with a little overshoot, then rides off with the grains.
-            let pop = min(1, t / 0.15)
-            let k = CGFloat(pop < 1 ? 1.18 * sin(pop * .pi / 2) : 1.18 - 0.18 * min(1, (t - 0.15) / 0.1))
-            let ride = CGFloat(max(0, min(1, (t - 0.2) / 0.55)))
-            let move = ride * ride
-            var tr = CATransform3DMakeTranslation(m.dx * move, m.dy * move, 0)
-            tr = CATransform3DRotate(tr, m.spin * move, 0, 0, 1)
-            tr = CATransform3DScale(tr, max(0.01, k * (1 - 0.3 * move)), max(0.01, k * (1 - 0.3 * move)), 1)
-            m.layer.transform = tr
-            m.layer.opacity = u >= 1 || t <= 0 ? 0 : Float(max(0, min(1, (1 - ride) * 1.6)))
+        // The marks ride right and up once formed (from ~0.55 s), bobbing a little.
+        let ride = CGFloat(max(0, min(1, (now - 0.55) / (Self.askSeconds - 0.55))))
+        let rode = ride * ride * (3 - 2 * ride)
+        for d in dots {
+            let fly = CGFloat(max(0, min(1, (now - d.leave) / (d.land - d.leave))))
+            let e = fly * fly * (3 - 2 * fly)
+            let r = drift[d.mark]
+            let bob = CGFloat(sin(now * 3 + r.phase)) * 2.5 * rode
+            let to = CGPoint(x: d.to.x + r.dx * rode, y: d.to.y + r.dy * rode + bob)
+            let vx = to.x - d.from.x, vy = to.y - d.from.y, len = max(hypot(vx, vy), 0.01)
+            let bow = sin(.pi * e) * d.bend
+            d.layer.position = CGPoint(x: d.from.x + vx * e - vy / len * bow, y: d.from.y + vy * e + vx / len * bow)
+            // In as it leaves its grain, out as it drops from its mark, twinkling in between.
+            let on = max(0, min(1, (now - d.leave) / 0.1))
+            let off = 1 - max(0, min(1, (now - d.drop) / 0.12))
+            let twinkle = 0.72 + 0.28 * sin(2 * .pi * d.twinkle * now + d.phase)
+            let k = 0.5 + 0.5 * CGFloat(off)
+            d.layer.transform = CATransform3DMakeScale(k, k, 1)
+            d.layer.opacity = u >= 1 ? 0 : Float(on * off * twinkle) * d.alpha
         }
         CATransaction.commit()
     }
@@ -348,6 +570,7 @@ final class ReplyBurst {
         switch style {
         case .explode: total = blastSeconds
         case .questions: total = askSeconds
+        case .snow: total = snowSeconds
         case .dissolve: total = seconds
         }
         let w = NSWindow(contentRect: NSRect(x: frame.minX - burst.inset.x, y: frame.minY - burst.inset.y,

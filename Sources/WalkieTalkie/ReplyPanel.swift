@@ -500,6 +500,46 @@ enum ReplyPanel {
     /// **It reads `🪏 dig more`** (2026-10-23, Victor: *"să se cheamă linkul dig more"*,
     /// then *"un emoji de lopată în fața lu D, d mic să fie"*).
     static let moreURL = URL(string: "walkie-quick:more")!
+    /// **The sources folded** (2026-12-03, Victor: *"lista de site-uri … să fie colapsată
+    /// întâi și când apare să se deruleze în jos. Rar o citesc. Să zică doar câte surse și
+    /// la click să-mi arate sursele efective în jos"*): the trail is one line, `🌐 N sources ▸`,
+    /// a link to this; a click unfolds the domains under it (`▾`, a click folds them again),
+    /// the pop-up growing down, its top edge kept (`refold`). Folded again on every new pop-up.
+    static let sourcesURL = URL(string: "walkie-quick:sources")!
+    fileprivate static var trailOpen = false
+
+    /// The pop-up rebuilt for the trail's new fold, its top edge kept; the new height
+    /// rolls down (or up) over ~0.18 s, a mask on its layer from the old height to the new.
+    private static func refold() {
+        guard let p = panel, let text = shownRaw ?? shown else { return }
+        let old = p.frame
+        let root = fit(text, from: openLabel, tty: shownTTY, images: shownImages)
+        let size = root.frame.size
+        p.setFrame(onScreen(NSRect(x: old.minX, y: old.maxY - size.height, width: size.width, height: size.height)), display: false)
+        swap(p, to: root)
+        p.invalidateShadow()
+        guard ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil, let layer = p.contentView?.layer,
+              abs(size.height - old.height) > 1 else { return }
+        let mask = CALayer()
+        mask.backgroundColor = NSColor.black.cgColor
+        mask.actions = ["bounds": NSNull(), "position": NSNull(), "frame": NSNull()]
+        func cut(_ h: CGFloat) { mask.frame = CGRect(x: 0, y: size.height - h, width: size.width, height: h) }
+        let from = min(old.height, size.height), start = Date()
+        cut(from)
+        layer.mask = mask
+        let t = Timer(timeInterval: 1.0 / 120, repeats: true) { timer in
+            let u = min(1, Date().timeIntervalSince(start) / 0.18)
+            let e = CGFloat(1 - pow(1 - u, 3))
+            if size.height > old.height { cut(from + (size.height - from) * e) } else { cut(size.height) }
+            p.invalidateShadow()
+            if u >= 1 || panel !== p {
+                timer.invalidate()
+                layer.mask = nil
+                p.invalidateShadow()
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+    }
     /// **Just `🪏 more`** since 2026-10-29 (Victor: *"în loc de dig more, lasă doar more"*).
     static var more: String { link("🪏 more", moreURL) }
     static var onMore: (() -> Void)?
@@ -605,6 +645,7 @@ enum ReplyPanel {
         wheel = nil
         scale = 1
         baseWidth = width
+        trailOpen = false
         let root = fit(text, from: label, tty: tty, images: images)
 
         let p = ReplyWindow(contentRect: root.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -621,18 +662,22 @@ enum ReplyPanel {
         p.contentView = root
         pendingLive = nil
         noteSelection()
-        let target = origin(for: root.frame.size, at: arrivedAt)
+        let quick = label?.hasPrefix(quickMark) == true
+        let target = quick ? corner(for: root.frame.size, at: arrivedAt) : origin(for: root.frame.size, at: arrivedAt)
         p.setFrameOrigin(target)
         p.orderFrontRegardless()
         panel = p
-        zoom(p, around: arrivedAt)
+        // The ⚡ one grows out of its own top-left corner, not out of the pointer.
+        zoom(p, around: quick ? NSPoint(x: target.x, y: target.y + root.frame.height) : arrivedAt)
         watchSender()
         Log.info("💬 answer from \(label ?? "agent") — \(text.count) chars\(images.isEmpty ? "" : ", \(images.count) picture(s)"); up until the ✕\(queue.isEmpty ? "" : ", \(queue.count) waiting")")
     }
 
     /// The visible frame of the pop-up's screen — the pointer's, before it is up.
     private static var visible: NSRect {
-        (panel?.screen ?? screen(at: arrivedAt))?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        // A ⚡ one lives on the Retina (`corner`), whatever screen the pointer is on.
+        let home = openLabel?.hasPrefix(quickMark) == true ? CaretHalo.retina : nil
+        return (panel?.screen ?? home ?? screen(at: arrivedAt))?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
     /// `r` moved, not resized, into the visible frame.
@@ -827,6 +872,13 @@ enum ReplyPanel {
     /// A link opened from the pop-up — the page in the browser, the quote
     /// selected on it (`#:~:text=`, `QuickAsk.cited`). The pop-up stays.
     static func openLink(_ url: URL) {
+        if url == sourcesURL {
+            trailOpen.toggle()
+            Log.info("💬 🌐 the ⚡ pop-up's sources \(trailOpen ? "unfolded" : "folded")")
+            lastOpened = url
+            DispatchQueue.main.async { refold() }
+            return
+        }
         if url == moreURL {
             Log.info("💬 🌐 More clicked on the ⚡ pop-up")
             lastOpened = url
@@ -836,7 +888,76 @@ enum ReplyPanel {
         Log.info("💬 the reply pop-up's link clicked — \(url.absoluteString.prefix(160))")
         lastOpened = url
         if openLinks { NSWorkspace.shared.open(url) }
+        // Out of the click's own handler: the pop-up's view is about to be rebuilt.
+        if openLabel?.hasPrefix(quickMark) == true { DispatchQueue.main.async { homeQuick() } }
     }
+
+    /// **⚡ A link clicked: the answer goes home** (2026-12-03, Victor: *"când dau click pe
+    /// un link, fereastra … să se micșoreze la loc la dimensiunea inițială cu fontul mic, în
+    /// colțul de unde a venit. Ca să pot să văd ecranul, link-ul, site-ul mai bine. Eventual
+    /// animat scurt"*). Zoomed by the wheel → back to its first notch's scale; dragged away →
+    /// back to `corner`. A picture of it as it was flies there (`flyHome`, ~0.28 s) over
+    /// the pop-up rebuilt underneath. Already home and at its size: nothing.
+    static func homeQuick() {
+        guard let p = panel, openLabel?.hasPrefix(quickMark) == true, let text = shownRaw ?? shown else { return }
+        let floor = wheel?.scale ?? scale
+        let zoomed = scale > floor + 0.001
+        let from = p.frame
+        if zoomed { scale = floor }
+        wheel = nil
+        let root = zoomed ? fit(text, from: openLabel, tty: shownTTY, images: shownImages) : nil
+        let size = root?.frame.size ?? from.size
+        let to = NSRect(origin: corner(for: size, at: NSPoint(x: from.midX, y: from.midY)), size: size)
+        guard zoomed || abs(from.minX - to.minX) > 1 || abs(from.maxY - to.maxY) > 1 else { return }
+        Log.info(String(format: "💬 ⚡ link clicked — the pop-up goes home%@, %.0f×%.0f → %.0f×%.0f at the top-left",
+                        zoomed ? ", unzoomed" : "", from.width, from.height, to.width, to.height))
+        let picture = snapshot(p)
+        p.setFrame(to, display: false)
+        if let root {
+            swap(p, to: root)
+            p.invalidateShadow()
+        }
+        guard let picture, ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil else { return }
+        flyHome(picture.cg, from: from, to: to, panel: p)
+    }
+
+    /// The pop-up's picture from `from` to `to`, easing out, the real one hidden till it lands.
+    private static func flyHome(_ image: CGImage, from: NSRect, to: NSRect, panel p: NSPanel) {
+        let w = NSWindow(contentRect: from, styleMask: [.borderless], backing: .buffered, defer: false)
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = false
+        w.ignoresMouseEvents = true
+        w.level = p.level
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        w.sharingType = p.sharingType
+        w.isReleasedWhenClosed = false
+        let view = NSView(frame: NSRect(origin: .zero, size: from.size))
+        view.wantsLayer = true
+        view.autoresizingMask = [.width, .height]
+        view.layer?.contents = image
+        view.layer?.contentsGravity = .resize
+        w.contentView = view
+        p.alphaValue = 0
+        w.orderFrontRegardless()
+        homeFlights.append(w)
+        let start = Date(), seconds = 0.28
+        let t = Timer(timeInterval: 1.0 / 120, repeats: true) { timer in
+            let u = min(1, Date().timeIntervalSince(start) / seconds)
+            let e = CGFloat(1 - pow(1 - u, 3))
+            func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * e }
+            w.setFrame(NSRect(x: lerp(from.minX, to.minX), y: lerp(from.minY, to.minY),
+                              width: lerp(from.width, to.width), height: lerp(from.height, to.height)), display: true)
+            if u >= 1 {
+                timer.invalidate()
+                p.alphaValue = 1
+                w.orderOut(nil)
+                homeFlights.removeAll { $0 === w }
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+    }
+    private static var homeFlights: [NSWindow] = []
     private static var lastOpened: URL?
     private static var openLinks = true
 
@@ -1109,14 +1230,23 @@ enum ReplyPanel {
             var tips: [(range: NSRange, text: String)] = []
             let attrs: [NSAttributedString.Key: Any] = [
                 .font: trailFont, .foregroundColor: NSColor.white.withAlphaComponent(0.6), .paragraphStyle: style]
-            for (i, site) in sites.enumerated() {
-                if i > 0 { line.append(NSAttributedString(string: "\n", attributes: attrs)) }
-                let item = "🌐\u{00A0}" + site.domain
-                tips.append((NSRange(location: line.length, length: (item as NSString).length), trailTip(site.urls)))
-                line.append(NSAttributedString(string: item, attributes: attrs))
+            // **Folded to `🌐 N sources ▸` until it is clicked** (2026-12-03, `trailOpen`).
+            let head = "🌐\u{00A0}\(sites.count) source\(sites.count == 1 ? "" : "s") " + (trailOpen ? "▾" : "▸")
+            var headAttrs = attrs
+            headAttrs[.foregroundColor] = NSColor(calibratedRed: 0.4, green: 0.65, blue: 1, alpha: 0.85)
+            line.append(NSAttributedString(string: head, attributes: headAttrs))
+            let headLink = (range: NSRange(location: 0, length: (head as NSString).length), url: sourcesURL)
+            if trailOpen {
+                for site in sites {
+                    line.append(NSAttributedString(string: "\n", attributes: attrs))
+                    let item = "🌐\u{00A0}" + site.domain
+                    tips.append((NSRange(location: line.length, length: (item as NSString).length), trailTip(site.urls)))
+                    line.append(NSAttributedString(string: item, attributes: attrs))
+                }
             }
             let v = LinkedBody(line, width: baseWidth - 42)
             v.tips = tips
+            v.links = [headLink]
             trailNatural = ceil(v.naturalHeight * s)
             trailBoxH = min(trailNatural, trailMaxH * s)
             trailView = v
@@ -1299,6 +1429,17 @@ enum ReplyPanel {
                 return linked.rects().map { root.convert($0, from: linked) }
             }
         }
+        // The trail's `N sources` is a link too: clicked through the words' route.
+        if let v = trailView {
+            let words = root.bodyLink
+            root.bodyLink = { [weak root, weak v] p in
+                if let hit = words?(p) { return hit }
+                guard let root, let v else { return nil }
+                let q = v.convert(p, from: root)
+                guard v.visibleRect.contains(q), let hit = v.link(at: q) else { return nil }
+                return (hit.url, root.convert(hit.rect, from: v))
+            }
+        }
         return root
     }
 
@@ -1400,6 +1541,23 @@ enum ReplyPanel {
         x = max(visible.minX, min(x, visible.maxX - size.width))
         y = max(visible.minY, min(y, visible.maxY - size.height))
         return NSPoint(x: x, y: y)
+    }
+
+    /// **⚡ The quick answer opens at the top-left of the pointer's screen** (2026-12-03,
+    /// Victor: *"panelul ăla de întrebare să n-apară sub cursor, să apară ordonat stânga
+    /// sus, pentru că atunci când caut pe Google să nu fie nevoie să-l mut eu acolo. Și să
+    /// curgă după aia natural în jos când primești răspuns"* — he marked the box ~24 pt in
+    /// from the left, ~20 pt under the menu bar). `live` keeps its top edge as it streams,
+    /// so it grows down from there.
+    static let cornerInset = NSPoint(x: 24, y: 20)
+
+    /// **On the Retina, whichever screen the pointer is on** (2026-12-03, Victor: *"trebuie ca
+    /// întrebările să lanseze mereu acest dialog … să fie mereu cumva pe retina"*); the
+    /// pointer's screen only with the lid closed.
+    static func corner(for size: NSSize, at point: NSPoint) -> NSPoint {
+        let visible = (CaretHalo.retina ?? screen(at: point))?.visibleFrame ?? NSRect(origin: .zero, size: size)
+        let y = max(visible.minY, visible.maxY - cornerInset.y - size.height)
+        return NSPoint(x: visible.minX + cornerInset.x, y: y)
     }
 
     private static func screen(at point: NSPoint) -> NSScreen? {
@@ -1534,6 +1692,7 @@ private final class ReplyRoot: NSView {
     static func shown(_ url: URL) -> String {
         // More is not a page (tester 2026-10-22: its tip read `walkie-quick:more`).
         if url == ReplyPanel.moreURL { return "Search the web again, for other sources" }
+        if url == ReplyPanel.sourcesURL { return ReplyPanel.trailOpen ? "Hide the sources" : "Show the sites it read" }
         var s = url.absoluteString
         if let r = s.range(of: ":~:") { s = String(s[..<r.lowerBound]) }
         if s.hasSuffix("#") { s.removeLast() }

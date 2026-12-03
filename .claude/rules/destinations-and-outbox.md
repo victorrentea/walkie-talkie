@@ -214,6 +214,34 @@ the terms on this"*) — not *answer panel*; logs say `💬 the reply pop-up's �
   fading, 0.75 s in all. Timer-driven (`apply(u)`), so `REPLY_BURST_PNG=<dir> swift test --filter
   ReplyBurstTests` renders it at six moments. Only `replyBack` dissolves; ✕, 📍 and the name still
   just close.
+- **The ⚡ follow-up dissolves into the left edge's question marks; a session's pop-up goes in TV snow**
+  (2026-12-03, Victor: *"nu niște semne de întrebare roșii, ci același semn … din efectul de edge din
+  partea stângă … să se dizolve în semne de întrebare"*; and for an agent's pop-up *"purici albi și
+  negri, ca un televizor vechi când pierde semnalul … să meargă cu sunetul"* of the bound start).
+  `ReplyBurst.Style.questions` (1.45 s): the grains shrink in place while CALayer dots in
+  `v7_palette`'s colours leave from them (≤ 70 pt away, left first) and gather into `markCount` marks
+  (one per ~140 pt, 2…7, ~85 % of the pop-up's height) drawn with `v7_qmark` and its five cuts —
+  `ReplyBurst.qmark` is the shader's SDF in Swift, keep them in step; ≤ ~1600 dots, ~3 pt apart; the
+  marks ride right/up and drop their dots one by one. `.snow` (0.65 s, `replyBack`): the picture in
+  ~6 pt lines torn sideways (≤ 16 pt, in runs), snow (8 pre-rendered frames, ~1.5 pt fleas, the
+  pop-up's own alpha, a band or two lighter/darker each) over it from 0.03 s, full by 0.23 s,
+  fading from 0.42 s — about the bound squelch (`chat-voice-on.wav`) that plays as the mic opens.
+  The red ❓ emoji (2026-10-22) is gone; `.dissolve` is now unused by the app.
+- **⚡ The answer opens at the top-left, not under the pointer** (2026-12-03, Victor: *"să apară
+  ordonat stânga sus, pentru că atunci când caut pe Google să nu fie nevoie să-l mut eu acolo. Și să
+  curgă după aia natural în jos"*): `ReplyPanel.corner` — 24 pt in, 20 pt under the menu bar, **always on
+  the Retina** (`CaretHalo.retina`; the pointer's screen only with the lid closed — same evening, *"să
+  fie mereu cumva pe retina"*); `live` keeps the top edge, so it grows down. It zooms in from that corner.
+  Agents' pop-ups still open under the pointer. **A link clicked on it sends it home** (same evening,
+  *"să se micșoreze la loc la dimensiunea inițială cu fontul mic, în colțul de unde a venit"*):
+  `homeQuick` — the wheel's zoom undone (first notch's scale), back to `corner`, a snapshot flying
+  there in 0.28 s over the rebuilt pop-up; already home at its size → nothing.
+- **The ⚡ thread survives a restart** (2026-12-03 — a deploy wiped a 4-turn thread 16 s after its
+  answer: the restart gate waits for dictation, not for reading). `<home>/quick-thread.json` holds the
+  turns (`QuickAsk.Turn` is `Codable`, with its pop-up `label`), saved 0.5 s after each change and at
+  quit with `shownAtQuit`; at launch the turns come back and, if the ⚡ pop-up was up at quit ≤ 30 min
+  ago, it reopens on the last answer — so 🔼 → over it follows up with the whole thread. **An agent must
+  never `POST /test/quick` while Victor is using ⚡** — it replaces his pop-up and starts a new thread.
 - **☠️ blows the pop-up up from the skull** (2026-10-14, Victor: *"the dialogue should explode …
   breaking down into pieces and exploding out"* — the explosion he refused for 🔼 → is what he wants
   for a kill). `ReplyPanel.shatter(.explode(from: skull centre))` → `ReplyBurst.Style.explode`: the
@@ -578,6 +606,13 @@ can"*, on his subscription; *"the key to bind it to. I think forward and left"*.
   the wheel over it scrolls it (`overTrail`), never zooms. `plain` and `peek` read it after a blank
   line. Log `⚡ 🔎 🌐 Internet on the web: 🔎 … | 📄 …`.
 
+- **Folded to `🌐 N sources ▸` until clicked** (2026-12-03, Victor: *"lista de site-uri … să fie
+  colapsată întâi … Rar o citesc. Să zică doar câte surse și la click să-mi arate sursele efective în
+  jos"*). The trail's first line is a link to `ReplyPanel.sourcesURL` (`walkie-quick:sources`, handled
+  in `openLink` like 🪏 more, reached through `root.bodyLink`'s fallback to the trail view); a click
+  flips `trailOpen` (reset by `present`) and `refold` rebuilds the pop-up, top edge kept, the new
+  height rolled down by a layer mask in ~0.18 s. Unfolded, the domains below keep their hover tips and
+  the head reads `▾` (a click folds it).
 - **Only the sites, by domain, 🌐 before each; the pages on hover** (2026-11-09, later, Victor:
   *"vreau să apară doar numele domeniului … cu un glob în fața lor … review-urile nu mă
   interesează … doar la hover pe acele URL-uri să-mi arate ce URL-uri ai deschis … cu bule dacă

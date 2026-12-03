@@ -1629,7 +1629,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Self.replyToken
         ReplyPanel.watchShareZoom()
         // 💬 The reply pop-ups the last process was showing or holding (2026-11-21).
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { ReplyPanel.restore() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            ReplyPanel.restore()
+            self?.restoreQuickThread()
+        }
         // 🐋 Orca's tabs wear their sessions' titles (2026-11-19) — idle while the switch is off.
         OrcaBridge.startTitleSync()
         ReplyPanel.onBind = { [weak self] tty in self?.rebindFromMenu(tty: tty, from: "the reply pop-up", fly: true) }
@@ -7479,8 +7482,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the pop-up goes, the 📍's bind (flight and all) runs unless that terminal
     /// is already bound, and the bound prompt opens once the bind has landed.
     /// A sender that is gone flashes like the 📍 and opens nothing.
+    /// **It goes in TV snow** (2026-12-03, `ReplyBurst.Style.snow`) — an old set losing its
+    /// signal, with the bound start's radio squelch as the microphone opens.
     private func replyBack(to tty: String) {
-        ReplyPanel.shatter()
+        ReplyPanel.shatter(.snow)
         if ReplyPanel.isBound?(tty) == true {
             Log.info("💬 🔼 → over the reply pop-up — already bound to \(tty), pop-up closed, dictating at it")
             return startDictation()
@@ -7499,8 +7504,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// **The pop-up goes, ❓ bursting over it** (2026-10-22, Victor: *"să apară semne
     /// de întrebare peste acest dialog pe măsură ce el dispare"* — it stayed up
     /// while he asked until then); the new answer opens a pop-up of its own.
+    /// **Into the left edge's dotted question marks** since 2026-12-03, not red ❓
+    /// (`ReplyBurst.Style.questions`).
     private func askFollowUp() {
-        Log.info("⚡ 🔼 → over the quick answer — a follow-up, \(quickThread.count) turn(s) before it; the pop-up goes in ❓")
+        Log.info("⚡ 🔼 → over the quick answer — a follow-up, \(quickThread.count) turn(s) before it; the pop-up dissolves into the edge's question marks")
         ReplyPanel.shatter(.questions)
         startDictation(paste: true, quick: true, followUp: true)
         offerRoom()
@@ -7583,7 +7590,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// **The ⚡ conversation on screen** — the turns a follow-up carries
     /// (`QuickAsk.Turn`). A fresh 🔼 ← question starts it again; each turn's
     /// answer is the best one so far, rewritten as the checks come in.
-    private var quickThread: [QuickAsk.Turn] = []
+    private var quickThread: [QuickAsk.Turn] = [] { didSet { saveQuickThreadSoon() } }
+
+    /// **The thread outlives a restart** (2026-12-03 — a deploy at 19:15:43 wiped a
+    /// four-turn conversation 16 s after its last answer; the restart gate waits for
+    /// dictation, not for reading). `<home>/quick-thread.json`: the turns, and whether
+    /// the ⚡ pop-up was up when the app quit — then it opens again on the last answer
+    /// at launch, so 🔼 → over it follows up where he was (`restoreQuickThread`).
+    private struct SavedThread: Codable {
+        var turns: [QuickAsk.Turn]
+        var shownAtQuit: Bool
+        var savedAt: Date
+    }
+    private static var quickThreadFile: URL { Outbox.home.appendingPathComponent("quick-thread.json") }
+    private var quickThreadSaveQueued = false
+
+    private func saveQuickThreadSoon() {
+        guard !quickThreadSaveQueued else { return }
+        quickThreadSaveQueued = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self else { return }
+            self.quickThreadSaveQueued = false
+            self.saveQuickThread(shown: false)
+        }
+    }
+
+    private func saveQuickThread(shown: Bool) {
+        let saved = SavedThread(turns: quickThread, shownAtQuit: shown, savedAt: Date())
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        try? data.write(to: Self.quickThreadFile, options: .atomic)
+    }
+
+    /// At launch: the turns back, and the last answer's pop-up if it was up at quit
+    /// within the last 30 minutes.
+    private func restoreQuickThread() {
+        guard let data = try? Data(contentsOf: Self.quickThreadFile),
+              let saved = try? JSONDecoder().decode(SavedThread.self, from: data), !saved.turns.isEmpty else { return }
+        quickThread = saved.turns
+        let fresh = Date().timeIntervalSince(saved.savedAt) < 30 * 60
+        Log.info("⚡ the question thread is back — \(saved.turns.count) turn(s)\(saved.shownAtQuit && fresh ? ", its pop-up reopened" : "")")
+        guard saved.shownAtQuit, fresh, let last = saved.turns.last, !last.answer.isEmpty else { return }
+        ReplyPanel.show(last.answer, from: last.label ?? ReplyPanel.quickMark + "↳ …")
+    }
 
     /// **⚡ The question goes to `QuickAsk`, the answer streams into the reply
     /// pop-up** (2026-10-09) — the header is the question, so he sees what was
@@ -7609,7 +7657,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let asked = (prompt ?? question) + (place.map { "\n" + $0.clause } ?? "")
         if let place { Log.info("⚡ 🌍 workshop in \(place.name) today (Victor Mac' pick) — the question asks for English") }
         let history = followUp ? Array(quickThread.suffix(QuickAsk.turnsKept)) : []
-        quickThread = history + [QuickAsk.Turn(question: asked, images: images, answer: "")]
+        quickThread = history + [QuickAsk.Turn(question: asked, images: images, answer: "", label: label)]
         let turn = quickThread.count - 1
         func remember(_ best: String) {
             guard quickToken == token, turn < quickThread.count else { return }
@@ -13867,6 +13915,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// avoid, since it is silent and he would only notice by talking into a void.
     func applicationWillTerminate(_ notification: Notification) {
         terminating = true
+        if !quickThread.isEmpty { saveQuickThread(shown: ReplyPanel.quickShown) }
         WakeWord.shared.stop()
         VoiceDialog.shared.stop(why: "quitting")
         DjiButton.release()

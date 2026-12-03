@@ -319,10 +319,12 @@ final class QuickAsk {
     /// **One turn of a conversation** (2026-10-15): what was asked — the whole
     /// envelope — the pictures that came with it, and the best answer it got
     /// (the reviewed one, else the searched one, else the quick one).
-    struct Turn {
+    struct Turn: Codable {
         var question: String
         var images: [String]
         var answer: String
+        /// The pop-up's header for it (`⚡ ↳ …`) — to show it again after a restart.
+        var label: String? = nil
     }
     /// The turns a follow-up carries — Victor expects *"two or three"*.
     static let turnsKept = 4
