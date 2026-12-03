@@ -667,8 +667,8 @@ enum ReplyPanel {
         p.setFrameOrigin(target)
         p.orderFrontRegardless()
         panel = p
-        // The ⚡ one grows out of its own top-left corner, not out of the pointer.
-        zoom(p, around: quick ? NSPoint(x: target.x, y: target.y + root.frame.height) : arrivedAt)
+        // The ⚡ one grows out of its own top-right corner, not out of the pointer.
+        zoom(p, around: quick ? NSPoint(x: target.x + root.frame.width, y: target.y + root.frame.height) : arrivedAt)
         watchSender()
         Log.info("💬 answer from \(label ?? "agent") — \(text.count) chars\(images.isEmpty ? "" : ", \(images.count) picture(s)"); up until the ✕\(queue.isEmpty ? "" : ", \(queue.count) waiting")")
     }
@@ -909,7 +909,7 @@ enum ReplyPanel {
         let size = root?.frame.size ?? from.size
         let to = NSRect(origin: corner(for: size, at: NSPoint(x: from.midX, y: from.midY)), size: size)
         guard zoomed || abs(from.minX - to.minX) > 1 || abs(from.maxY - to.maxY) > 1 else { return }
-        Log.info(String(format: "💬 ⚡ link clicked — the pop-up goes home%@, %.0f×%.0f → %.0f×%.0f at the top-left",
+        Log.info(String(format: "💬 ⚡ link clicked — the pop-up goes home%@, %.0f×%.0f → %.0f×%.0f at the top-right",
                         zoomed ? ", unzoomed" : "", from.width, from.height, to.width, to.height))
         let picture = snapshot(p)
         p.setFrame(to, display: false)
@@ -1543,7 +1543,9 @@ enum ReplyPanel {
         return NSPoint(x: x, y: y)
     }
 
-    /// **⚡ The quick answer opens at the top-left of the pointer's screen** (2026-12-03,
+    /// **⚡ The quick answer opens at the top-right of the Retina** (top-left for an hour,
+    /// then 2026-12-03 19:26, Victor: *"ca întrebările să plece în colțul dreapta sus, nu
+    /// stânga sus și tot acolo să se contragă atunci când navighez pe un link"*) (2026-12-03,
     /// Victor: *"panelul ăla de întrebare să n-apară sub cursor, să apară ordonat stânga
     /// sus, pentru că atunci când caut pe Google să nu fie nevoie să-l mut eu acolo. Și să
     /// curgă după aia natural în jos când primești răspuns"* — he marked the box ~24 pt in
@@ -1557,7 +1559,7 @@ enum ReplyPanel {
     static func corner(for size: NSSize, at point: NSPoint) -> NSPoint {
         let visible = (CaretHalo.retina ?? screen(at: point))?.visibleFrame ?? NSRect(origin: .zero, size: size)
         let y = max(visible.minY, visible.maxY - cornerInset.y - size.height)
-        return NSPoint(x: visible.minX + cornerInset.x, y: y)
+        return NSPoint(x: max(visible.minX, visible.maxX - cornerInset.x - size.width), y: y)
     }
 
     private static func screen(at point: NSPoint) -> NSScreen? {

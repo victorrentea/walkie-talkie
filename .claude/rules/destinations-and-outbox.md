@@ -227,9 +227,9 @@ the terms on this"*) — not *answer panel*; logs say `💬 the reply pop-up's �
   pop-up's own alpha, a band or two lighter/darker each) over it from 0.03 s, full by 0.23 s,
   fading from 0.42 s — about the bound squelch (`chat-voice-on.wav`) that plays as the mic opens.
   The red ❓ emoji (2026-10-22) is gone; `.dissolve` is now unused by the app.
-- **⚡ The answer opens at the top-left, not under the pointer** (2026-12-03, Victor: *"să apară
+- **⚡ The answer opens at the top-right, not under the pointer** (top-left for its first hour; 19:26 Victor: *"în colțul dreapta sus, nu stânga sus și tot acolo să se contragă"*) (2026-12-03, Victor: *"să apară
   ordonat stânga sus, pentru că atunci când caut pe Google să nu fie nevoie să-l mut eu acolo. Și să
-  curgă după aia natural în jos"*): `ReplyPanel.corner` — 24 pt in, 20 pt under the menu bar, **always on
+  curgă după aia natural în jos"*): `ReplyPanel.corner` — 24 pt in from the right, 20 pt under the top, **always on
   the Retina** (`CaretHalo.retina`; the pointer's screen only with the lid closed — same evening, *"să
   fie mereu cumva pe retina"*); `live` keeps the top edge, so it grows down. It zooms in from that corner.
   Agents' pop-ups still open under the pointer. **A link clicked on it sends it home** (same evening,
