@@ -84,7 +84,7 @@ enum Permissions {
               without: "Binding a Terminal tab fails. Prompts can still be typed at the caret.",
               settings: privacy + "Privacy_Automation",
               path: "Privacy & Security ▸ Automation ▸ Walkie Talkie ▸ switch Terminal on",
-              notAskedHint: "macOS asks the first time you bind a Terminal tab (⌘⌃B) — click Allow."),
+              notAskedHint: "macOS asks the first time you bind a Terminal tab — click Allow."),
         Entry(kind: .camera, title: "Camera", required: false,
               why: "With Capture: face on, reads two frames a second while a prompt records, to tag a smile, tiredness or that you looked away. No picture is kept.",
               without: "Prompts go without the face tag.",

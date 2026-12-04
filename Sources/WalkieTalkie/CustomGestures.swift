@@ -248,7 +248,7 @@ enum CustomTriggerRefusal: Equatable {
     /// A key with none of ⌘ ⌥ ⌃ is typing.
     case bareKey
     case taken(by: CustomGestureAction)
-    /// One of this app's own keys (⌘⌃B, ⌘⌃X, ⌃P, the ⌃⌥⌘F-keys themselves).
+    /// One of this app's own keys (⌘⌃X, ⌃P, the ⌃⌥⌘F-keys themselves).
     case reserved
 
     var message: String {
@@ -336,7 +336,6 @@ final class CustomGestures {
 
     private static let reservedKeys: Set<CustomTrigger> = {
         var all: Set<CustomTrigger> = [
-            CustomTrigger(.key(0x0B), [.control, .command]),   // ⌘⌃B bind
             CustomTrigger(.key(0x07), [.control, .command]),   // ⌘⌃X the local model
             CustomTrigger(.key(0x23), [.control]),             // ⌃P the shutter
         ]

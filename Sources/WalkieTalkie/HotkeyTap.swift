@@ -1160,15 +1160,6 @@ final class HotkeyTap {
     }
     private var useLogiGesturesFlag = true
 
-    /// ⌘⌃B — point the relay at the terminal in front, or end the session when it
-    /// is already pointed there. On **B for bind** since 2026-09-01, having been
-    /// ⌘⌃D before that: D is now the key that dictates.
-    ///
-    /// Owned here since 2026-08-26; it used to live in
-    /// Victor Mac, which had to launch this app before it could ask it to
-    /// bind. Now that the relay starts at login there is nothing to launch, and
-    /// the key belongs to the app it acts on.
-    var onBindHotkey: (() -> Void)?
     // ⌘⇧P (the last dictation, again — ⌘⌃P until 2026-09-19) is **gone since
     // 2026-09-28** (Q17): the clipboard always holds the finished sentence, so
     // ⌘V is the re-paste, and ⌘⇧P is the Command Palette in VS Code again.
@@ -2537,7 +2528,6 @@ final class HotkeyTap {
 
     private let stateLock = NSLock()
 
-    private let VK_B: CGKeyCode = 0x0B
 private let VK_X: CGKeyCode = 0x07
     private let VK_RETURN: CGKeyCode = 0x24        // Return
     private let VK_KEYPAD_ENTER: CGKeyCode = 0x4C  // Enter (keypad / Fn-Return)
@@ -2929,8 +2919,8 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
         let ctrl = flags.contains(.maskControl), opt = flags.contains(.maskAlternate), cmd = flags.contains(.maskCommand)
         let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
         if ctrl && opt && cmd { return Self.gestureNames[code] != nil }
-        // ⌘⌃D left the list on 2026-10-25: at rest it is nobody's here any more.
-        return ctrl && cmd && !opt && (code == VK_B || code == VK_X)
+        // ⌘⌃D left the list on 2026-10-25, ⌘⌃B on 2026-12-05: nobody's here any more.
+        return ctrl && cmd && !opt && code == VK_X
     }
 
     /// **The freeze photographs itself.** The 17:12 one was only understood
@@ -3157,7 +3147,7 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             if isOwnChordWhileFrozen(type, event) {
                 chordsDroppedWhileOpen += 1
                 let code = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
-                Log.info("🧊 \(Self.gestureNames[code] ?? (code == VK_B ? "⌘⌃B" : code == VK_X ? "⌘⌃X" : "⌘⌃D")) dropped — the main thread is frozen; a gesture made now is not acted on, and never reaches the front app")
+                Log.info("🧊 \(Self.gestureNames[code] ?? (code == VK_X ? "⌘⌃X" : "⌘⌃D")) dropped — the main thread is frozen; a gesture made now is not acted on, and never reaches the front app")
                 return nil
             }
             return Unmanaged.passUnretained(event)
@@ -4164,14 +4154,6 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             }
         }
 
-        // ⌘⌃B — **bind**, on B for bind since 2026-09-01. It was ⌘⌃D until then,
-        // and D moved one branch down to the thing it spells: dictate.
-        //
-        // **Autorepeat is swallowed, not acted on.** A second press on the target
-        // already bound *ends the session*, so a key held a moment too long would
-        // otherwise bind and immediately stop the session it just started — the
-        // one input mistake this gesture cannot afford. The event is eaten either
-        // way, so nothing downstream sees the repeat.
         // **fn + F7 / F9 steps the halo; bare F7 / F9 pass** (Q10, 2026-09-26) — see
         // `onHaloStep` for why the fn key is tracked rather than read off the event.
         if !flags.contains(.maskSecondaryFn), event.getIntegerValueField(.eventSourceUnixProcessID) == 0 { fnKeyHeld = false }
@@ -4185,11 +4167,11 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             return swallow("\(chord) halo step", type, event)
         }
 
-        if keyCode == VK_B && cmd && ctrl && !opt {
-            if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return swallow("⌘⌃B (autorepeat)", type, event) }
-            DispatchQueue.global().async { [weak self] in self?.onBindHotkey?() }
-            return swallow("⌘⌃B bind", type, event)
-        }
+        // ⌘⌃B — **nobody's here since 2026-12-05** (Victor: *"cmd-ctr-b să nu fie
+        // interceptat de walkie talkie"*): the key goes through untouched, to
+        // whichever app owns it. It bound the terminal in front from 2026-09-01;
+        // binding is now Hold Left + Forward click, the menu's Bind Terminal,
+        // or `POST /bind`.
 
         // ⌘⌃D — **nobody's here since 2026-10-25** (Victor: *"ctr-cmd-d sa nu mai
         // porneasca dictarea"*, then that it should not stop one either): the key

@@ -107,9 +107,8 @@ hooks (`overlay-chip.md`, `replace-wispr-and-halo.md`).
 
 ## Gestures, in one screen
 
-- **Keys:** ⌘⌃B bind (again = unbind), ⌘⌃D is not this app's (since 2026-10-25 — passes through, starts and stops nothing), **⌘⌃X = the local model now** (recording or
-  waiting on the cloud: this Mac transcribes the take, `via: local-forced`; 2026-09-28). All three
-  swallowed. ⌘⌃⌥D and ⌘⌃L belong to Victor Mac, ⌘⌃W to Wispr Flow.
+- **Keys:** ⌘⌃B and ⌘⌃D are not this app's (⌘⌃D since 2026-10-25, ⌘⌃B since 2026-12-05 — pass through; bind is Hold Left + Forward click or the menu's Bind Terminal), **⌘⌃X = the local model now** (recording or
+  waiting on the cloud: this Mac transcribes the take, `via: local-forced`; 2026-09-28). Swallowed. ⌘⌃⌥D and ⌘⌃L belong to Victor Mac, ⌘⌃W to Wispr Flow.
   **Right ⌘ ×2 = the plain dictation's toggle (its stop ends in Return, like every stop — 2026-11-22) — the only keyboard way; no key held dictates** (2026-10-23: the right ⌘⌥ hold, `54+61`, and the one-day right ⌘ hold are gone; the toggle was right ⌥ ×2 until 2026-10-20, Victor Mac' emoji picker now); right ⌥⇧ opens nothing (Wispr's ptt removed 2026-10-19); **bare F5 is macOS Dictation's** (2026-10-19).
 - **Trackpad, under left ⌃⌥⌘** (2026-10-20): one finger (its travel, its click) is 🔼, two fingers
   (scroll, secondary click) are 🔽 — the same F-key branches; held 0.3 s, the corner bar shows both

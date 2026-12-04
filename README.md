@@ -47,7 +47,7 @@ https://github.com/user-attachments/assets/0c92b580-6b19-4906-86f9-3ec6c715b043
 
 | step | what you see |
 |---|---|
-| **1. Bind** a terminal running Claude Code: <kbd>⌘⌃B</kbd> | the chip by your cursor names the session |
+| **1. Bind** a terminal running Claude Code: hold Left, click Forward (or the menu's **Bind Terminal**) | the chip by your cursor names the session |
 | **2. Talk**: <kbd>⌘⌃D</kbd> to start, <kbd>⌘⌃D</kbd> again to stop | <img src="docs/readme/listening.png" width="348" alt="Dictating: the session name and one screenshot"> |
 | **3. Show it what you mean**: highlight some text… | <img src="docs/readme/listening-selection.png" width="348" alt="A highlighted line rides along"> |
 | **4. Check it**: the prompt waits ~6 s behind **Cancel**, then goes | <img src="docs/readme/prompt-shots.png" width="409" alt="The held prompt with two screenshots, Send and Cancel"> |
@@ -64,7 +64,6 @@ https://github.com/user-attachments/assets/0c92b580-6b19-4906-86f9-3ec6c715b043
 
 | key | does |
 |---|---|
-| <kbd>⌘⌃B</kbd> | bind the terminal in front (press again to let go) |
 | <kbd>⌘⌃D</kbd> | start / stop a dictation |
 | <kbd>⌘⌃X</kbd> | transcribe on this Mac, now |
 | <kbd>⌘⇧</kbd>-click in Chrome | add that element to the prompt |
@@ -118,11 +117,11 @@ and cannot ask anything back, because you are not reading the terminal.
 
 | destination | how you aim at it | what happens |
 |---|---|---|
-| **a bound terminal** | <kbd>⌘⌃B</kbd> on it | typed in and submitted, wherever your cursor is |
+| **a bound terminal** | hold Left, click Forward on it | typed in and submitted, wherever your cursor is |
 | **a new Claude Code session** | 🔼 ↑ | a new Terminal window starts `claude "<your words>"`, then gets bound |
 | **the caret** | 🔼 (forward click) | pasted where you are typing; submitted if that is a Claude Code prompt |
 
-- **Nothing bound? A prompt for the bound terminal does not start**: the chip says `Nothing bound — ⌘⌃B binds the terminal in front`. The caret prompt, a new session and plain dictation work without a binding.
+- **Nothing bound? A prompt for the bound terminal does not start**: the chip says `Nothing bound — hold Left, click Forward to bind the terminal in front`. The caret prompt, a new session and plain dictation work without a binding.
 - **The recipient is fixed when the microphone closes.** Binding something else afterwards does not redirect a sentence already said. If its terminal closes while you talk, keep talking: the prompt is not sent anywhere else, it stays in **Prompt History** and on the clipboard, and the chip says so.
 - **The clipboard always holds the last finished sentence**, so <kbd>⌘V</kbd> pastes it again.
 
@@ -258,7 +257,6 @@ Picked from the menu's **Engine** row:
 
 | key | |
 |---|---|
-| <kbd>⌘⌃B</kbd> | bind the terminal in front; on the bound one, let go |
 | <kbd>⌘⌃D</kbd> | start / stop a dictation |
 | <kbd>⌘⌃X</kbd> | the local model, now |
 

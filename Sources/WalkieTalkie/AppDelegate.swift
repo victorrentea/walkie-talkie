@@ -1306,7 +1306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The decisions and the sentences are `BoundPromptGate`'s.
     /// The refusal, said on the chip and in the log.
     private func refuseUnbound(_ what: String) {
-        Log.info("🚫 \(what) — nothing is bound (no microphone, no ring; ⌘⌃B binds the terminal in front)")
+        Log.info("🚫 \(what) — nothing is bound (no microphone, no ring; Hold Left + Forward click binds the terminal in front)")
         overlay.flash(BoundPromptGate.nothingBound, duration: 3)
     }
 
@@ -3269,11 +3269,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { [weak self] in self?.showBound(bound, deliberate: false) }
             return Self.describe(bound)
         }
-        // The same call the loopback route makes, from the key Victor actually
-        // presses. Already off the main thread — the tap dispatches globally —
-        // which this needs: it spends several subprocesses working out what it
-        // is looking at.
-        hotkeys.onBindHotkey = { [weak self] in _ = self?.bindFrontmostTerminal() }
         hotkeys.onMouse5Double = { [weak self] in
             guard let self = self else { return }
             // The first click of the pair has already opened the microphone if

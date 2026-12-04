@@ -53,7 +53,7 @@ final class BoundPromptGateTests: XCTestCase {
 
     /// English, says why and what to do; the kept prompt names both places.
     func testTheSentences() {
-        XCTAssertEqual(BoundPromptGate.nothingBound, "📍 Nothing bound — ⌘⌃B binds the terminal in front")
+        XCTAssertEqual(BoundPromptGate.nothingBound, "📍 Nothing bound — hold Left, click Forward to bind the terminal in front")
         XCTAssertEqual(BoundPromptGate.undelivered("Terminal closed"),
                        "⚠️ Terminal closed — find the prompt in Prompt History or ⌘V")
         // One flash line holds ~60 characters; the longest of the three must fit.

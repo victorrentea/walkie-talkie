@@ -755,7 +755,7 @@ yields to `--label`).
   there is no destination, and `refreshPresence` counts any row as a reason to be on screen (not
   `rowCount > 1`). **No exception since 2026-11-22**: the
   `📨 N waiting — bind to send` row (2026-09-26, `heldRow`) went with the hold for a bind. With nothing
-  bound the chip only ever flashes: `📍 Nothing bound — ⌘⌃B binds the terminal in front` (a bound
+  bound the chip only ever flashes: `📍 Nothing bound — hold Left, click Forward to bind the terminal in front` (a bound
   prompt refused, or 🔼 → mid-sentence with no terminal to flip to — Shot `flash-nothing-bound`) and
   `⚠️ Terminal closed — find the prompt in Prompt History or ⌘V` (a prompt that reached nobody — Shot
   `flash-undelivered`; one line holds ~60 characters, the first wording lost its end). Both strings are

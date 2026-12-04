@@ -197,14 +197,14 @@ this way. Log `📍 a plain dictation over Claude Code on ttysNNN — …`.
 
 | key | call | note |
 |---|---|---|
-| **⌘⌃B** | `onBindHotkey` → `bindFrontmostTerminal` | was ⌘⌃D until 2026-09-01 |
+| **⌘⌃B** | — not this app's since 2026-12-05 (Victor: *"cmd-ctr-b să nu fie interceptat de walkie talkie"*); passes through untouched, not reserved from Custom gestures | bound 2026-09-01 → 2026-12-05 |
 | **⌘⌃D** | `onLocalToggle` → `toggleLocalRecording` | new — the wheel's click, from the keyboard |
 
-- **⌘⌃B on the already-bound target unbinds; compare by handle, not by app.** Two Terminal tabs are two ttys, so a press in another tab re-points. It calls the same `unbindTerminal` as `POST /unbind` and the menu's **Disconnect**. → journal: *⌘⌃B again on the same target lets go of it — the chord does not*
+- **`POST /bind` on the already-bound target unbinds; compare by handle, not by app** (⌘⌃B did, until 2026-12-05). Two Terminal tabs are two ttys, so a bind in another tab re-points. It calls the same `unbindTerminal` as `POST /unbind` and the menu's **Disconnect**. → journal: *⌘⌃B again on the same target lets go of it — the chord does not*
 - **It unbinds, it does not quit** (since 2026-08-28) — quitting undid a binding **plus a login item**. → journal: *⌘⌃B again on the same target lets go of it — the chord does not*
 - **No `session_end` goes out on unbind.** It is the Disconnect route; a second ⌘⌃B can point back. Quitting (✕, menu **Quit**) still announces itself. → journal: *⌘⌃B again on the same target lets go of it — the chord does not*
-- **Swallow autorepeat on both keys** (`HotkeyTap`): a held key would bind and immediately end the session it started. The left-plus-wheel chord is exempt from the toggle (`bindFrontmostTerminal(toggle:)`, since 2026-09-01); ⌘⌃B and `POST /bind` keep it. → journal: *⌘⌃B binds, ⌘⌃D dictates (since 2026-09-01)*
-- **This app is the only owner of ⌘⌃B/⌘⌃D**; nothing about the bind key remains in Victor Mac. ⌘⌃⌥D is Addons' dark-mode toggle, told apart by ⌥. → journal: *⌘⌃D is this app's own key (since 2026-08-26)*
+- **The left-plus-wheel chord is exempt from the toggle** (`bindFrontmostTerminal(toggle:)`, since 2026-09-01); `POST /bind` keeps it. → journal: *⌘⌃B binds, ⌘⌃D dictates (since 2026-09-01)*
+- **Neither ⌘⌃B nor ⌘⌃D is this app's any more**; nothing about the bind key remains in Victor Mac. ⌘⌃⌥D is Addons' dark-mode toggle, told apart by ⌥. → journal: *⌘⌃D is this app's own key (since 2026-08-26)*
 
 ## Rebind to… (`RebindHistory.swift`, `RebindPanel.swift`, `SessionSearch.swift`, `UnbindPop.swift`)
 

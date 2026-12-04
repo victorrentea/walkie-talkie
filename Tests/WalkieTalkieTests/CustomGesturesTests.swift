@@ -91,7 +91,7 @@ final class CustomGesturesTests: XCTestCase {
     }
 
     func testTheAppsOwnKeysAreRefused() {
-        for t in [T(.key(0x0B), [.control, .command]), T(.key(0x07), [.control, .command]), T(.key(0x23), [.control]),
+        for t in [T(.key(0x07), [.control, .command]), T(.key(0x23), [.control]),
                   T(.key(0x62), [.control, .option, .command]), T(.key(0x63), [.control, .option, .command])] {
             XCTAssertEqual(CustomGestures.refusal(of: t, for: .forwardClick, in: [:]), .reserved, t.display)
         }

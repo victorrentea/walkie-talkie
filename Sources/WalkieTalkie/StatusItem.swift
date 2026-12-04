@@ -1442,7 +1442,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         orcaRow.image = Self.tick(OrcaBridge.enabled && OrcaBridge.installed)
         orcaRow.toolTip = (OrcaBridge.installed ? "" : "Orca is not installed (/Applications/Orca.app).\n")
             + "New Claude sessions open as tabs in Orca, in the folder's own checkout (never a worktree). "
-            + "⌘⌃B with Orca in front binds the terminal pane it shows; prompts are typed into that pane "
+            + "Binding with Orca in front takes the terminal pane it shows; prompts are typed into that pane "
             + "through Orca's CLI, behind the same shell guard. The spawn menu lists Orca's sessions too.\n"
             + "Off: Terminal.app only, as before. A pane bound while on still gets its prompts."
     }

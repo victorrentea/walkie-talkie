@@ -62,7 +62,7 @@ enum BoundPromptGate {
     // MARK: The two sentences
 
     /// The refusal: why, and the key that answers it.
-    static let nothingBound = "📍 Nothing bound — ⌘⌃B binds the terminal in front"
+    static let nothingBound = "📍 Nothing bound — hold Left, click Forward to bind the terminal in front"
 
     /// A prompt that reached nobody: what happened, then the two places it is
     /// (`AppDelegate.keepUndelivered` writes both before this shows). Short on
