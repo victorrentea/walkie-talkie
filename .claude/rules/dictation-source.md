@@ -665,7 +665,7 @@ Victor: *"nu o să mă urmărești tot timpul"* (only during a prompt), *"supăr
 - **Ratios to his own face** (`~/.walkie-talkie/face/baseline.json`, running medians, a tenth of the way
   per take with a face in ≥ 60 % of frames); **no tag at all before 8 such takes**. Thresholds in
   `FaceRead.judge` (spec: `FaceReadTests`). Not yet fitted on real takes — read the `🙂 face:` log lines.
-- Switch: `WT_FACE` / the Engine submenu's `🙂 Read my face while prompting` (default on). Camera grant
+- Switch: `WT_FACE` / the Engine submenu's `Read my face while prompting` (default on). Camera grant
   asked at the first prompt; that take goes without.
 
 ## 😡 from the sound alone (2026-11-05, `VoiceTension`)

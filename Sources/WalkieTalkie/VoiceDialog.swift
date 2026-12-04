@@ -33,7 +33,7 @@ final class VoiceDialog: NSObject {
     /// **Its own radio sound** (2026-11-13, Victor: *"tot ceva ca walkie să sune, dar un alt
     /// sunet … tot ca stație de emisie-recepție"*): `assets/start-squelch.wav` reworked with
     /// ffmpeg — **on** = the squelch 22 % higher, then a rising roger beep; **off** = the beep
-    /// falling, then the squelch 15 % lower. Played whatever the `Radio Squelch` tick says.
+    /// falling, then the squelch 15 % lower. Played whatever the `Start/Stop Sounds` tick says.
     private static let sounds: [Bool: NSSound] = {
         var out: [Bool: NSSound] = [:]
         for (on, name) in [(true, "chat-voice-on.wav"), (false, "chat-voice-off.wav")] {

@@ -872,7 +872,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let wakeRow = NSMenuItem(title: WakeWord.menuTitle, action: nil, keyEquivalent: "")
     private let faceRow = NSMenuItem(title: FaceRead.menuTitle, action: nil, keyEquivalent: "")
     /// **💸 Turn cost** (2026-11-20): the cost float when a prompted turn ends (`TurnCost.enabled`).
-    private let turnCostRow = NSMenuItem(title: "💸 Show last turn cost", action: nil, keyEquivalent: "")
+    private let turnCostRow = NSMenuItem(title: "Display cost at turn end", action: nil, keyEquivalent: "")
     /// **🐋 Orca (experimental)** (2026-11-19): new sessions open as Orca tabs,
     /// ⌘⌃B binds Orca's front pane, the spawn menu lists Orca's sessions.
     private let orcaRow = NSMenuItem(title: OrcaBridge.menuTitle, action: nil, keyEquivalent: "")
@@ -1057,19 +1057,17 @@ final class StatusItem: NSObject, NSMenuDelegate {
         applyAutosendIcon()
         menu.addItem(autosend)
 
-        // **📎 What a prompt picks up by itself** (2026-10-15) — three switches
-        // under one arrow: the highlight, the frame at the start, anything copied.
-        autoAttachItem.image = Self.symbolIcon("paperclip")
-        autoAttachItem.submenu = autoAttachSubmenu
-        autoAttachSubmenu.autoenablesItems = false
+        // **📎 What a prompt picks up by itself** (2026-10-15) — three switches:
+        // anything copied, the highlight, the frame at the start. Top level since
+        // 2026-12-04 (the `Auto-attach ›` arrow is gone), ticks like Autosend.
+        for row in autoAttachRows { menu.addItem(row) }
         applyAutoAttachRows()
-        menu.addItem(autoAttachItem)
 
         // **📻 A squelch burst when the microphone opens** (2026-10-01), a
         // switch like Autosend, so the same tick-or-blank; off until he ticks it.
         squelch.action = #selector(squelchClicked)
         squelch.target = self
-        squelch.toolTip = "A short burst of radio static each time dictation starts and stops listening."
+        squelch.toolTip = "A short sound each time dictation starts and stops listening."
         applySquelchIcon()
         menu.addItem(squelch)
 
@@ -1396,14 +1394,16 @@ final class StatusItem: NSObject, NSMenuDelegate {
         liveRow.image = Self.tick(LocalLive.isOn)
         // **What it costs, in GB, on the row** (2026-11-25, Victor: *"arată câți GB costă Local
         // Live Subtitles"*): the helper's own footprint while it is up; else the main model's,
-        // which it would copy, as `~`; else the measured ~2 GB.
+        // which it would copy; else the measured 2 GB.
         let liveGB: String = {
             func gb(_ b: UInt64) -> String { String(format: "%.1f GB", Double(b) / 1_073_741_824) }
             if let b = liveFootprint?() { return gb(b) }
-            if let b = whisperFootprint?() { return "~" + gb(b) }
-            return "~2 GB"
+            if let b = whisperFootprint?() { return gb(b) }
+            return "2 GB"
         }()
-        liveRow.title = "\(LocalLive.menuTitle) · \(liveGB) RAM"
+        // **`+3.5 GB`, not `~3.5 GB`** (2026-12-04, Victor: *"pune +3.5 GB RAM"*): the
+        // row says what ticking it adds on top, so a plus, measured or estimated alike.
+        liveRow.title = "\(LocalLive.menuTitle) · +\(liveGB) RAM"
         liveRow.toolTip = "With a local model as the engine, the subtitle band shows what it hears while you talk: "
             + "at every half-second pause the take since the last settled sentence is decoded again "
             + "and the band rewritten.\n"
@@ -1941,8 +1941,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// still has to occupy the column, or its title steps left the moment the
     /// tick appears — which is the layout shifting under him that put both
     /// switches in this column in the first place.
+    /// **As wide as the ✓ it stands in for** (2026-12-04, Victor: *"menu entryurile sunt
+    /// nealiniate"*): at 18 pt the unticked rows' text sat ~2 pt right of the ticked ones
+    /// and of every SF-symbol row; the 13 pt `checkmark` is 14 pt wide.
     private static let blankIcon: NSImage = {
-        let image = NSImage(size: NSSize(width: 18, height: 16))
+        let image = NSImage(size: symbolIcon("checkmark")?.size ?? NSSize(width: 14, height: 13))
         image.lockFocus()
         image.unlockFocus()
         return image
@@ -2258,22 +2261,21 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     private let squelch = NSMenuItem(title: StartChime.menuTitle, action: nil, keyEquivalent: "")
 
-    private let autoAttachItem = NSMenuItem(title: "Auto-attach", action: nil, keyEquivalent: "")
-    private let autoAttachSubmenu = NSMenu()
+    private lazy var autoAttachRows: [NSMenuItem] = AutoAttach.Kind.menuOrder.map { kind in
+        let row = NSMenuItem(title: kind.title, action: #selector(autoAttachClicked(_:)), keyEquivalent: "")
+        row.target = self
+        row.representedObject = kind.rawValue
+        row.toolTip = kind.tooltip
+        return row
+    }
 
     /// The tick is read from the defaults at every open, so `POST /test/auto-attach`
     /// and the menu cannot disagree; drawn like every switch here (`checkmark` /
     /// `blankIcon`, never `NSMenuItem.state`).
     private func applyAutoAttachRows() {
-        autoAttachSubmenu.removeAllItems()
-        for kind in AutoAttach.Kind.allCases {
-            let row = NSMenuItem(title: kind.title, action: #selector(autoAttachClicked(_:)),
-                                 keyEquivalent: "")
-            row.target = self
-            row.representedObject = kind.rawValue
-            row.toolTip = kind.tooltip
-            row.image = AutoAttach.isOn(kind) ? Self.symbolIcon("checkmark") : Self.blankIcon
-            autoAttachSubmenu.addItem(row)
+        for row in autoAttachRows {
+            guard let raw = row.representedObject as? String, let kind = AutoAttach.Kind(rawValue: raw) else { continue }
+            row.image = Self.tick(AutoAttach.isOn(kind))
         }
     }
 

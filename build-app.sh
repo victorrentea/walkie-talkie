@@ -196,7 +196,7 @@ cp "$DIR/assets/question-mark-icon-8x6.png" "$CONTENTS/Resources/question-mark-i
 # The halo preview's voice: one clip of his own, copied out of the corpus (see
 # `ClipVoice`). Never played aloud.
 cp "$DIR/assets/halo-voice.wav" "$CONTENTS/Resources/halo-voice.wav"
-# The Radio Squelch row's sound, cut from a YouTube walkie-talkie SFX (see `StartChime`).
+# The Start/Stop Sounds row's sound, cut from a YouTube walkie-talkie SFX (see `StartChime`).
 cp "$DIR/assets/start-squelch.wav" "$CONTENTS/Resources/start-squelch.wav"
 cp "$DIR/assets/chat-voice-on.wav" "$CONTENTS/Resources/chat-voice-on.wav"
 cp "$DIR/assets/stop-sparkle.wav" "$CONTENTS/Resources/stop-sparkle.wav"

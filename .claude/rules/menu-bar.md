@@ -21,8 +21,8 @@ user clicks the menu entry. You can remove most of those things in there and bri
 that are right now in engine top level."*
 
 - **The menu, top to bottom (2026-11-21):** header · Paste last prompt ⌘V / Prompt History (opens the
-  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Auto-attach ▸ / squelch ·
-  **the engine switches** (Live captions (local) — off by default since 2026-11-22, 👂 Hey Claude (🗣️ Hey Gepetto, its own tick 2026-11-15, removed 2026-12-04), 🙂 Read my face, 🐋 Send to Orca IDE (experimental) since 2026-11-19 — `OrcaBridge.enabled`, off by default, greyed when Orca is not installed, 💸 Show last turn cost since 2026-11-20 (renamed 2026-11-25) — `TurnCost.enabled`, on by default) · **Gesture Guide** · `Built …` · Quit.
+  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Capture: Copy / Capture: Text Selection / Capture: Screen at Start / Start/Stop Sounds ·
+  **the engine switches** (Live captions (local) — off by default since 2026-11-22, 👂 Hey Claude (🗣️ Hey Gepetto, its own tick 2026-11-15, removed 2026-12-04), Read my face, 🐋 Send to Orca IDE (experimental) since 2026-11-19 — `OrcaBridge.enabled`, off by default, greyed when Orca is not installed, Display cost at turn end since 2026-11-20 (renamed 2026-11-25 and 2026-12-04, emoji dropped) — `TurnCost.enabled`, on by default) · **Gesture Guide** · `Built …` · Quit.
 - **Gesture Guide lives in `Gestures ▸`, under the Logi row; `Custom` is a switch below the two** (2026-11-22,
   Victor: *"gestures guide să fie intrare de sub 'logi' din submeniul gestures. și mai adaugă încă un meniu
   'custom' în gestures"*) — supersedes *· Gesture Guide ·* as a top-level row in the bullet above. The submenu,
@@ -163,7 +163,7 @@ that are right now in engine top level."*
 | `Gestures: Logi` / `: Wheel` (`Mouse Gestures` until 2026-09-22) | `computermouse` | `>` — a two-row submenu |
 | `𝓯𝔁` (`Halo 𝓯𝔁 when…` until 2026-09-28 — *"no ellipses, no other words, just the FX stylish font"*; plain `Halo fx` until 2026-09-22; destination rows `Prompt at caret` / `Prompt to bounded` / `Prompt to new Claude` / `Plain dictation`, pre-process `Bass (kick per syllable)` → `Syllable beat`) | `sparkles` | `>` — the lightning ring, a line, the ported effects, the presets (greyed `— engine not bundled` until `butterchurn.min.js` is in `assets/milkdrop/`), then a row per destination with the same list, then `Engine: projectM｜Web` and `Pre-process: <chain>` (`Fx engine` / `Fx voice` until 2026-09-22 — *"doar «projectM», că deja știu cine e"*, and the parentheses shortened so the open list fits at the right edge of the screen) |
 | `Autosend` | the same pair — a `checkmark` when on, **nothing** when off | |
-| `Auto-attach` (2026-10-15) | `paperclip` | `>` — `Anything I Select`, `Anything I Copy`, `Screenshot at Start` (2026-10-20), each a tick (`checkmark` / blank), all on by default (`AutoAttach`, `screenshots-and-selection.md`) |
+| `Capture: Copy` / `Capture: Text Selection` / `Capture: Screen at Start` (2026-10-15; top level since 2026-12-04, was `Auto-attach ›`) | tick / blank | each a tick (`checkmark` / blank, blank as wide as the ✓), all on by default (`AutoAttach`, `screenshots-and-selection.md`) |
 | `Prompt Log` | 📜 | |
 | `Victor's Walkie Talkie (<build>)` | ℹ️ | | |
 | `Quit` | `power` | | |
@@ -578,7 +578,7 @@ pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
 - **`Permissions.catalogue` is the one table** — the page, the README's table and the tests read the
   same seven entries. **Required** (they raise the ❗): Accessibility, Microphone, Screen Recording,
   Automation ▸ Terminal. **Optional** (shown grey, never an alarm): System Audio Recording Only (the
-  Codex chime mute, `AppMute`), Camera (🙂 Read my face), Open at Login.
+  Codex chime mute, `AppMute`), Camera (Read my face), Open at Login.
 - **The `Built …` row reads `❗ 2 permissions missing` while a required one is `missing` or
   `not-asked`**, the stamp moves to its tooltip, and the click opens `PermissionsPage` instead of the
   guide's foot. With everything granted the row is exactly what it was; the page is then the
@@ -632,7 +632,7 @@ pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
   Open at Login is a choice, so the ⚠️ lives on the page: per row, and quietly in the banner
   (`✓ Every required permission is granted. ⚠️ 2 optional ones are off.`, only when nothing required
   is missing). **Idle = its feature is switched off in the app** (`Permissions.idleNow`: Camera while
-  🙂 Read my face is unticked): `– Not needed: 🙂 Read my face is off`, no mark, no button, not counted.
+  Read my face is unticked): `– Not needed: Read my face is off`, no mark, no button, not counted.
   A new optional permission with a switch goes into `idleNow` + `idleNote`. The page repaints when the
   idle set changes too. `docs/readme/permissions-menu-row.png` still shows the ❗ (a menu cannot be
   photographed without opening it on a screen — re-shoot in the guest).
@@ -746,7 +746,7 @@ alone read a 🔽 → sentence as bound).
   plays `stop-squelch.wav` / `stop-squelch-bound.wav` (bound as asked at the close): the start's files with
   the burst faded linearly to silence, 150 / 130 ms (`tools/build-stop-squelch.py`). Stop and cancel alike;
   only for a sentence whose opening played (`chimedOpen` — a rejected wake candidate is silent). Same
-  `Radio Squelch` tick, same note to the phone.
+  `Start/Stop Sounds` tick, same note to the phone.
 - **The close is a sparkle since the same evening** (Victor, on myinstants' *sparkle_hitsound*: *"în locul
   radio squelch-ului … la orice dictare, când o închid"*): `stop-sparkle.wav` for every close — caret, bound,
   new session, ⚡, plain; no bound variant. 0.85 s of his 1.68 s mp3, mono, −12 dB (peak −18 dBFS), 150 ms

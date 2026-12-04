@@ -3,7 +3,7 @@ import AppKit
 /// **The sound of the microphone opening.** It was a falling "womp" for one
 /// morning (2026-10-01); Victor then asked for it out — *"înlocuiește-l cu un
 /// hârâit ca de transmisie (white noise scurt), debifat by default în meniu"* —
-/// and it plays only while the `Radio Squelch` row is ticked. Synthesised white
+/// and it plays only while the `Start/Stop Sounds` row is ticked. Synthesised white
 /// noise until 2026-10-05, when he picked a real one from youtu.be/nt71N59hydQ
 /// and cut it himself (*"Am pus clipul pe care îl doresc în Downloads tăiat
 /// frumos. Pune-l pe ăla la volum mic"*): `assets/start-squelch.wav` is his
@@ -21,7 +21,7 @@ import AppKit
 /// `chat-voice-on.wav` — the squelch 22 % higher plus a rising roger beep — so
 /// the ear tells a prompt to the bound agent from every other sentence (caret,
 /// plain, ⚡ question, new session), which keep `start-squelch.wav`. Same
-/// `Radio Squelch` tick for both.
+/// `Start/Stop Sounds` tick for both.
 ///
 /// **And when the microphone closes, the same radio fading out** (2026-12-04, Victor:
 /// *"vreau să pui un sunet de radio squelch și când închid dictarea, cu sau fără … acel
@@ -57,7 +57,9 @@ enum StartChime {
     }
 
     /// The menu row's title.
-    static let menuTitle = "Radio Squelch"
+    /// `Start/Stop Sounds` since 2026-12-04 (Victor: *"Start/Stop Sounds (în loc de Radio
+    /// squelch)"*): the row is both ends now, and the close is a sparkle, not radio.
+    static let menuTitle = "Start/Stop Sounds"
 
     static let plainFile = "start-squelch.wav"
     static let boundFile = "chat-voice-on.wav"

@@ -24,16 +24,20 @@ enum AutoAttach {
         /// 📸0, the frame taken when a prompt opens.
         case screenshot
 
-        /// **`Anything I Select`, `Anything I Copy`, `Screenshot at Start`, in
-        /// that order** (2026-10-20, Victor: *"Anything I select. Anything I
-        /// copy. And a screenshot at start"*) — the case order is the menu's.
+        /// **Three top-level rows, `Capture: …`** (2026-12-04, Victor: *"auto-attach menu:
+        /// desființează și pune cele 3 top level: Capture: Copy, Capture: Text Selection,
+        /// Capture: Screen at start"*); were `Anything I Select` / `Anything I Copy` /
+        /// `Screenshot at Start` under `Auto-attach ›` (2026-10-20). Menu order: `menuOrder`.
         var title: String {
             switch self {
-            case .selection: return "Anything I Select"
-            case .clipboard: return "Anything I Copy"
-            case .screenshot: return "Screenshot at Start"
+            case .selection: return "Capture: Text Selection"
+            case .clipboard: return "Capture: Copy"
+            case .screenshot: return "Capture: Screen at Start"
             }
         }
+
+        /// The order he dictated the three rows in.
+        static let menuOrder: [Kind] = [.clipboard, .selection, .screenshot]
 
         var tooltip: String {
             switch self {

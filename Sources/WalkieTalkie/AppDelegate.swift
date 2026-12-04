@@ -8689,11 +8689,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // title after the subprocess would name whatever he switched to while
         // still talking about this.
         let source = WindowContext.describe()
-        // **Auto-attach › Screenshot at Start** (2026-10-15): off, the sentence
+        // **Capture: Screen at Start** (2026-10-15): off, the sentence
         // is booked exactly as before — the selection cleared, the clock
         // started, the ring grown — and 📸0 is simply not taken.
         let takesPicture = AutoAttach.isOn(.screenshot)
-        if !takesPicture { Log.info("context screen skipped — Auto-attach › Screenshot at Start is off") }
+        if !takesPicture { Log.info("context screen skipped — Capture: Screen at Start is off") }
 
         stateLock.lock()
         let alreadyOpen = dictationInFlight

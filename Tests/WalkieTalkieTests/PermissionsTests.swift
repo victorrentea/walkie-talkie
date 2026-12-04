@@ -91,7 +91,7 @@ final class PermissionsTests: XCTestCase {
             XCTAssertEqual(mark(kind, .notAsked), .warning, kind.rawValue)
         }
         XCTAssertEqual(mark(.automationTerminal, .unknown), .unknown)
-        // 🙂 Read my face unticked: the camera is nobody's business.
+        // Read my face unticked: the camera is nobody's business.
         XCTAssertEqual(mark(.camera, .missing, idle: [.camera]), .idle)
         XCTAssertEqual(mark(.camera, .granted, idle: [.camera]), .granted)
         // A required one is never idle, whatever the set says.
@@ -112,7 +112,7 @@ final class PermissionsTests: XCTestCase {
 
         let idle = PermissionsPage.html(readings(states), build: "b", idle: [.camera])
         XCTAssertTrue(idle.contains("⚠️ 1 optional one is off."))
-        XCTAssertTrue(idle.contains("Not needed: 🙂 Read my face is off"))
+        XCTAssertTrue(idle.contains("Not needed: Read my face is off"))
         XCTAssertFalse(idle.contains("Privacy_Camera"), "no Open Settings for a permission nobody asks for")
         XCTAssertEqual(idle.components(separatedBy: "Open Settings").count - 1, 1)
 
