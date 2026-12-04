@@ -19,12 +19,11 @@ https://github.com/user-attachments/assets/0c92b580-6b19-4906-86f9-3ec6c715b043
 
 | | feature | in the teaser |
 |---|---|---|
-| 📍 | **Bind a terminal once**, then talk to it from any app; the prompt is typed into the session behind your windows | [0:03](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=3) · [0:43](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=43) |
-| 🎙️ | **Speak the prompt**: ElevenLabs Scribe, a local Whisper or Wispr Flow, Romanian and English | [0:07](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=7) |
-| 📸 | **Point while you talk**: screenshots, cropped areas, highlighted text and copied images land in the sentence where you made them | [0:21](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=21) · [0:38](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=38) |
-| ↔️ | **Move an element**: drag a box round it, shift-drag it to its new place | [0:14](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=14) |
-| 🎦 | **Film a bug**: a screen recording rides with the prompt | [0:33](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=33) |
-| ✨ | **New session by voice**, in a folder picked from a menu | [0:47](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=47) |
+| 📍 | **Bind once a terminal or IDE chat pane**, then talk to it whatever you have in front: the prompt is typed behind the scenes | [0:03](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=3) · [0:43](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=43) |
+| 🎙️ | **Speak the prompt**: any local voice-to-text model (eg: whisper-v3-turbo 2.3GB), Wispr Flow👑, or ElevenLabs Scribe | [0:07](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=7) |
+| 📸 | **Point while you talk**: screenshots, crop [0:21](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=21) or record [0:33](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=33) a screen area, grab selected text and anything you copy to clipboard, all injected in your speech at the time you did it |  · [0:38](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=38) |
+| ↔️ | **Move a screen area**: drag a box round it, shift-drag it to its new place | [0:14](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=14) |
+| ✨ | **New session**, in a folder picked from a menu of usual projects | [0:47](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=47) |
 | 👂 | **Wake word**: "Hey Claude" / "Hey Santa" opens a new session hands-free | [0:51](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=51) |
 | ⌨️ | **Prompt at the cursor**, for an agent you did not bind | [0:55](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=55) |
 | ✍️ | **Plain dictation into any app**, cleaned by a redactor and a dictionary your agents keep teaching | [0:58](https://victorrentea.github.io/walkie-talkie/teaser.mp4#t=58) |
