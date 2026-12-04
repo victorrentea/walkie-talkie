@@ -17571,3 +17571,23 @@ effect sometimes. It clips somehow … but sometimes it's visible even at a lowe
 - Desk: `POST /test/quick {"typeReply": {text?, send?}}`, `hint: {on: "keys"}`. **The desk's field
   takes the keyboard** — a key of Victor's landed in it during the test (an `f`, and once a Return
   that sent the text).
+
+## 2026-12-04 — 🗣️ "Hey Gepetto" is removed
+
+Victor: *"Scoate integrarea cu GPT. În walkie-talkie era chestia cu „Hey Geppetto”, wake word-ul. Nu
+mai am nevoie de chestia aia. O pornesc explicit când îmi trebuie un debate mai lung … momentan nu
+mai vreau deschis automat chat-ul cu voice, modul de ChatGPT, pentru că automation-ul de integrare cu
+aplicația respectivă nu merge prea bine."*
+
+- **Read as: nothing opens the voice by itself.** The wake word "Hey Gepetto" (2026-11-14), its own
+  menu tick (2026-11-15), `WT_GEPETTO_MODEL` / `WT_GEPETTO_THRESHOLD`, the helper's `--also` launch
+  argument, `WakeWord.restart` (only a tick change used it) and the 60 s idle close of a panel a
+  wake opened (`byWake`, `idleClose`) are gone, with their tests and desk fields
+  (`state.wakeWord.gepetto`, `state.voiceDialog.byWake/idle`, `/test/voice-dialog {"byWake"}`).
+- **Kept, because he starts them by hand:** 🔽 ← at rest (the Codex app, full screen), the DJI Link
+  button's panel, the panel's ⏸ and its stop phrases (*"Gepetto, over"* is still what ends it).
+  `helpers/wake_word.py` is untouched: `--also` is a generic extra head nobody passes now, and the
+  decode prompt still names three phrases — the confirm's false-wake numbers were measured with it.
+- **He may come back to it** (*"e posibil să mai revin pe ea"*): one commit, `git revert` it. The
+  trained head is still at `~/.walkie-talkie/wake/hey_gepetto_whisper.npz`.
+- Not decided here: whether 🔽 ← (the Codex-app automation he calls unreliable) should go too.

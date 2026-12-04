@@ -1850,8 +1850,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         status.onToggleAutoLocal = { [weak self] on in self?.setAutoLocal(on, from: "the Engine menu") }
         status.onToggleWakeWord = { [weak self] on in self?.setWakeWord(on) }
-        status.onOverrideWakeOnBattery = { [weak self] gepetto in self?.overrideWakeOnBattery(gepetto: gepetto) }
-        status.onToggleGepetto = { [weak self] on in self?.setGepetto(on) }
+        status.onOverrideWakeOnBattery = { [weak self] in self?.overrideWakeOnBattery() }
         status.onToggleLocalLive = { [weak self] on in
             LocalLive.isOn = on
             Log.info("💬 live captions (local) \(on ? "on" : "off") — from the menu")
@@ -8064,26 +8063,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyWakeTicks()
     }
 
-    /// "Hey Gepetto"'s own tick (2026-11-15).
-    func setGepetto(_ on: Bool) {
-        WakeWord.gepettoEnabled = on
-        Log.info("🗣️ \"Hey Gepetto\" \(on ? "on" : "off") from the menu")
-        applyWakeTicks()
-    }
-
-    /// A wake row clicked on battery while the battery holds it off
-    /// (2026-11-27): it listens anyway, that row's switch on, until the next unplug.
-    func overrideWakeOnBattery(gepetto: Bool) {
+    /// The wake row clicked on battery while the battery holds it off
+    /// (2026-11-27): it listens anyway, the switch on, until the next unplug.
+    func overrideWakeOnBattery() {
         WakeWord.batteryOverride = true
-        if gepetto { WakeWord.gepettoEnabled = true } else { WakeWord.enabled = true }
-        Log.info("🔋 \(gepetto ? "🗣️ \"Hey Gepetto\"" : "👂 wake word") on from the menu — on battery anyway, until the Mac is next unplugged")
+        WakeWord.enabled = true
+        Log.info("🔋 👂 wake word on from the menu — on battery anyway, until the Mac is next unplugged")
         applyWakeTicks()
     }
 
-    /// Which words the helper listens for is decided when it starts.
     private func applyWakeTicks() {
         wakeListening = WakeWord.listens
-        if WakeWord.listens { WakeWord.shared.restart() } else { WakeWord.shared.stop() }
+        if WakeWord.listens { WakeWord.shared.start() } else { WakeWord.shared.stop() }
     }
 
     /// **The charger decides whether it listens** (2026-11-13, `WakeWord.listens`):
@@ -8108,7 +8099,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if wants {
             Log.info("🔌 on power — 👂 the wake word listens again")
             WakeWord.shared.start()
-        } else if WakeWord.enabled || WakeWord.gepettoEnabled {
+        } else if WakeWord.enabled {
             Log.info("🔋 on battery — 👂 the wake word is off until the Mac is plugged in")
             WakeWord.shared.stop()
         }
@@ -8133,9 +8124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // up when the audio seems to be the right one … cancel back the
             // misfired"*; chosen: *open at once, quietly*). The halo and the flash
             // now; the squelch only when the decode confirms (`.wake`); a
-            // rejection takes it all down without a sound. Gepetto still waits
-            // for the verdict — its panel is not a sentence to cancel.
-            guard WakeWord.listens, WakeWord.enabled, word != WakeWord.gepetto else { return }
+            // rejection takes it all down without a sound.
+            guard WakeWord.listens, WakeWord.enabled else { return }
             guard !wakeOpenBusy, startBlocker() == nil else { return }   // `.wake` says busy, as before
             Log.info(String(format: "👂 \"%@\" (%.2f) heard — opening now, the decode decides whether it stays", word, score))
             muteNextChime = true
@@ -8154,17 +8144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 StartChime.play()
                 return
             }
-            guard WakeWord.listens else { return }
-            // "Hey Gepetto" opens the voice panel, not a sentence (2026-11-14).
-            if word == WakeWord.gepetto {
-                guard WakeWord.gepettoEnabled else { return }
-                let open = !VoiceDialog.shared.isOn
-                Log.info(String(format: "👂 \"%@\" (%.2f) — %@", word, score, open ? "the voice panel" : "ignored, the panel is already open"))
-                WakeWord.note(id: id, word: word, score: score, outcome: open ? "dialog" : "busy")
-                if open { VoiceDialog.shared.start(byWake: true) }
-                return
-            }
-            guard WakeWord.enabled else { return }
+            guard WakeWord.listens, WakeWord.enabled else { return }
             if wakeOpenBusy || startBlocker() != nil {
                 Log.info(String(format: "👂 \"%@\" (%.2f) while busy — ignored", word, score))
                 WakeWord.note(id: id, word: word, score: score, outcome: "busy")
@@ -10208,7 +10188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         out["chatVoice"] = ChatGPTVoice.describe
         out["voiceDialog"] = VoiceDialog.shared.describe
         out["djiButton"] = DjiButton.describe
-        out["wakeWord"] = ["enabled": WakeWord.enabled, "gepetto": WakeWord.gepettoEnabled, "onBattery": BatteryFx.onBattery,
+        out["wakeWord"] = ["enabled": WakeWord.enabled, "onBattery": BatteryFx.onBattery,
                            "listens": WakeWord.listens, "running": WakeWord.shared.isRunning]
         return out
     }

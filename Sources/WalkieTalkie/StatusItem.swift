@@ -870,7 +870,6 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// engine înăuntru"*) — it was the top-level tick `✍️ Edit plain dictation (Haiku)`; Haiku is on the tooltip.
     private let editorRow = NSMenuItem(title: "✍️ Redactor", action: nil, keyEquivalent: "")
     private let wakeRow = NSMenuItem(title: WakeWord.menuTitle, action: nil, keyEquivalent: "")
-    private let gepettoRow = NSMenuItem(title: WakeWord.gepettoMenuTitle, action: nil, keyEquivalent: "")
     private let faceRow = NSMenuItem(title: FaceRead.menuTitle, action: nil, keyEquivalent: "")
     /// **💸 Turn cost** (2026-11-20): the cost float when a prompted turn ends (`TurnCost.enabled`).
     private let turnCostRow = NSMenuItem(title: "💸 Show last turn cost", action: nil, keyEquivalent: "")
@@ -1079,7 +1078,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         // top level"*). The Engine list is the engines and the quota again;
         // these are ticks like Autosend, drawn the same way, re-read at every
         // open (`applySwitchRows`).
-        for row in [liveRow, wakeRow, gepettoRow, faceRow, orcaRow, turnCostRow] {
+        for row in [liveRow, wakeRow, faceRow, orcaRow, turnCostRow] {
             row.target = self
             menu.addItem(row)
         }
@@ -1088,7 +1087,6 @@ final class StatusItem: NSObject, NSMenuDelegate {
         liveRow.action = #selector(localLiveClicked)
         editorRow.action = #selector(editorClicked)
         wakeRow.action = #selector(wakeClicked)
-        gepettoRow.action = #selector(gepettoClicked)
         faceRow.action = #selector(faceClicked)
         orcaRow.action = #selector(orcaClicked)
         turnCostRow.action = #selector(turnCostClicked)
@@ -1426,12 +1424,6 @@ final class StatusItem: NSObject, NSMenuDelegate {
             : BatteryFx.onBattery ? "On battery anyway, until the Mac is next unplugged.\n" : ""
         wakeRow.isEnabled = true
         wakeRow.image = Self.tick(WakeWord.enabled && !held)
-        gepettoRow.isEnabled = true
-        gepettoRow.image = Self.tick(WakeWord.gepettoEnabled && !held)
-        gepettoRow.toolTip = heldTip
-            + "Say \"Hey Gepetto\" and the voice dialog opens: a spoken conversation in a floating panel. "
-            + "⏸ on the panel stops it listening while you talk to someone else.\n"
-            + "Its own tick: it listens with or without \"Hey Claude\" / \"Hey Santa\"."
         wakeRow.toolTip = heldTip + "Say \"Hey Claude\", then the task: it starts a new Claude Code session in ~/workspace with your words. "
             + "Open with \"I have a question\" and it is a ⚡ quick question instead, answered in the pop-up. "
             + "The sentence ends when you stop talking.\n"
@@ -1469,21 +1461,13 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// The `Hey Claude` row's new value.
     var onToggleWakeWord: ((Bool) -> Void)?
 
-    /// A wake row clicked while the battery holds it off (2026-11-27); `true` = Gepetto's.
-    var onOverrideWakeOnBattery: ((Bool) -> Void)?
+    /// The wake row clicked while the battery holds it off (2026-11-27).
+    var onOverrideWakeOnBattery: (() -> Void)?
     private var wakeHeldByBattery: Bool { BatteryFx.onBattery && !WakeWord.batteryOverride }
 
     @objc private func wakeClicked() {
-        if wakeHeldByBattery { onOverrideWakeOnBattery?(false); applySwitchRows(); return }
+        if wakeHeldByBattery { onOverrideWakeOnBattery?(); applySwitchRows(); return }
         onToggleWakeWord?(!WakeWord.enabled)
-    }
-
-    /// The `Hey Gepetto` row's new value.
-    var onToggleGepetto: ((Bool) -> Void)?
-
-    @objc private func gepettoClicked() {
-        if wakeHeldByBattery { onOverrideWakeOnBattery?(true); applySwitchRows(); return }
-        onToggleGepetto?(!WakeWord.gepettoEnabled)
     }
 
     @objc private func faceClicked() {

@@ -48,35 +48,6 @@ final class WakeWordTests: XCTestCase {
         XCTAssertFalse(WakeWord.listens(enabled: false, onBattery: true, override: true))
     }
 
-    /// 2026-11-15: "Hey Gepetto" is a tick of its own — on by default, and
-    /// either tick keeps the helper listening.
-    func testGepettoHasItsOwnTick() {
-        let d = UserDefaults.standard, was = d.object(forKey: "wakeGepetto")
-        defer { d.set(was, forKey: "wakeGepetto") }
-        d.removeObject(forKey: "wakeGepetto")
-        XCTAssertTrue(WakeWord.gepettoEnabled)
-        WakeWord.gepettoEnabled = false
-        XCTAssertFalse(WakeWord.gepettoEnabled)
-        XCTAssertFalse(WakeWord.menuTitle.contains("Gepetto"))
-        XCTAssertTrue(WakeWord.gepettoMenuTitle.contains("Hey Gepetto"))
-    }
-
-    /// The OR lives in `WakeWord.listens`, so the test reads that property: only
-    /// Gepetto ticked still keeps the helper up (Fable review, 2026-11-25 — the
-    /// old assertion wrote its own `false || true`).
-    func testGepettoAloneKeepsTheHelperListening() throws {
-        try XCTSkipIf(BatteryFx.onBattery, "on battery the helper never listens")
-        let d = UserDefaults.standard
-        let wasWake = d.object(forKey: "wakeWord"), wasGepetto = d.object(forKey: "wakeGepetto")
-        defer { d.set(wasWake, forKey: "wakeWord"); d.set(wasGepetto, forKey: "wakeGepetto") }
-        WakeWord.enabled = false
-        try XCTSkipIf(WakeWord.enabled, "WT_WAKE_WORD overrides the tick here")
-        WakeWord.gepettoEnabled = true
-        XCTAssertTrue(WakeWord.listens)
-        WakeWord.gepettoEnabled = false
-        XCTAssertFalse(WakeWord.listens)
-    }
-
     func testAQuestionOpeningIsTakenOff() {
         XCTAssertEqual(WakeWord.question(in: "I have a question. What port does Grafana use?"),
                        "What port does Grafana use?")

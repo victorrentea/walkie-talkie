@@ -66,9 +66,8 @@ final class WakeWord {
     /// menu row is grey, and the helper comes back with the charger
     /// (`AppDelegate.syncWakeWordToPower`). No override — not the menu, not
     /// `WT_WAKE_WORD`.
-    /// The helper runs for either switch: this one, or `gepettoEnabled`.
     static var listens: Bool {
-        listens(enabled: enabled || gepettoEnabled, onBattery: BatteryFx.onBattery, override: batteryOverride)
+        listens(enabled: enabled, onBattery: BatteryFx.onBattery, override: batteryOverride)
     }
     static func listens(enabled: Bool, onBattery: Bool, override: Bool = false) -> Bool {
         enabled && (!onBattery || override)
@@ -87,17 +86,6 @@ final class WakeWord {
 
     static let menuTitle = "👂 Wake: \"Hey Claude\" / \"Hey Santa\""
 
-    /// **"Hey Gepetto" has a tick of its own** (2026-11-15, Victor: *"hey
-    /// gepetto să fie bifă separată în meniu"*): the `wakeGepetto` default, on
-    /// unless unticked. Either tick keeps the helper up; with only this one the
-    /// Santa detector still runs (the Gepetto head reads its windows) but at a
-    /// threshold it cannot reach, and no openWakeWord model is loaded.
-    static var gepettoEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: "wakeGepetto") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "wakeGepetto") }
-    }
-    static let gepettoMenuTitle = "🗣️ Wake: \"Hey Gepetto\" (voice dialog)"
-
     /// `WT_WAKE_THRESHOLD`, 0…1. 0.5 is the model card's; fitted to his voice
     /// in `evals/wake-word/`.
     static var threshold: Double {
@@ -112,16 +100,6 @@ final class WakeWord {
     /// hear"*) — a Whisper-encoder detector trained on his corpus
     /// (`evals/wake-word/train_whisper_wake.py`), beside the openWakeWord one.
     static var santaModel: String { ProcessInfo.processInfo.environment["WT_SANTA_MODEL"] ?? home.appendingPathComponent("hey_santa_whisper.npz").path }
-    /// **"Hey Gepetto"** (2026-11-14, Victor: *"mai vreau un wake word: hey
-    /// gepetto — să pornească modul dialog"*) — a second head on the Santa
-    /// detector's windows (`--also`), so it listens only where the Santa model
-    /// is installed; it opens `VoiceDialog`, not a dictation.
-    static let gepetto = "hey gepetto"
-    static var gepettoModel: String { ProcessInfo.processInfo.environment["WT_GEPETTO_MODEL"] ?? home.appendingPathComponent("hey_gepetto_whisper.npz").path }
-    static var gepettoThreshold: Double {
-        let raw = ProcessInfo.processInfo.environment["WT_GEPETTO_THRESHOLD"] ?? ElevenLabsSource.fileValue("WT_GEPETTO_THRESHOLD")
-        return raw.flatMap(Double.init).map { min(max($0, 0.05), 0.999) } ?? 0.9
-    }
     /// `WT_SANTA_THRESHOLD` — fitted in `evals/wake-word/README.md`.
     static var santaThreshold: Double {
         let raw = ProcessInfo.processInfo.environment["WT_SANTA_THRESHOLD"] ?? ElevenLabsSource.fileValue("WT_SANTA_THRESHOLD")
@@ -161,16 +139,6 @@ final class WakeWord {
         queue.async { [self] in
             wanted = true
             launch()
-            watchDevice()
-        }
-    }
-
-    /// A tick changed: the helper's arguments are decided at launch.
-    func restart() {
-        queue.async { [self] in
-            wanted = true
-            terminate()
-            queue.asyncAfter(deadline: .now() + 1.2) { self.launch() }
             watchDevice()
         }
     }
@@ -227,11 +195,9 @@ final class WakeWord {
             Log.info("👂 wake word off — no venv at \(Self.python) (see WakeWord.swift for the setup)")
             return
         }
-        let sentences = Self.enabled
-        let claude = sentences && fm.fileExists(atPath: Self.model), santa = fm.fileExists(atPath: Self.santaModel)
-        let gepetto = Self.gepettoEnabled && santa && fm.fileExists(atPath: Self.gepettoModel)
-        guard claude || (santa && (sentences || gepetto)) else {
-            Log.info("👂 wake word off — no model for what is ticked (\(Self.model), \(Self.santaModel), \(Self.gepettoModel))")
+        let claude = fm.fileExists(atPath: Self.model), santa = fm.fileExists(atPath: Self.santaModel)
+        guard claude || santa else {
+            Log.info("👂 wake word off — no model (\(Self.model), \(Self.santaModel))")
             return
         }
         device = Self.resolvedDevice()
@@ -239,10 +205,7 @@ final class WakeWord {
         p.executableURL = URL(fileURLWithPath: Self.python)
         var args = ["-I", script, "--device", device]
         if claude { args += ["--model", Self.model, "--threshold", String(Self.threshold)] }
-        // Unticked, "Hey Santa" gets a threshold no score reaches: its windows
-        // are still what the Gepetto head reads.
-        if santa { args += ["--whisper-wake", Self.santaModel, "--whisper-threshold", sentences ? String(Self.santaThreshold) : "2"] }
-        if gepetto { args += ["--also", "\(Self.gepetto)=\(Self.gepettoModel)@\(Self.gepettoThreshold)"] }
+        if santa { args += ["--whisper-wake", Self.santaModel, "--whisper-threshold", String(Self.santaThreshold)] }
         let confirm = Self.confirm
         if let confirm { args += ["--confirm", confirm] }
         p.arguments = args
@@ -292,8 +255,7 @@ final class WakeWord {
         stdin = input.fileHandleForWriting
         if paused { try? stdin?.write(contentsOf: Data("pause\n".utf8)) }
         Log.info("👂 wake word helper up (pid \(p.processIdentifier)) on \(device.isEmpty ? "the default input" : device)"
-                 + (claude ? " — hey claude ≥ \(Self.threshold)" : "") + (santa && sentences ? " — hey santa ≥ \(Self.santaThreshold)" : "")
-                 + (gepetto ? " — hey gepetto ≥ \(Self.gepettoThreshold)" : "")
+                 + (claude ? " — hey claude ≥ \(Self.threshold)" : "") + (santa ? " — hey santa ≥ \(Self.santaThreshold)" : "")
                  + (confirm.map { " — each confirmed by a \($0) decode" } ?? " — unconfirmed"))
     }
 
