@@ -152,6 +152,7 @@ enum CaptureFlash {
         // At the glyph and fading: under the chip for the slide-in (see above).
         DispatchQueue.main.asyncAfter(deadline: .now() + intoChipDuration * 0.8) {
             panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+            RoomShare.resync(panel)   // under the ⌥⇧ zoom's glass now: in its film again
         }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + intoChipDuration) {

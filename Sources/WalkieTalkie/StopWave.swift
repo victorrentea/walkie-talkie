@@ -25,8 +25,9 @@ import QuartzCore
 /// everywhere at once.
 ///
 /// Click-through, on every Space, over Victor Mac' zoom
-/// (`CaptureFlash.flightLevel`), and `sharingType = .none`, so a shot a moment
-/// later cannot photograph it. Which is why `shoot` and the `capturable` flag of
+/// (`CaptureFlash.flightLevel`) and out of that zoom's film — it showed twice from
+/// 2026-11-20 to 12-04, on top and magnified under it (`RoomShare.staysOut`) — and
+/// `sharingType = .none`, so a shot a moment later cannot photograph it. Which is why `shoot` and the `capturable` flag of
 /// `POST /test/stop-wave` exist. Main thread only.
 enum StopWave {
     /// The ring's thickness.

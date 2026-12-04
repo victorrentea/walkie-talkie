@@ -1248,6 +1248,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wakeUnconfirmed: String?
     /// The next sentence's start plays no squelch (a wake candidate's).
     private var muteNextChime = false
+    /// **The open sentence's microphone opened with the squelch** (2026-12-04), so its
+    /// close plays it too (`dictationStoppedListening`). False for a wake candidate
+    /// until the decode confirms it: a rejected one stays silent at both ends.
+    private var chimedOpen = false
     /// The helper's gapless head is being decoded (`wakeEvent(.silence)`); the
     /// sentence's delivery parks on it (`parkedWake`) for at most `wakeHeadWait`.
     private var wakeHeadPending = false
@@ -3018,7 +3022,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // screen is known, and the turn is a decision about *that* kind.
         hotkeys.onHaloDial = { [weak self] step in
             guard let self = self else { return }
-            let landed = self.caretHalo.dialStyle(by: step)
+            // Nil over a sentence that wears the dust: nothing changes, nothing is said (2026-12-04).
+            guard let landed = self.caretHalo.dialStyle(by: step) else { return }
             self.overlay.flash("✨ \(landed.menuTitle) · \(self.caretHalo.destination.title)", duration: 4)
         }
         // **fn+F9 / fn+F7 (Q10) step the halo outside a dictation, and preview it on his
@@ -4446,7 +4451,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // destination flags were all set by the gesture before the mic opened.
         if muteNextChime {
             muteNextChime = false
+            chimedOpen = false
         } else {
+            chimedOpen = true
             StartChime.play(bound: InterruptGate.bound(listening: true, isBound: isBound, quick: quickAsk, spawn: spawnPending,
                                                        caret: pasteMode || caretPrompt, plainAtCaret: cleanSentence))
         }
@@ -4597,6 +4604,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// and a bind made in those seconds is a bind he made *about this sentence*.
     private func dictationStoppedListening() {
         guard listening else { return }
+        // 📻 **The squelch when the microphone closes too** (2026-12-04, Victor: *"un sunet
+        // de radio squelch și când închid dictarea, cu sau fără … acel bip adițional,
+        // dacă e bound"*): the start's own radio, picked by where the sentence is going
+        // *now* (a 🔼 → mid-sentence flips it). Asked before `listening` drops, as the
+        // start asks it; only for a sentence whose opening was heard.
+        if chimedOpen {
+            chimedOpen = false
+            StartChime.play(bound: InterruptGate.bound(listening: true, isBound: isBound, quick: quickAsk, spawn: spawnPending,
+                                                       caret: pasteMode || caretPrompt, plainAtCaret: cleanSentence),
+                            closing: true)
+        }
         listening = false
         FaceRead.shared.end()
         // The microphone is shut, however it got shut — the ceiling has nothing
@@ -5226,9 +5244,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlay.setSpawnDestination(nil)
                 overlay.clearSelection()
             }
-            // **🎤 when the local model was unsure** (2026-10-22): the plain
-            // dictation ends with it — `DictationResult.unsure`.
-            let mic = clean && result.unsure ? " 🎤" : ""
+            // **`🤷 Misheard? ⚠️` on the chip when the local model was unsure**
+            // (`DictationResult.unsure`, a plain dictation only). Until 2026-12-04 the
+            // pasted words ended with 🎤 (2026-10-22); Victor: *"în loc de acel microfon
+            // vreau, în tooltip-ul de lângă mouse, … acel „I don't know” emoji. După să
+            // zici „misheard?” … pentru 2 secunde … După semnul întrebării pui și un
+            // emoji de warning sign"*. Nothing is added to the words any more. Hopped,
+            // so it stands over the landing's other flashes (`recordDelivery`).
+            let warnMisheard = { [weak self] in
+                guard clean, result.unsure else { return }
+                Log.info("🤷 the local model was unsure of this plain sentence — `\(Self.misheardNotice)` for \(Self.misheardSeconds) s")
+                DispatchQueue.main.async { self?.overlay.flash(Self.misheardNotice, duration: Self.misheardSeconds) }
+            }
             if prompt {
                 deliverCaretPrompt(line, short: lines?.short, needs: lines?.needs ?? AgentRules.version,
                                    to: result.focusPid, landing: landing)
@@ -5242,18 +5269,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DictationEditor.shared.edit(line, pid: pid, language: result.language) { [weak self] edited in
                     guard let self else { return }
                     // `deliver` ended this settle; one standing now is the next sentence's.
-                    self.pasteText(edited + mic, to: pid, settles: false)
+                    self.pasteText(edited, to: pid, settles: false)
                     self.pinLanded(landing, "the edited words were pasted")
                     if submit { self.submitAfterCleanWords() }
                     self.pasteHint.pulse(reason: "an edited plain sentence has just landed")
                     if shown { self.overlay.setRedacting(false) }
+                    warnMisheard()
                 }
                 if shown { overlay.setRedacting(true, span: DictationEditor.typical) }
                 return
             } else {
-                pasteText(line + mic, to: result.focusPid)
+                pasteText(line, to: result.focusPid)
                 pinLanded(landing, "the words were pasted")
                 if submitClean { submitAfterCleanWords() }
+                warnMisheard()
             }
             // **The key that says it again, at the instant the ⌘V goes out.**
             // Until 2026-09-23 this was the only delivery that got it, as the
@@ -7673,6 +7702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let fresh = Date().timeIntervalSince(saved.savedAt) < 30 * 60
         Log.info("⚡ the question thread is back — \(saved.turns.count) turn(s)\(saved.shownAtQuit && fresh ? ", its pop-up reopened" : "")")
         guard saved.shownAtQuit, fresh, let last = saved.turns.last, !last.answer.isEmpty else { return }
+        ReplyPanel.quickOpensAtCorner = true
         ReplyPanel.show(last.answer, from: last.label ?? ReplyPanel.quickMark + "↳ …")
     }
 
@@ -7702,7 +7732,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let history = followUp ? Array(quickThread.suffix(QuickAsk.turnsKept)) : []
         quickThread = history + [QuickAsk.Turn(question: asked, images: images, answer: "", label: label)]
         let turn = quickThread.count - 1
-        ReplyPanel.quickOpensAtCorner = true
         func remember(_ best: String) {
             guard quickToken == token, turn < quickThread.count else { return }
             quickThread[turn].answer = best
@@ -7733,9 +7762,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // sites, by domain, every round's merged** (same day, later: *"doar numele
         // domeniului … review-urile nu mă interesează"*).
         var webTrail = QuickAsk.Trail(), trail = ""
+        // **⏹ after the running step** (2026-12-04): `running` is a check still at work —
+        // the placeholder's dots are the answer's own, not a step's.
+        var running: Bool { steps.contains { $0.hasSuffix(ReplyPanel.dots) } }
         func compose() -> String {
             guard !signature.isEmpty else { return answer }
             return answer + "\n" + ReplyPanel.signed + " " + ([signature] + steps).joined(separator: " + ")
+                + (running ? " " + ReplyPanel.stop : "")
                 + (trail.isEmpty ? "" : ReplyPanel.trailMark + trail)
         }
         // **The pop-up opens the moment he has asked** (2026-10-14, Victor:
@@ -7762,13 +7795,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // **`reviewing` / `reviewed`, no `adversarial`** (2026-10-22, Victor: *"fața
         // acelui robot sugerează că e adversar"*). **`🌐 More` after `Internet`**
         // once the checks are over (same day — `ReplyPanel.more`): one more web
-        // **⏹ after the running step** (2026-12-04): `running` is a check still at work —
-        // the placeholder's dots are the answer's own, not a step's.
-        var running: Bool { steps.contains { $0.hasSuffix(ReplyPanel.dots) } }
         // round from other sources, then the review again; `Internet ×2` says it.
         // **Offered the moment the web has answered, while the reviewer works, and
         // a click cuts the review short** (2026-10-23, Victor: *"link-ul de dig
-                + (running ? " " + ReplyPanel.stop : "")
         // more trebuie să apară imediat după ce internet termină, în timp ce
         // reviewer-ul lucrează și să întrerupă reviewer-ul dacă apăs butonul"*) —
         // `QuickAsk.more` ends the round still running. `digOffered` is the link on screen.
@@ -7777,6 +7806,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // — `QuickAsk.diggers`): the link is offered while `round < lastRound`; the
         // footer counts the researchers back (`4 × Sonnet digging 2/4…`), then merging.
         var round = 1, digOffered = false, checkedSent = false
+        // **A stop and what 🪏 more does after it** (2026-12-04, Victor: *"să pot să dau stop
+        // și să opresc și căutarea în curs și review adversarial, când îmi e suficient
+        // răspunsul din training data-ul lui. Apoi să pot să apăs Dig more ca să continue
+        // căutările"*). `runID` names the checks allowed to paint: a ⏹ or a 🪏 more raises it,
+        // so a callback already on its way from a stopped run paints nothing. `resumable` =
+        // the ⏹ came before this round's web answer — 🪏 more then runs the same round again
+        // (the web check, or the same team), whatever `lastRound` says; after the web has
+        // answered it is the next round, as before.
+        // **It glides to the corner once, at the first search or page** (`glided`,
+        // `ReplyPanel.glideToCorner`) — an answer from memory stays under the pointer.
+        var runID = 0, resumable = false, glided = false
+        ReplyPanel.moreSays = ReplyPanel.moreTip
         var moreLink: String { round < QuickAsk.lastRound ? " " + ReplyPanel.more : "" }
         func internet(_ running: Bool) -> String {
             "🌐 Internet" + (round > 1 ? " ×\(round)" : "") + team + (running ? ReplyPanel.dots : moreLink)
@@ -7807,18 +7848,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     let c = QuickAsk.cited(text)
                     answer = c.text
-        // **A stop and what 🪏 more does after it** (2026-12-04, Victor: *"să pot să dau stop
-        // și să opresc și căutarea în curs și review adversarial, când îmi e suficient
-        // răspunsul din training data-ul lui. Apoi să pot să apăs Dig more ca să continue
-        // căutările"*). `runID` names the checks allowed to paint: a ⏹ or a 🪏 more raises it,
-        // so a callback already on its way from a stopped run paints nothing. `resumable` =
-        // the ⏹ came before this round's web answer — 🪏 more then runs the same round again
-        // (the web check, or the same team), whatever `lastRound` says; after the web has
-        // answered it is the next round, as before.
-        // **It glides to the corner once, at the first search or page** (`glided`,
-        // `ReplyPanel.glideToCorner`) — an answer from memory stays under the pointer.
-        var runID = 0, resumable = false, glided = false
-        ReplyPanel.moreSays = ReplyPanel.moreTip
                     // No ✏️ on the search (same day, *"scoate creionul din Search"*).
                     steps = [internet(false), ReplyPanel.adversary + " reviewing" + ReplyPanel.dots]
                     searched = ReplyPanel.plain(c.text)
@@ -7859,6 +7888,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }, step: { stage, step in
                 guard mine == runID else { return }
                 if stage == .web { webTrail.add(step) }
+                if !glided, self.quickToken == token { glided = ReplyPanel.glideToCorner(question: token) }
             }, dug: { done, of in
                 guard mine == runID, !steps.isEmpty else { return }
                 steps[0] = digging(done, of)
@@ -7866,6 +7896,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         }
         let checks = makeChecks(first: true)
+        ReplyPanel.onStop = { [weak self] in
+            guard let self, self.quickToken == token, running else { return }
+            QuickAsk.shared.cancel()
+            runID += 1
+            // Before this round's web answer: 🪏 more goes on with the same round.
+            (steps, resumable) = QuickAsk.stopped(steps: steps, webAnswered: digOffered, dots: ReplyPanel.dots,
+                                                  more: ReplyPanel.more, nextRound: moreLink)
+            Log.info("⚡ ⏹ stop on the quick answer (round \(round)) — the checks are stopped, the answer stays; "
+                     + (resumable ? "🪏 more continues the web search" : "the web had answered"))
+            ReplyPanel.moreSays = resumable ? ReplyPanel.resumeTip : ReplyPanel.moreTip
+            digOffered = true
+            paint(force: true)
+            ReplyPanel.finishLive(question: token)
+            sendChecked()
+        }
         ReplyPanel.onMore = { [weak self] in
             guard let self, self.quickToken == token, digOffered else { return }
             // **After a ⏹ that cut the web search short, the same round again** (2026-12-04).
@@ -7906,7 +7951,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             round += 1
             steps = [digging(0, agents)]
             paint(force: true)
-                if !glided, self.quickToken == token { glided = ReplyPanel.glideToCorner(question: token) }
             QuickAsk.shared.more(asked, images: images, history: history, answer: ReplyPanel.plain(answer),
                                  sources: Self.pages(in: answer), agents: agents,
                                  checks: makeChecks(first: false))
@@ -7914,21 +7958,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 🔼 ↓ over the question (2026-11-11, `quickGoogleToo`): the browser on
         // its query too, made by a process of its own beside the answer's.
         let search: ((String?, String?) -> Void)? = google ? { query, error in
-        ReplyPanel.onStop = { [weak self] in
-            guard let self, self.quickToken == token, running else { return }
-            QuickAsk.shared.cancel()
-            runID += 1
-            // Before this round's web answer: 🪏 more goes on with the same round.
-            (steps, resumable) = QuickAsk.stopped(steps: steps, webAnswered: digOffered, dots: ReplyPanel.dots,
-                                                  more: ReplyPanel.more, nextRound: moreLink)
-            Log.info("⚡ ⏹ stop on the quick answer (round \(round)) — the checks are stopped, the answer stays; "
-                     + (resumable ? "🪏 more continues the web search" : "the web had answered"))
-            ReplyPanel.moreSays = resumable ? ReplyPanel.resumeTip : ReplyPanel.moreTip
-            digOffered = true
-            paint(force: true)
-            ReplyPanel.finishLive(question: token)
-            sendChecked()
-        }
             Self.google(query, error: error, said: question, open: openGoogle, done: googled)
         } : nil
         QuickAsk.shared.ask(asked, images: images, history: history, checks: checks, search: search, onText: { text in
@@ -7948,6 +7977,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             done?(text, error, first, total)
         })
+    }
+
+    /// The pages an answer cites, each once, without the quote's fragment — what 🪏 more looks past.
+    private static func pages(in answer: String) -> [URL] {
+        var seen = Set<URL>()
+        return ReplyPanel.parseLinks(answer).links.map { l -> URL in
+            var c = URLComponents(url: l.url, resolvingAgainstBaseURL: false)
+            c?.fragment = nil
+            return c?.url ?? l.url
+        }.filter { seen.insert($0).inserted }
     }
 
     private func rebindFromMenu(tty: String, from origin: String = "the menu", fly: Bool = false,
@@ -7979,16 +8018,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// after the microphone closes is about getting a transcript somewhere, and
     /// the difference here is that none of it should happen. What the two share
     /// is closing the microphone and putting the overlay back, which is the part
-    /// The pages an answer cites, each once, without the quote's fragment — what 🪏 more looks past.
-    private static func pages(in answer: String) -> [URL] {
-        var seen = Set<URL>()
-        return ReplyPanel.parseLinks(answer).links.map { l -> URL in
-            var c = URLComponents(url: l.url, resolvingAgainstBaseURL: false)
-            c?.fragment = nil
-            return c?.url ?? l.url
-        }.filter { seen.insert($0).inserted }
-    }
-
     /// written out again rather than shared, because a `cancel` that fell through
     /// into the send path by accident is the one bug this must not have.
     ///
@@ -8203,6 +8232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 wakeUnconfirmed = nil
                 guard wakeTake, listening || source.isRecording else { return }
                 Log.info(String(format: "👂 \"%@\" (%.2f) confirmed — the sentence opened on the hit stays", word, score))
+                chimedOpen = true
                 StartChime.play()
                 return
             }
@@ -14406,6 +14436,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         return obj
     }
+
+    /// The chip's flash when the local model was unsure of a plain sentence's words
+    /// (2026-12-04; the 🎤 pasted after them until then), and how long it stands.
+    static let misheardNotice = "🤷 Misheard? ⚠️"
+    static let misheardSeconds: TimeInterval = 2
 
     /// The chip's flash when the local model wrote a sentence another engine
     /// was picked for — nil when the Engine itself answered. No engine's name

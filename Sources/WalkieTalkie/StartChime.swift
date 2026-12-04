@@ -22,6 +22,17 @@ import AppKit
 /// the ear tells a prompt to the bound agent from every other sentence (caret,
 /// plain, ⚡ question, new session), which keep `start-squelch.wav`. Same
 /// `Radio Squelch` tick for both.
+///
+/// **And when the microphone closes, the same radio fading out** (2026-12-04, Victor:
+/// *"vreau să pui un sunet de radio squelch și când închid dictarea, cu sau fără … acel
+/// bip adițional, dacă e bound"*, then *"când închide microfonul să fie cumva faded out,
+/// să se diferențeze de cel care deschide. Tot acel squelch, dar cumva diferit"*):
+/// `stop-squelch.wav` / `stop-squelch-bound.wav` are the two files above with the burst
+/// of static faded linearly to silence — from 10 ms after its onset, over 150 ms (plain)
+/// and 130 ms (bound, whose roger beep stays, its last 80 ms faded). The opening swells
+/// (RMS −33 → −30 dBFS across the burst), the closing falls (−35 → −42).
+/// `tools/build-stop-squelch.py` cuts them. Picked by where the sentence is going at the
+/// close — stop or cancel. A wake candidate the decode rejected is silent at both ends.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -40,24 +51,36 @@ enum StartChime {
     /// Read by Victor Net, which hands the squelch to the phone.
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
-    private static let plainSound: NSSound? = load(plainFile)
-    private static let boundSound: NSSound? = load(boundFile)
+    static let plainCloseFile = "stop-squelch.wav"
+    static let boundCloseFile = "stop-squelch-bound.wav"
 
-    /// The file a start plays: the other radio for a sentence bound for the terminal.
-    static func file(bound: Bool) -> String { bound ? boundFile : plainFile }
+    private static let sounds: [String: NSSound] = {
+        var out: [String: NSSound] = [:]
+        for name in [plainFile, boundFile, plainCloseFile, boundCloseFile] { out[name] = load(name) }
+        return out
+    }()
 
-    static func play(bound: Bool = false) {
+    /// The file a start plays (the other radio for a sentence bound for the terminal),
+    /// or a close: the same one, fading out.
+    static func file(bound: Bool, closing: Bool = false) -> String {
+        closing ? (bound ? boundCloseFile : plainCloseFile) : (bound ? boundFile : plainFile)
+    }
+
+    /// `closing`: the microphone closing (2026-12-04) — the start's radio fading out,
+    /// with the roger beep when the sentence is bound for the terminal.
+    static func play(bound: Bool = false, closing: Bool = false) {
         guard isOn else { return }
-        let name = file(bound: bound)
+        let name = file(bound: bound, closing: closing)
         // **And in the phone's headphones** (2026-11-27): Victor Net forwards this to the
         // phone, which plays the same radio only while its music plays — the sign he is
         // wearing them (`PhoneMediaPause.watchSquelch` there).
         DistributedNotificationCenter.default().postNotificationName(
             phoneNote, object: nil, userInfo: ["file": name], deliverImmediately: true)
-        guard let sound = bound ? boundSound : plainSound else { Log.error("📻 radio squelch: no \(name) loaded — silent"); return }
-        if sound.isPlaying { sound.stop() }
+        guard let sound = sounds[name] else { Log.error("📻 radio squelch: no \(name) loaded — silent"); return }
+        // One radio at a time: a close right after an open (or the reverse) cuts it.
+        for other in sounds.values where other.isPlaying { other.stop() }
         let ok = sound.play()
-        Log.info(String(format: "📻 radio squelch: play() %@ %@, %.2f s, volume %.2f", name, ok ? "started" : "REFUSED", sound.duration, sound.volume))
+        Log.info(String(format: "📻 radio squelch (%@): play() %@ %@, %.2f s, volume %.2f", closing ? "mic closed" : "mic open", name, ok ? "started" : "REFUSED", sound.duration, sound.volume))
     }
 
     /// `Resources/<name>` installed, `assets/<name>` from a `.build` binary;

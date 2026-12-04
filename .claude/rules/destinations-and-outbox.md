@@ -733,8 +733,8 @@ percent of the height of the screen"*.
 - **`CostFloat`**: `💰 $x · Opus 5.5 in <folder> — <task from the tab title>`; 18 pt above the pointer;
   **it does not move** (2026-11-20, Victor: *"it should not float up, but stay next to the mouse while
   fading out so that I can read it"* — the 20 %-of-the-screen rise made it unreadable); fades out in
-  4 s since 2026-11-20 (*"de două ori mai lent"*; on solid black, the type 13/12 pt — *"fundalul negru
-  complet … fontul mai mic cu 20%"*), ease-in (`1 − u²`); the pointer over it holds it at full opacity, leaving resumes the fade from
+  **6 s since 2026-12-04** (Victor: *"cu 50% mai mult timp"*; 4 s since 2026-11-20 (*"de două ori mai lent"*; on solid black, the type 13/12 pt — *"fundalul negru
+  complet … fontul mai mic cu 20%"*)), ease-in (`1 − u²`); the pointer over it holds it at full opacity, leaving resumes the fade from
   full over what is left (≥ 0.5 s). A second float while one shows goes under it. `ignoresMouseEvents`,
   `sharingType = .none`. Not part of the chip, so not on the states page; `POST /test/turn-cost
   {"png"}` renders the pill, `{"capturable": true}` lets a screenshot see a live one.

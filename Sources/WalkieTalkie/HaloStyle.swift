@@ -762,7 +762,7 @@ enum HaloStyle: String, CaseIterable {
     static func current(for destination: HaloDestination) -> HaloStyle {
         if let name = ProcessInfo.processInfo.environment["WT_HALO_STYLE"],
            let forced = HaloStyle(rawValue: name) { return forced }
-        if promptsWearDust, destination.wearsDust, dustIsAvailable { return .smoke }
+        if dustIsForced(for: destination) { return .smoke }
         guard let name = UserDefaults.standard.string(forKey: destination.defaultsKey),
               let saved = HaloStyle(rawValue: name), saved.isOffered else { return destination.fallback }
         return saved
@@ -780,6 +780,20 @@ enum HaloStyle: String, CaseIterable {
     /// `smoke.isAvailable`, asked of the disk once per engine: `current(for:)` is read
     /// on hot paths (a mouse event, a sync), and the answer does not change in a run.
     private static var dustAvailability: (engine: HaloEngine, ok: Bool)?
+    /// **This destination wears the dust whatever was picked for it** — and so nothing may
+    /// pick for it: not the wheel's dial, not a menu row (`CaretHalo.dialStyle`, `setStyle`).
+    /// 2026-12-04, Victor: *"am văzut … lightning circle-ul … în locul dust-ului. N-ar mai
+    /// trebui să mai văd niciodată"* — relay.log, 12-03 10:13:56: `✨ wheel held and turned up
+    /// over the ring — next halo`, one notch past Smoke (the last of the offered list) to the
+    /// first, the lightning film, drawn for the rest of that sentence and saved under
+    /// `haloStyle.spawn`, which `current(for:)` does not read — so the next sentence was dust
+    /// again. The same had happened to `bound` on 11-21 and 11-24.
+    static func dustIsForced(for destination: HaloDestination) -> Bool {
+        dustIsForced(for: destination, promptsWearDust: promptsWearDust, available: dustIsAvailable)
+    }
+    static func dustIsForced(for destination: HaloDestination, promptsWearDust: Bool, available: @autoclosure () -> Bool) -> Bool {
+        promptsWearDust && destination.wearsDust && available()
+    }
     private static var dustIsAvailable: Bool {
         let engine = HaloEngine.current
         if let known = dustAvailability, known.engine == engine { return known.ok }

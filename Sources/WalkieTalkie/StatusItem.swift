@@ -1069,7 +1069,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         // switch like Autosend, so the same tick-or-blank; off until he ticks it.
         squelch.action = #selector(squelchClicked)
         squelch.target = self
-        squelch.toolTip = "A short burst of radio static each time dictation starts listening."
+        squelch.toolTip = "A short burst of radio static each time dictation starts and stops listening."
         applySquelchIcon()
         menu.addItem(squelch)
 

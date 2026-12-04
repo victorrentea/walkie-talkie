@@ -167,11 +167,18 @@ the local model … don't feed too small chunks either"*.
   `AppDelegate.syncReadyRow`, `GET /test/state.readyForNext`): up while words are in flight and a start
   now would be queued (or a local fallback parked), from 0.8 s after the stop. Shot `transcribing-ready`.
 
-## 🎤 on a plain dictation the local model was unsure of (2026-10-22)
+## `🤷 Misheard? ⚠️` on a plain dictation the local model was unsure of (2026-10-22, the flash 2026-12-04)
+
+- **The chip flashes `🤷 Misheard? ⚠️` for 2 s once the words have landed; nothing is pasted after
+  them** (2026-12-04, Victor: *"în loc de acel microfon vreau, în tooltip-ul de lângă mouse, … acel „I
+  don't know” emoji. După să zici „misheard?” … pentru 2 secunde … După semnul întrebării pui și un
+  emoji de warning sign"*). It was ` 🎤` pasted after the plain words from 2026-10-22. `AppDelegate`'s
+  caret branch (`warnMisheard`, `misheardNotice`, `misheardSeconds`), hopped so it stands over the
+  landing's other flashes; after the redactor's paste too. Shot `flash-misheard`.
 
 - The helper sends `mean_logprob` (segments' `avg_logprob` weighted by tokens) beside the worst
   segment's; `LocalWhisper.isUnsure` reads it (worst segment from an older helper) against
-  **`micFloor` −0.25** → `DictationResult.unsure` → ` 🎤` after the plain words (`AppDelegate`, the
+  **`micFloor` −0.25** → `DictationResult.unsure` → the flash above (`AppDelegate`, the
   caret branch). Chunks join it weighted by text length (`weightedMean`).
 - Measured on 395 takes, `evals/local-confidence/`: 9 % flagged, 54 % of them > 30 % WER (base 26 %).
   **Never the worst segment for this** — it flags long takes at chance.

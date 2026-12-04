@@ -842,6 +842,8 @@ final class CaretHalo {
         HaloStyle.save(new, for: dest)
         Log.info("◯ caret halo style for \(dest.rawValue): \(new.rawValue)")
         guard dest == destination else { return }
+        // A destination that wears the dust keeps it (2026-12-04, `HaloStyle.dustIsForced`).
+        guard !HaloStyle.dustIsForced(for: dest) else { return }
         use(new)
     }
 
@@ -851,6 +853,7 @@ final class CaretHalo {
     func setStyleEverywhere(_ new: HaloStyle) {
         for dest in HaloDestination.allCases { HaloStyle.save(new, for: dest) }
         Log.info("◯ caret halo style for all three destinations: \(new.rawValue)")
+        guard !HaloStyle.dustIsForced(for: destination) else { return }
         use(new)
     }
 
@@ -988,8 +991,16 @@ final class CaretHalo {
     /// ring is up — so the destination is known, and the pick is written to
     /// *that* destination's preference. This is the gesture that changes what
     /// a kind of dictation looks like; F7/F9 only look.
+    ///
+    /// **Nothing over a sentence that wears the dust** (2026-12-04): one notch past Smoke
+    /// was the lightning film, for the rest of that sentence — `HaloStyle.dustIsForced`.
+    /// Nil = the dial did nothing.
     @discardableResult
-    func dialStyle(by step: Int) -> HaloStyle {
+    func dialStyle(by step: Int) -> HaloStyle? {
+        guard !HaloStyle.dustIsForced(for: destination) else {
+            Log.info("✨ the dial does nothing — a \(destination.rawValue) sentence wears the dust, whatever is picked")
+            return nil
+        }
         let next = stepped(by: step)
         setStyle(next, for: destination)
         return next
@@ -2428,6 +2439,7 @@ final class CaretHalo {
         }
         watchShareZoom()
         panel.level = restLevel
+        RoomShare.resync(panel)
         panel.orderFrontRegardless()
         if drawn == .questionMark { flashQuestion(panel) }
 
@@ -2788,6 +2800,7 @@ final class CaretHalo {
         if let web, renderTimer == nil { startRenderTimer(web) }
         view.autoresizesSubviews = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
+        RoomShare.resync(panel)
         if !panel.isVisible {
             panel.alphaValue = 0
             panel.orderFrontRegardless()
@@ -2876,6 +2889,7 @@ final class CaretHalo {
             panel.contentView?.autoresizesSubviews = true
             panel.setFrame(d.from, display: false)
             panel.level = d.level
+            RoomShare.resync(panel)
         }
         guard !now else {
             Log.info("◯ halo leaves the prompt panel at once — the ring is wanted elsewhere")
@@ -3021,6 +3035,7 @@ final class CaretHalo {
         ReplyPanel.shareZoomChanged.append { [weak self] _ in
             guard let self, self.dock == nil, let panel = self.panel else { return }
             panel.level = self.restLevel
+            RoomShare.resync(panel)   // across the glass: in or out of the zoom's film with it
         }
     }
 

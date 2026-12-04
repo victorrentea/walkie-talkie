@@ -26,7 +26,7 @@ import AppKit
 /// bar uses.
 ///
 /// **The float** (`CostFloat`): `💰 $1.40 · Opus 5.5 in walkie-talkie — <task>`, white on a solid black
-/// pill, just above the pointer, **standing still** while it fades out over 4 s (ease-in: legible
+/// pill, just above the pointer, **standing still** while it fades out over 6 s (4 s until 2026-12-04; ease-in: legible
 /// first, gone fast at the end). It rose 20 % of the screen's height until 2026-11-20, Victor: *"it
 /// should not float up, but stay next to the mouse while fading out so that I can read it"*. The
 /// pointer over it holds it at full opacity; leaving resumes the fade from full over what is left. It
@@ -516,7 +516,8 @@ enum TurnCost {
 
 /// The label that appears by the pointer and fades where it stands (see `TurnCost`). Main thread only.
 final class CostFloat {
-    static let duration: TimeInterval = 4.0
+    /// 4 s until 2026-12-04 (Victor: *"lasă costul … mai mult pe ecran, cu 50% mai mult timp"*).
+    static let duration: TimeInterval = 6.0
     static let gapAbovePointer: CGFloat = 18
 
     private static var live: [CostFloat] = []

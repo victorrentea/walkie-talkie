@@ -618,7 +618,7 @@ final class LocalWhisperSource: DictationSource {
         // The mean and the 🎤 decision too (night test 2026-10-23: a 🎤 the line could not explain).
         Log.info(String(format: "local whisper: %@ (%.2f, mean %@, cr %.2f) — %d chars%@",
                         r.language ?? "?", r.avgLogprob, r.meanLogprob.map { String(format: "%.2f", $0) } ?? "–",
-                        r.compressionRatio, r.text.count, LocalWhisper.isUnsure(r) ? " — unsure, a plain sentence ends with 🎤" : "")
+                        r.compressionRatio, r.text.count, LocalWhisper.isUnsure(r) ? " — unsure, a plain sentence flashes 🤷 Misheard?" : "")
                  + Self.coverageNote(r.coverage))
         var sentence = DictationResult(
             text: r.text, language: r.language, audio: wav, duration: duration,

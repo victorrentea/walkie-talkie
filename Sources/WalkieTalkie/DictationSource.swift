@@ -389,7 +389,8 @@ struct DictationResult {
     var unformatted: String? = nil
     /// **The local model was unsure of these words** (2026-10-22): the worst
     /// segment's `avg_logprob` under `LocalWhisper.micFloor`. A plain dictation
-    /// then ends with 🎤 — Victor: *"când confidence … pe model local e mic, să
+    /// then flashes `🤷 Misheard? ⚠️` on the chip (2026-12-04; it ended with a pasted 🎤
+    /// until then) — Victor: *"când confidence … pe model local e mic, să
     /// termine orice dictare curată cu iconul unui microfon"*. Only the local
     /// model measures it; every other source leaves it false.
     var unsure: Bool = false

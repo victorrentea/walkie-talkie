@@ -583,6 +583,14 @@ enum OverlayStates {
                 o.flash(AppDelegate.localNotice(via: "local-fallback") ?? "", duration: 60)
             },
 
+            Shot(slug: "flash-misheard", group: "Flashes", title: "Flash — the local model was unsure",
+                 when: "Two seconds, once a plain dictation has landed whose words the local model was unsure of (`DictationResult.unsure`, 2026-12-04).",
+                 note: "Victor: *\"în loc de acel microfon vreau, în tooltip-ul de lângă mouse, … acel „I don't know” emoji. După să zici „misheard?” … pentru 2 secunde\"*. The words ended with a pasted 🎤 from 2026-10-22 until then; nothing is added to them now.",
+                 shape: "flash", alpha: 0.80) { o in
+                o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
+                o.flash(AppDelegate.misheardNotice, duration: 60)
+            },
+
             Shot(slug: "flash-foreign-words", group: "Flashes", title: "Flash — foreign words mended",
                  when: "Three seconds, once a sentence has landed that the engine heard in a language nobody spoke and a second listen mended (2026-11-04, `TranscriptGuard`).",
                  note: "Victor: *\"se mai întâmplă uneori să vină prompt-ul în altă limbă\"*. Said on the chip because the words that landed are not the ones the engine sent, and `transcript-guard.jsonl` holds both.",

@@ -735,3 +735,12 @@ alone read a 🔽 → sentence as bound).
   icon) — `StatusItem.boundIcon` at every state; the bare `walkie-idle` no longer means unbound
   there (the chip's `📍 Unbound` row and the Bind row do). `⏳` beside it still means the engine is
   loading.
+
+## The squelch closes the microphone too (2026-12-04, `StartChime`)
+
+- Victor: *"un sunet de radio squelch și când închid dictarea, cu sau fără … acel bip adițional, dacă e
+  bound"*, then *"să fie cumva faded out, să se diferențeze de cel care deschide"*. `dictationStoppedListening`
+  plays `stop-squelch.wav` / `stop-squelch-bound.wav` (bound as asked at the close): the start's files with
+  the burst faded linearly to silence, 150 / 130 ms (`tools/build-stop-squelch.py`). Stop and cancel alike;
+  only for a sentence whose opening played (`chimedOpen` — a rejected wake candidate is silent). Same
+  `Radio Squelch` tick, same note to the phone.

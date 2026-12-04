@@ -7,4 +7,10 @@ final class StartChimeTests: XCTestCase {
         XCTAssertEqual(StartChime.file(bound: true), "chat-voice-on.wav")
         XCTAssertEqual(StartChime.file(bound: false), "start-squelch.wav")
     }
+
+    /// 2026-12-04: the microphone closing plays the same radio, fading out.
+    func testTheCloseHasItsOwnFadedFiles() {
+        XCTAssertEqual(StartChime.file(bound: false, closing: true), "stop-squelch.wav")
+        XCTAssertEqual(StartChime.file(bound: true, closing: true), "stop-squelch-bound.wav")
+    }
 }

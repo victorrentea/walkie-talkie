@@ -459,6 +459,17 @@ yields to `--label`).
   thickness holds and main stays free. White on a white page cannot be seen. Not on the states page, it is a
   transition. `sharingType = .none`: review with `WT_SHOOT_WAVE=<png>`, or `POST /test/stop-wave
   {"capturable": true}` and a screenshot. `GET /test/state.stopWave {fired, up, last, wiped, lastWipe}`.
+- **Above Victor Mac' ⌥⇧ zoom's glass ⇒ out of its film** (2026-12-04, Victor: *"în zoom sintetic …
+  văd animația dublată. De exemplu cea de val"*). The glass is an opaque window at `maximumWindow + 3`
+  showing a film of the display. The wave, the shot's flight (`CaptureFlash.flightLevel`, + 4) and an
+  anchored halo (`CaretHalo.restLevel`) are put above it to be drawn unmagnified, and relied on
+  `sharingType = .none` to stay out of the film; `RoomShare`'s swizzle (2026-11-20) wrote `.readOnly`,
+  so each showed twice — on top, and magnified under it. `RoomShare.staysOut(level:zoomOn:)` in the
+  swizzled setter writes a real `.none` for a window above `glassLevel` while the zoom is on (the room
+  does not see those three during a zoom); `RoomShare.resync` after any level change across the glass
+  and on the zoom's on/off. **A new window above the glass needs nothing; one that changes level calls
+  `resync`.** Everything under the glass is filmed once, magnified. Not seen live yet — unit test only.
+
 - **The wave wipes what froze** (2026-11-06, Victor: *"ringul acela să curețe orice animație care a
   înghețat pe ecran la momentul opririi dictării … un fel de ștergere a ecranului"*). `StopWave.wipe`
   puts on a view a radial mask with the ring's stops, geometry and `beginTime`, built by the same
