@@ -868,6 +868,26 @@ final class QuickAsk {
         /// The model id the process says it runs (`claude-opus-5-5`), from its init line.
         private(set) var servedModel: String?
 
+        /// **Where one answer's time went** (2026-12-04, Victor: *"de ce a durat patru
+        /// secunde redactorul?"* — the log had only the total). Set just before `onResult`.
+        struct Timing: CustomStringConvertible {
+            var totalMs: Int?, apiMs: Int?
+            /// From the write to the first stream event, and to the first word of text.
+            var startMs: Int?, firstTextMs: Int?
+            var thinking = false
+            var input = 0, cacheRead = 0, cacheWrite = 0, output = 0
+            var description: String {
+                func ms(_ v: Int?) -> String { v.map { "\($0) ms" } ?? "?" }
+                func k(_ v: Int) -> String { v >= 1000 ? String(format: "%.1fk", Double(v) / 1000) : "\(v)" }
+                return "claude \(ms(totalMs)), api \(ms(apiMs)); first event \(ms(startMs)), first text \(ms(firstTextMs))"
+                    + "\(thinking ? ", thought first" : ""); tokens in \(k(input)) + cache read \(k(cacheRead))"
+                    + " + cache write \(k(cacheWrite)), out \(k(output))"
+            }
+        }
+        private(set) var lastTiming: Timing?
+        private var sentAt: CFAbsoluteTime?
+        private var pending = Timing()
+
         var alive: Bool { process.isRunning }
         var stderrTail: String {
             lock.lock(); defer { lock.unlock() }
@@ -924,7 +944,14 @@ final class QuickAsk {
             // write returns only once the child reads it — on `QuickAsk.queue` that
             // held up every timeout, and `cancel()`'s `queue.sync` held the main thread.
             let handle = stdin.fileHandleForWriting
+            lock.lock(); sentAt = CFAbsoluteTimeGetCurrent(); pending = Timing(); lock.unlock()
             writer.async { try? handle.write(contentsOf: data) }
+        }
+
+        /// Milliseconds since the last `send`.
+        private func sinceSent() -> Int? {
+            lock.lock(); defer { lock.unlock() }
+            return sentAt.map { Int((CFAbsoluteTimeGetCurrent() - $0) * 1000) }
         }
         /// Writes and the close, in order, off whatever queue asked for them.
         private let writer = DispatchQueue(label: "ro.victorrentea.walkie-talkie.quickask.write")
@@ -958,9 +985,17 @@ final class QuickAsk {
             case "system":
                 if e["subtype"] as? String == "init" { servedModel = e["model"] as? String }
             case "stream_event":
+                if let ev = e["event"] as? [String: Any] {
+                    if pending.startMs == nil { pending.startMs = sinceSent() }
+                    if ev["type"] as? String == "content_block_start",
+                       ((ev["content_block"] as? [String: Any])?["type"] as? String)?.contains("thinking") == true {
+                        pending.thinking = true
+                    }
+                }
                 guard let ev = e["event"] as? [String: Any], ev["type"] as? String == "content_block_delta",
                       let d = ev["delta"] as? [String: Any], d["type"] as? String == "text_delta",
                       let t = d["text"] as? String else { return }
+                if pending.firstTextMs == nil { pending.firstTextMs = sinceSent() }
                 text += t
                 onText?(text)
             case "assistant":
@@ -997,6 +1032,17 @@ final class QuickAsk {
                 // (`DictationEditor`) would otherwise stream every answer onto the last.
                 let streamed = text
                 text = ""
+                var t = pending
+                pending = Timing()
+                t.totalMs = e["duration_ms"] as? Int
+                t.apiMs = e["duration_api_ms"] as? Int
+                if let u = e["usage"] as? [String: Any] {
+                    t.input = u["input_tokens"] as? Int ?? 0
+                    t.cacheRead = u["cache_read_input_tokens"] as? Int ?? 0
+                    t.cacheWrite = u["cache_creation_input_tokens"] as? Int ?? 0
+                    t.output = u["output_tokens"] as? Int ?? 0
+                }
+                lastTiming = t
                 if isError { onResult?(nil, result.isEmpty ? "the quick model failed" : result) }
                 else { onResult?(result.isEmpty ? streamed : result, nil) }
             default:

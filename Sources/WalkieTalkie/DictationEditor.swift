@@ -675,6 +675,7 @@ final class DictationEditor {
             let context = Self.readContext(pid: pid)
             self.queue.async {
                 guard let (w, once) = self.takeWorker() else { return finish(words, "no editor process") }
+                let which = once ? "the spare (fresh)" : "the session, sentence \(self.turns) of \(Self.sessionTurns)"
                 let vocabulary = Self.vocabulary()
                 if let c = context {
                     Log.info("✍️ editor: context \(c.app), \(c.before.count) before / \(c.after.count) after the caret, \(c.above.count) above the field, \(c.names.count) names, \(c.files.count) files\(c.url == nil ? "" : ", a URL"), read in \(c.readMs) ms")
@@ -683,6 +684,7 @@ final class DictationEditor {
                 }
                 w.onResult = { text, error in
                     self.queue.async { self.release(w, once: once) }
+                    Log.info("✍️ editor timing: \(which) — \(w.lastTiming.map(String.init(describing:)) ?? "no timing")")
                     guard let text, Self.acceptable(text, for: words, vocabulary: vocabulary) else {
                         return finish(words, "edit refused (\(error ?? "not the same sentence: \(text?.prefix(80) ?? "")"))")
                     }
