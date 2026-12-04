@@ -98,8 +98,10 @@ and `GestureGuide.swift`. Hidden rows count too.
 
 ## The overlay is photographed
 
-**No overlay change is finished until `./docs/shoot-overlay-states.sh` has run** (regenerates
-`docs/overlay-states.html` — never edit it by hand). Pointer-riding windows cannot be screenshot;
+**No overlay change is finished until the states are re-shot — in the lab guest:
+`./docs/shoot-overlay-states-vm.sh`** (2026-12-04, Victor: *"stările overlay-ului: în VM"*; it regenerates
+`docs/overlay-states.html` — never edit it by hand; `docs/vm-lab.md`, *The overlay states, shot in the guest*).
+`./docs/shoot-overlay-states.sh` is the same on the host, beside the installed app — only when he asks for it. Pointer-riding windows cannot be screenshot;
 use the states page, `kill -USR1 <pid>` → `<home>/snapshot.png`, or the `WT_SHOOT_*` / `WT_HALO_DEMO`
 hooks (`overlay-chip.md`, `replace-wispr-and-halo.md`).
 

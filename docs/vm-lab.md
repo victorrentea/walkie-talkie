@@ -288,6 +288,29 @@ Measured with `WT_PM_STATS=1` on the dust (Smoke, 1280×720 pt HiDPI guest, 4 vC
 `WT_PM_SCALE` 2, 25.7 fps at `WT_PM_SCALE=1`** — launch the guest's app with
 `open --env WT_PM_SCALE=1 "/Applications/Walkie Talkie.app"` for anything that is looked at or filmed.
 
+## The overlay states, shot in the guest (2026-12-04)
+
+Victor: *"stările overlay-ului: în VM"*. `docs/shoot-overlay-states-vm.sh` builds on the host, runs
+the debug binary under `RELAY_SHOOT` in the guest (38 s for the 90 states), brings `states/` back and
+builds the page and the README pictures on the host (Python, no window). Four things made the first
+tries differ from the host's pictures:
+
+- **The lab's 1024x768 display cuts the wide states**: flashes are capped at a third of the screen
+  (341 pt) and the prompt panel at 443 pt — 14 of 92 shots came out narrower, `⚠️ Terminal closed —
+  find the prompt in P…`. With `tart set wt-lab --display 3456x2234` and the mode `1728x1117` HiDPI
+  (`teaser/film/dispmode.swift`) they match the Retina's. The script puts `1024x768` back after the
+  shutdown; the guest then comes up at 1024x768 HiDPI by itself (the stored mode no longer exists).
+- **The lab is kept in the light appearance** and the prompt panel's material follows the system:
+  white words on light grey. The script turns dark on for the shoot and off after.
+- **`tart exec … cat` of a few MB dies** (`Transport became inactive`, three times in a row on a 6 MB
+  tar; a truncated archive arrives). Files travel by `scp` (the host's key is in the guest).
+- **zsh reads `$IP:wt-shoot` as `$IP` with the `:w` modifier** — write `${IP}:…`.
+
+What still differs from a host shoot, and is left so: Terminal's icon is macOS 15's, `redacting` and
+`paste-again` are 60–70 pt narrower (the same glyphs, less empty canvas), `prompt-scrolling` is as
+tall as the guest's screen allows. `claude` is not installed in the guest (`⚡ could not start the
+quick-answer process`) — no state needs it.
+
 ## The first two runs (2026-09-26)
 
 - **First run, 18:18–18:42 UTC** (`evals/plan/vm/report-vm-{A,G,AU}.md`): 65 cases, 33 PASS. It

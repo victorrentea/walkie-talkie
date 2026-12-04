@@ -435,7 +435,7 @@
     "slug" : "redacting",
     "title" : "The ✍️ Redactor is rewriting a plain dictation",
     "when" : "After the transcript of a plain dictation at the caret has arrived, while the Redactor (ticked in the Engine list) rewrites it — until the words are pasted, edited or raw. Never for Wispr Flow's own words, a prompt, or a sentence under three words.",
-    "width" : 218
+    "width" : 146
   },
   {
     "alpha" : 0.80000000000000004,
@@ -645,6 +645,18 @@
     "alpha" : 0.80000000000000004,
     "group" : "Flashes",
     "height" : 46,
+    "image" : "flash-misheard.png",
+    "note" : "Victor: *\"în loc de acel microfon vreau, în tooltip-ul de lângă mouse, … acel „I don't know” emoji. După să zici „misheard?” … pentru 2 secunde\"*. The words ended with a pasted 🎤 from 2026-10-22 until then; nothing is added to them now.",
+    "shape" : "flash",
+    "slug" : "flash-misheard",
+    "title" : "Flash — the local model was unsure",
+    "when" : "Two seconds, once a plain dictation has landed whose words the local model was unsure of (`DictationResult.unsure`, 2026-12-04).",
+    "width" : 158
+  },
+  {
+    "alpha" : 0.80000000000000004,
+    "group" : "Flashes",
+    "height" : 46,
     "image" : "flash-foreign-words.png",
     "note" : "Victor: *\"se mai întâmplă uneori să vină prompt-ul în altă limbă\"*. Said on the chip because the words that landed are not the ones the engine sent, and `transcript-guard.jsonl` holds both.",
     "shape" : "flash",
@@ -687,7 +699,7 @@
     "slug" : "paste-again",
     "title" : "Re-paste — ⌘V, after every sentence",
     "when" : "Five seconds after every delivered sentence (caret, bound terminal, new session, a held sentence's release) and after a cancelled prompt. Never after a cancelled dictation.",
-    "width" : 218
+    "width" : 158
   },
   {
     "alpha" : 0.80000000000000004,
@@ -932,7 +944,7 @@
   {
     "alpha" : 1,
     "group" : "The held prompt",
-    "height" : 1036,
+    "height" : 962,
     "image" : "prompt-scrolling.png",
     "note" : "The words sit in a scroll view (2026-10-26, Victor: *\"dacă prompt preview panel devine prea înalt, să-i apară scrollbar\"*): the row takes the room the screen has, an overlay scroller flashes once on the edge, and the panel opens on the first word — the document is a flipped box, so a relayout (the countdown ticks once a second) keeps the top, and his own scrolling, where it was. The text field used to clip the tail silently.",
     "shape" : "panel",

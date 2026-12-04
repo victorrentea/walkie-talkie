@@ -102,7 +102,7 @@
 <header class="page">
   <h1>Every state of the overlay</h1>
   <p class="sub">
-    All 89 states the Walkie&nbsp;Talkie chip and panel can be in — what each one
+    All 90 states the Walkie&nbsp;Talkie chip and panel can be in — what each one
     is, and the moment it is on screen. The pictures are the real views drawing
     themselves, not mockups.
   </p>
@@ -506,9 +506,9 @@
       <section class="card" id="redacting">
         <header>
           <h3>The ✍️ Redactor is rewriting a plain dictation</h3>
-          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">218×46 pt</span></div>
+          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">146×46 pt</span></div>
         </header>
-        <div class="shot"><img src="states/redacting.png" width="218" height="46" style="opacity:0.8" alt="The ✍️ Redactor is rewriting a plain dictation"></div>
+        <div class="shot"><img src="states/redacting.png" width="146" height="46" style="opacity:0.8" alt="The ✍️ Redactor is rewriting a plain dictation"></div>
         <p class="when">After the transcript of a plain dictation at the caret has arrived, while the Redactor (ticked in the Engine list) rewrites it — until the words are pasted, edited or raw. Never for Wispr Flow&#x27;s own words, a prompt, or a sentence under three words.</p>
         <p class="note"><strong>The wait row&#x27;s second phase</strong> (2026-11-22, Victor: <em>&quot;e mult text acolo … pe durata redacting-ului, îmi scrii «redacting» și-l colorezi iarăși&quot;</em>; <code>Transcribing and redacting</code> for an hour before). <code>Transcribing via &lt;logo&gt;...</code> stays as it was while the audio is read; then the word is swapped in one relayout, the hourglass becomes ✍️ and the bar starts again from zero over two seconds — the redactor&#x27;s p90 over 402 logged edits (median 1.4 s). No mark after the word: no tool&#x27;s name on the chip. The row goes after the paste, so it costs the paste nothing.</p>
         <code class="slug">redacting</code>
@@ -686,6 +686,16 @@
         <p class="note">Victor: <em>&quot;If something else like Wispr was selected, fall back to local mode. I want to know that.&quot;</em> A caret sentence has no panel to carry the <code>Engine:</code> row, so the chip says it. No engine&#x27;s name — the icon only.</p>
         <code class="slug">flash-local-fallback</code>
       </section>
+      <section class="card" id="flash-misheard">
+        <header>
+          <h3>Flash — the local model was unsure</h3>
+          <div class="tags"><span class="tag tag-flash" title="a message in the chip for a few seconds — bare like the chip, no blur, no border">flash</span><span class="tag">alpha 0.80</span><span class="tag">158×46 pt</span></div>
+        </header>
+        <div class="shot"><img src="states/flash-misheard.png" width="158" height="46" style="opacity:0.8" alt="Flash — the local model was unsure"></div>
+        <p class="when">Two seconds, once a plain dictation has landed whose words the local model was unsure of (<code>DictationResult.unsure</code>, 2026-12-04).</p>
+        <p class="note">Victor: <em>&quot;în loc de acel microfon vreau, în tooltip-ul de lângă mouse, … acel „I don&#x27;t know” emoji. După să zici „misheard?” … pentru 2 secunde&quot;</em>. The words ended with a pasted 🎤 from 2026-10-22 until then; nothing is added to them now.</p>
+        <code class="slug">flash-misheard</code>
+      </section>
       <section class="card" id="flash-foreign-words">
         <header>
           <h3>Flash — foreign words mended</h3>
@@ -719,9 +729,9 @@
       <section class="card" id="paste-again">
         <header>
           <h3>Re-paste — ⌘V, after every sentence</h3>
-          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">218×46 pt</span></div>
+          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">158×46 pt</span></div>
         </header>
-        <div class="shot"><img src="states/paste-again.png" width="218" height="46" style="opacity:0.8" alt="Re-paste — ⌘V, after every sentence"></div>
+        <div class="shot"><img src="states/paste-again.png" width="158" height="46" style="opacity:0.8" alt="Re-paste — ⌘V, after every sentence"></div>
         <p class="when">Five seconds after every delivered sentence (caret, bound terminal, new session, a held sentence&#x27;s release) and after a cancelled prompt. Never after a cancelled dictation.</p>
         <p class="note"><strong>Q17 (2026-09-28): the clipboard always holds the finished sentence</strong> — the envelope for a prompt, the clean words for a plain one — so the row says <code>Re-paste</code> and <code>⌘V</code>; ⌘⇧P is gone (it was <code>Re-paste ⌘⇧P</code> until 2026-09-28, <code>On the clipboard ⌘V</code> for a few hours, <code>Re-paste ⌘V</code> since). <strong>An ordinary row</strong>, built like <code>☠️ Kamikaze</code>: 📋, the words, then the keys in the chip&#x27;s own face. It was a keycap in a window of its own until 2026-09-23 — a white outline round the keys in another font — and Victor read the border and the font as wrong. Unbound, it is the chip&#x27;s only row, which is what puts the chip beside the pointer.</p>
         <code class="slug">paste-again</code>
@@ -932,9 +942,9 @@
       <section class="card" id="prompt-scrolling">
         <header>
           <h3>A transcript taller than the screen</h3>
-          <div class="tags"><span class="tag tag-panel" title="top-left of the screen, blurred, full opacity, ✕ on hover">panel</span><span class="tag">alpha 1.00</span><span class="tag">749×1036 pt</span></div>
+          <div class="tags"><span class="tag tag-panel" title="top-left of the screen, blurred, full opacity, ✕ on hover">panel</span><span class="tag">alpha 1.00</span><span class="tag">749×962 pt</span></div>
         </header>
-        <div class="shot"><img src="states/prompt-scrolling.png" width="749" height="1036" style="opacity:1" alt="A transcript taller than the screen"></div>
+        <div class="shot"><img src="states/prompt-scrolling.png" width="749" height="962" style="opacity:1" alt="A transcript taller than the screen"></div>
         <p class="when">A dictation so long that its words would not fit what the screen leaves under the pictures and above the buttons.</p>
         <p class="note">The words sit in a scroll view (2026-10-26, Victor: <em>&quot;dacă prompt preview panel devine prea înalt, să-i apară scrollbar&quot;</em>): the row takes the room the screen has, an overlay scroller flashes once on the edge, and the panel opens on the first word — the document is a flipped box, so a relayout (the countdown ticks once a second) keeps the top, and his own scrolling, where it was. The text field used to clip the tail silently.</p>
         <code class="slug">prompt-scrolling</code>
@@ -1044,7 +1054,7 @@
       </section>
     </div>
 <footer>
-  Generated from <code>OverlayStates.swift</code> · repo at 04bd2709 · 26 Nov 2026 · built 26 Nov 2026, 23:02
+  Generated from <code>OverlayStates.swift</code> · repo at 04a8e94a · 04 Dec 2026 · built 04 Dec 2026, 19:56
 </footer>
 <button class="toggle" onclick="document.body.classList.toggle('light')">Backdrop: dark / light</button>
 </body>
