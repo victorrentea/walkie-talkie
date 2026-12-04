@@ -17544,3 +17544,30 @@ effect sometimes. It clips somehow … but sometimes it's visible even at a lowe
   preferences, `WT_PM_SHOOT` 3–8 s): mean alpha 2.79 → 3.25, p99.5 28 → 36, the heads smooth tapers
   instead of knots. Applies to every pure fluid (modes 3–6) and the corner's Dust wheel. **Not yet seen
   by his hand on the real pointer.**
+
+## 2026-12-04 — ⌨️ A typed answer, in a field at the reply pop-up's bottom
+
+- Victor: *"in dialogul de reply, sa am un buton nou in bara ei cu emoji de tastatura care sa-mi
+  deschida un camp text mic la baza dialogului care sa se expandeze pe masura ce scriu. nu voi scrie
+  mult de obicei. autofocus pe acel input text, send la enter."* A ⌨️ left of 📍 ☠️ ✕ on every pop-up
+  that can be answered — a session's (tty) or a ⚡ answer — opens it, focused. **Return sends**,
+  ⌥⏎ / ⇧⏎ a new line, Esc or the ⌨️ again closes it; one line, the pop-up growing down as it wraps.
+- **Inside the borders, not a second window** — the first cut hung it under the pop-up as a child
+  panel; Victor at once: *"have the input text wrapped inside the window borders, not as as second
+  window"*. The pop-up is a new view at every repaint (⚡ streaming, the wheel), so one field lives
+  in `ReplyTypeBox` for the pop-up's life and `build` re-seats it in each new root, reserving its
+  height at the bottom; `swap` puts the caret back only if the panel had it (a ⚡ repaint must never
+  take the keyboard from another app). `ReplyWindow.wantsKey` lets the pop-up be key only while the
+  field is open — nothing calls `NSApp.activate`.
+- **Sent through the ☠️'s road**: `terminal.resolve(tty:)` + `terminal.deliver` — the bound
+  delivery's guards (no shell, dialogs waited out), any terminal kind. `TerminalBinding.submitPrompt`
+  was tried first and failed on a live Claude Code tab (`claudePromptOn` true, the write false);
+  `deliver` landed it (`0 extra Return(s), 2 read-back(s)`). Not delivered → the words stay on the
+  clipboard. The pop-up goes in TV snow, as 🔼 → takes it; over a ⚡ answer the words are its
+  follow-up (`askQuick(followUp:)`, ❓ dissolve). The words go plain — no `[dictated …]` row, so
+  the agent is not asked for a `walkie-reply`.
+- Same session, Victor: *"make text bg color black and opacity of entire dialog 100%"* — the field
+  is black, the pop-up's own fill 0.95 → 1.
+- Desk: `POST /test/quick {"typeReply": {text?, send?}}`, `hint: {on: "keys"}`. **The desk's field
+  takes the keyboard** — a key of Victor's landed in it during the test (an `f`, and once a Return
+  that sent the text).

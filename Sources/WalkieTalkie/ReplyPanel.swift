@@ -65,7 +65,10 @@ enum ReplyPanel {
     /// on the words waits for the release (`selecting`, `pendingLive`).
     private static func swap(_ p: NSPanel, to root: ReplyRoot) {
         let old = (p.contentView as? ReplyRoot)?.words
+        let typing = p.isKeyWindow && p.firstResponder === ReplyTypeBox.field
         p.contentView = root
+        // The field moved into the new view: the caret with it — only if it had it.
+        if typing, let f = ReplyTypeBox.field, f.window === p { p.makeFirstResponder(f) }
         if let old, let new = root.words {
             let r = old.selectedRange()
             let was = old.string as NSString, now = new.string as NSString
@@ -281,6 +284,64 @@ enum ReplyPanel {
     /// answer was the last thing he needed from it. The panel explodes from the
     /// skull (`ReplyBurst.Style.explode`, 2026-10-14).
     static var onKamikaze: ((String) -> Void)?
+
+    /// **⌨️ The answer typed back** (2026-12-04, `ReplyTypeBox`): the field under the pop-up,
+    /// sent with Return — to the sender's session (`onTypedReply`: tty, words), or as a
+    /// follow-up to a ⚡ answer (`onTypedFollowUp`). The pop-up goes as 🔼 → takes it.
+    static var onTypedReply: ((String, String) -> Void)?
+    static var onTypedFollowUp: ((String) -> Void)?
+    static let typeHint = "Type a reply"
+
+    /// The ⌨️'s click: the field opens at the pop-up's bottom, focused — or goes again.
+    fileprivate static func toggleTyping(tty: String?, quick: Bool) {
+        guard let p = panel as? ReplyWindow else { return }
+        if ReplyTypeBox.isOpen { Log.info("⌨️ the reply pop-up's field closed (⌨️ again)"); return closeTyping() }
+        ReplyTypeBox.open { text in
+            if let tty { onTypedReply?(tty, text) } else if quick { onTypedFollowUp?(text) }
+        }
+        ReplyTypeBox.onResize = { typingResized() }
+        p.wantsKey = true
+        typingResized()
+        ReplyTypeBox.focus(p)
+        Log.info("⌨️ the reply pop-up's field is open — typing to answer it")
+    }
+
+    /// The field away, the pop-up shorter again, the keyboard back to the app in front.
+    static func closeTyping() {
+        guard ReplyTypeBox.isOpen else { return }
+        ReplyTypeBox.close()
+        guard let p = panel as? ReplyWindow else { return }
+        p.wantsKey = false
+        typingResized()
+        // The keys go back where they were: a panel no longer key-able, out and in again.
+        if p.isKeyWindow { p.orderOut(nil); p.orderFrontRegardless() }
+    }
+
+    /// **Re-fitted round the field, its top edge kept** — it grows down as the words wrap.
+    private static func typingResized() {
+        guard let p = panel, let text = shownRaw ?? shown else { return }
+        let root = fit(text, from: openLabel, tty: shownTTY, images: shownImages)
+        let size = root.frame.size
+        p.setFrame(onScreen(NSRect(x: p.frame.minX, y: p.frame.maxY - size.height, width: size.width, height: size.height)),
+                   display: false)
+        swap(p, to: root)
+        p.invalidateShadow()
+        if wheel != nil { wheel?.set = p.frame }
+    }
+
+    /// **Desk** (`POST /test/quick {"typeReply": {"text"?, "send"?}}`): the ⌨️ clicked (the field
+    /// up, if it is not), `text` typed into it, Return when `send`.
+    static func testType(_ text: String?, send: Bool) -> [String: Any] {
+        guard let root = panel?.contentView,
+              let keys = root.subviews.compactMap({ $0 as? ReplyCloseButton }).first(where: { $0.glyph == "⌨️" })
+        else { return ["ok": false, "error": panel == nil ? "no pop-up" : "no ⌨️ on this pop-up"] }
+        if !ReplyTypeBox.isOpen { keys.onClick?() }
+        let focused = panel?.isKeyWindow == true && panel?.firstResponder === ReplyTypeBox.field
+        if let text { ReplyTypeBox.type(text, submit: send) }
+        let box: Any = ReplyTypeBox.box.flatMap { b in b.window.map { w in w.convertToScreen(b.convert(b.bounds, to: nil)) } }
+            .map { ["x": $0.minX, "y": $0.minY, "w": $0.width, "h": $0.height] } ?? NSNull()
+        return ["ok": true, "open": ReplyTypeBox.isOpen, "focused": focused, "text": ReplyTypeBox.text ?? NSNull(), "box": box]
+    }
 
     /// **A ☠️ that cannot kill: red, as if already pressed** (2026-10-13, Victor:
     /// *"if I fire the question, or if it's a Kamikaze session, the skull should
@@ -631,6 +692,7 @@ enum ReplyPanel {
     }
 
     private static func present(_ text: String, from label: String?, tty: String?, images: [URL] = []) {
+        ReplyTypeBox.close()
         openEntry = label?.hasPrefix(quickMark) == true ? nil : (text, label, tty, images)
         saveQueue()
         shown = plain(text)
@@ -992,7 +1054,7 @@ enum ReplyPanel {
         return out
     }
 
-    /// **Desk** (`POST /test/quick {"hint": {"on": "name" | "pin" | "skull", "hold"?: true}}`):
+    /// **Desk** (`POST /test/quick {"hint": {"on": "name" | "pin" | "skull" | "keys", "hold"?: true}}`):
     /// that control's own `mouseEntered`, then its `mouseExited` unless `hold`
     /// leaves the hint up for a screenshot. The real mouse is not moved.
     static func testHint(_ which: String, hold: Bool) -> [String: Any] {
@@ -1000,7 +1062,8 @@ enum ReplyPanel {
         let buttons = root.subviews.compactMap { $0 as? ReplyCloseButton }
         let control: NSView? = switch which {
         case "pin": buttons.first { $0.image != nil }
-        case "skull": buttons.first { $0.glyph != nil }
+        case "skull": buttons.first { $0.glyph == "☠️" }
+        case "keys": buttons.first { $0.glyph == "⌨️" }
         default: root.subviews.compactMap { $0 as? LinkLabel }.first
         }
         guard let control,
@@ -1253,7 +1316,12 @@ enum ReplyPanel {
         }
         // A hairline over it, 6 pt either side.
         let trailH = trailView == nil ? 0 : trailBoxH + 13 * s
-        let chrome = pad + headerH + 6 * s + stripH + trailH + pad
+        // **⌨️ The field at the bottom, inside the borders** (2026-12-04, `ReplyTypeBox`) —
+        // everything else stands on it.
+        let fieldH = ReplyTypeBox.height(width: inner, scale: s)
+        let fieldArea = fieldH > 0 ? fieldH + 8 * s : 0
+        let base = pad + fieldArea
+        let chrome = pad + headerH + 6 * s + stripH + trailH + pad + fieldArea
         // All the words need — cut to the screen only when `fit` has no width
         // left to give them; then, and only then, they scroll.
         let natural = ceil(bodySize.height)
@@ -1265,7 +1333,8 @@ enum ReplyPanel {
         // **Rounder** (2026-10-23, Victor: *"colțurile un pic mai rotunjite"*) — 10 until then.
         root.layer?.cornerRadius = 16 * s
         root.layer?.masksToBounds = true
-        root.layer?.backgroundColor = NSColor(white: 0.1, alpha: 0.95).cgColor
+        // **Opaque** (2026-12-04, Victor: *"opacity of entire dialog 100%"*) — 0.95 until then.
+        root.layer?.backgroundColor = NSColor(white: 0.1, alpha: 1).cgColor
         let icon = ReplyIcon(frame: NSRect(x: pad, y: height - pad - headerH, width: iconSide, height: iconSide))
         icon.image = Self.walkie
         icon.imageScaling = .scaleProportionallyUpOrDown
@@ -1281,12 +1350,15 @@ enum ReplyPanel {
         let gap = 6 * s
         let textX = pad + iconSide + gap
         let pinned = tty.map { !(isBound?($0) ?? false) } ?? false
-        let buttons: CGFloat = tty == nil ? 1 : (pinned ? 3 : 2)
+        // **⌨️ on every pop-up that can be answered**: a session's, or a ⚡ answer (a follow-up).
+        let quick = label?.hasPrefix(quickMark) == true
+        let typable = tty != nil || quick
+        let buttons: CGFloat = (tty == nil ? 1 : (pinned ? 3 : 2)) + (typable ? 1 : 0)
         header.frame = NSRect(x: textX, y: height - pad - headerH + 3 * s,
                               width: inner - (textX - pad) - buttons * (iconSide + gap), height: 20 * s)
         root.addSubview(header)
         if !text.isEmpty {
-            let box = NSRect(x: pad, y: pad + trailH + stripH, width: inner - gutter, height: bodyH)
+            let box = NSRect(x: pad, y: base + trailH + stripH, width: inner - gutter, height: bodyH)
             if natural > bodyH + 1 {
                 // **Scrolls when there is more than the room** — the wheel works on
                 // a panel that is never key; a press on the words selects, as
@@ -1306,13 +1378,13 @@ enum ReplyPanel {
                 scroll.contentView.scroll(to: NSPoint(x: 0, y: body.isFlipped ? 0 : natural - bodyH))
                 root.addSubview(scroll)
             } else {
-                body.frame = NSRect(x: pad, y: pad + trailH + stripH + bodyH - natural, width: inner - gutter, height: natural)
+                body.frame = NSRect(x: pad, y: base + trailH + stripH + bodyH - natural, width: inner - gutter, height: natural)
                 body.setBoundsSize(NSSize(width: body.frame.width / s, height: body.frame.height / s))
                 root.addSubview(body)
             }
         }
         if let v = trailView {
-            let line = NSBox(frame: NSRect(x: pad, y: pad + trailBoxH + 6 * s, width: inner - gutter, height: 1))
+            let line = NSBox(frame: NSRect(x: pad, y: base + trailBoxH + 6 * s, width: inner - gutter, height: 1))
             line.boxType = .custom
             line.borderWidth = 0
             line.fillColor = NSColor.white.withAlphaComponent(0.12)
@@ -1321,7 +1393,7 @@ enum ReplyPanel {
             v.setBoundsSize(NSSize(width: v.frame.width / s, height: v.frame.height / s))
             // **A scrollbar there** (*"cu scrollbar acolo"*): the legacy one, shown
             // whenever the list is longer than its box — an overlay one hides.
-            let scroll = NSScrollView(frame: NSRect(x: pad, y: pad, width: inner, height: trailBoxH))
+            let scroll = NSScrollView(frame: NSRect(x: pad, y: base, width: inner, height: trailBoxH))
             scroll.drawsBackground = false
             scroll.hasVerticalScroller = true
             scroll.autohidesScrollers = true
@@ -1350,7 +1422,7 @@ enum ReplyPanel {
         }
         var thumbs: [NSRect] = []
         for (i, f) in strip.frames.enumerated() {
-            let thumb = ReplyThumb(frame: f.offsetBy(dx: pad, dy: pad + trailH))
+            let thumb = ReplyThumb(frame: f.offsetBy(dx: pad, dy: base + trailH))
             thumb.image = pictures[i].1
             let rest = pictures[i...].map(\.0)
             let last = i == strip.frames.count - 1 && strip.hidden > 0
@@ -1411,6 +1483,20 @@ enum ReplyPanel {
                 showHint(nameHint, over: link, of: root, leading: true)
             }
         }
+        // **⌨️ left of the other buttons** (2026-12-04, `ReplyTypeBox`).
+        if typable {
+            let leftmost = root.subviews.compactMap { $0 as? ReplyCloseButton }.map(\.frame.minX).min() ?? x.frame.minX
+            let keys = ReplyCloseButton(frame: NSRect(x: leftmost - iconSide - gap, y: x.frame.minY, width: iconSide, height: iconSide))
+            keys.glyph = "⌨️"
+            keys.onClick = { toggleTyping(tty: tty, quick: quick) }
+            keys.onHover = { [weak root, weak keys] inside in
+                guard inside, let root, let keys else { return hideHint() }
+                showHint(typeHint, over: keys.frame, of: root)
+            }
+            root.addSubview(keys)
+            hot.append(keys.frame)
+        }
+        if fieldH > 0 { ReplyTypeBox.place(in: root, frame: NSRect(x: pad, y: pad, width: inner, height: fieldH), scale: s) }
         root.hot = hot
         if let linked = body as? LinkedBody {
             root.words = linked
@@ -1491,6 +1577,7 @@ enum ReplyPanel {
 
     static func close() {
         hideHint()
+        ReplyTypeBox.close()
         let wasShown = panel != nil
         defer { if wasShown { onClosed?() } }
         panel?.orderOut(nil)
@@ -1609,6 +1696,9 @@ enum ReplyPanel {
 /// The pop-up's window: every wheel event over it — the scrolling words'
 /// included — is offered to `ReplyPanel.grow` first.
 private final class ReplyWindow: NSPanel {
+    /// Key only while its ⌨️ field is open (`ReplyTypeBox`) — never otherwise, as ever.
+    var wantsKey = false
+    override var canBecomeKey: Bool { wantsKey }
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel {
             // The wheel as the hand rolled it: up = positive, natural scrolling or not.
@@ -1681,7 +1771,7 @@ private final class ReplyRoot: NSView {
         hideTrailHint()
         if hot.contains(where: { $0.contains(p) }) { return }
         // The words take the press now (2026-10-29): the I-beam over them.
-        if hitTest(convert(p, to: superview)) is LinkedBody { NSCursor.iBeam.set() } else { NSCursor.arrow.set() }
+        if hitTest(convert(p, to: superview)) is NSTextView { NSCursor.iBeam.set() } else { NSCursor.arrow.set() }
     }
 
     override func updateTrackingAreas() {

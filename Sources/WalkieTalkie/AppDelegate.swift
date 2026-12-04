@@ -1675,6 +1675,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         }
+        // **⌨️ The answer typed in the pop-up's field** (2026-12-04, `ReplyTypeBox`): into the
+        // sender's session as a prompt — the pop-up goes in TV snow, as 🔼 → over it takes it.
+        // The bound delivery's guards hold (no shell, dialogs waited out); a send that could not
+        // land leaves the words on the clipboard.
+        ReplyPanel.onTypedReply = { [weak self] tty, text in
+            ReplyPanel.shatter(.snow)
+            // The ☠️'s road (`sendKamikaze`): the tty resolved to its terminal — a Terminal.app tab,
+            // an IDE's terminal, a tmux pane — and the words delivered there as a bound sentence is.
+            DispatchQueue.global(qos: .userInitiated).async {
+                let target = self?.terminal.resolve(tty: tty)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    guard let target else {
+                        Log.error("⌨️ no terminal on \(tty) — the typed reply is left on the clipboard")
+                        self.holdOnClipboard(text, why: "the typed reply that did not land")
+                        self.overlay.flash("⌨️ Not sent — that terminal is gone. ⌘V has it", duration: 3)
+                        return
+                    }
+                    Log.info("⌨️ typed reply from the reply pop-up → \(target.address) — \(text.count) chars")
+                    self.deliveriesInFlight += 1
+                    self.deliveryQueue.async { [weak self] in
+                        guard let self else { return }
+                        let outcome = self.terminal.deliver(text, to: target)
+                        DispatchQueue.main.async {
+                            self.deliveriesInFlight -= 1
+                            if case .delivered = outcome {} else { self.holdOnClipboard(text, why: "the typed reply that did not land") }
+                            self.report(outcome)
+                        }
+                    }
+                }
+            }
+        }
+        // Over a ⚡ answer: the typed words are its follow-up, as 🔼 → over it would ask.
+        ReplyPanel.onTypedFollowUp = { [weak self] text in
+            guard let self else { return }
+            Log.info("⚡ ⌨️ typed follow-up over the quick answer — \(self.quickThread.count) turn(s) before it")
+            ReplyPanel.shatter(.questions)
+            self.askQuick(text, followUp: true)
+        }
         micAnnouncer.start()
         // 🔽 ↑ — the screen recording. Hops to main because everything it
         // touches (the film, the overlay, the pending state) is main's.
@@ -2384,6 +2423,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // the hint up for a screenshot, until the pop-up closes.
             if let h = body["hint"] as? [String: Any], let on = h["on"] as? String {
                 linkOut = DispatchQueue.main.sync { ReplyPanel.testHint(on, hold: h["hold"] as? Bool == true) }
+            }
+            // `typeReply: {text?, send?}` (2026-12-04) — the ⌨️ clicked, `text` typed into its
+            // field, Return when `send` (into the sender's session, or a ⚡ follow-up — for real).
+            if let t = body["typeReply"] as? [String: Any] {
+                linkOut = DispatchQueue.main.sync { ReplyPanel.testType(t["text"] as? String, send: t["send"] as? Bool == true) }
             }
             let frame: Any = DispatchQueue.main.sync {
                 ReplyPanel.frame.map { ["x": $0.minX, "y": $0.minY, "w": $0.width, "h": $0.height] } ?? NSNull()
