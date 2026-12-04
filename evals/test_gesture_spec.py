@@ -159,11 +159,16 @@ def spec(src: dict):
                              r"if !cleanSentence, caretPrompt \|\|[^\n]*\{\s*if contextAtWheelRelease.*?captureContext\(\)")),
                 ("the prompt's words are the full envelope", "AppDelegate `deliver`",
                  lambda: has(function(src, ad, "deliver"), r"caretLine\(words: result\.text, full: prompt\)")),
-                ("the full envelope is terminalLine (screen + [Transcribed…])", "AppDelegate `caretLine`",
-                 lambda: has(function(src, ad, "caretLine"),
-                             r"if full \{.*?screen: screen.*?return Self\.terminalLine\(m\)")),
-                ("terminalLine carries [Transcribed in RO or EN by <engine>]", "AppDelegate `terminalLine`",
-                 lambda: has(function(src, ad, "terminalLine"), r"dictatedHint\(m\)")),
+                # 2026-11-13: `caretLine` is `caretEnvelope(…).line` — the envelope is built in both
+                # lengths there (long, and short for an agent that holds `AgentRules`).
+                ("the full envelope is terminalLine (screen + [Transcribed…])", "AppDelegate `caretLine` → `caretEnvelope`",
+                 lambda: has(function(src, ad, "caretLine"), r"caretEnvelope\(words: words, full: full\)\.line")
+                 and has(function(src, ad, "caretEnvelope"),
+                         r"if full \{.*?screen: screen.*?Self\.terminalLine\(m\)")),
+                # 2026-11-12: `dictatedHint(m, short: rulesKnown)` — `[dictated 💻 · 🎤]` for an agent with the rules.
+                ("terminalLine carries [Transcribed in RO or EN by <engine>] (short for an agent that holds the rules)",
+                 "AppDelegate `terminalLine`",
+                 lambda: has(function(src, ad, "terminalLine"), r"dictatedHint\(m, short: rulesKnown\)")),
                 ("the prompt is delivered through the Claude Code check", "AppDelegate `deliver`",
                  lambda: has(function(src, ad, "deliver"), r"if prompt \{\s*deliverCaretPrompt\(")),
                 ("…which submits only into a detected Claude Code prompt, else pastes", "AppDelegate `deliverCaretPrompt`",
@@ -289,20 +294,25 @@ def spec(src: dict):
             # Victor, 2026-09-25: "If I hold down the right command and the right
             # option, that should enable the clean dictation for as long as I hold
             # the two buttons."
-            "row": ("⌘⌥ right", "held, whatever the Engine (Q9 step 2, 2026-09-28)"),
-            "does": "the same CLEAN dictation for as long as the pair is held",
+            # Victor, 2026-10-23: "Butonul ăsta Command din partea dreaptă să funcționeze doar
+            # ca toggle de on/off la dublu click … Nu țin niciodată tasta aia apăsată." — no key
+            # held dictates any more: the pair's watch (`cleanPairDown`, `enginePairHeld`) is gone
+            # from the tap; right ⌘ ×2 is the keyboard's only way (the row "plain dictation").
+            "row": ("⌘⌥ right", "held (a clean dictation 2026-09-25 … 2026-10-22)"),
+            "does": "NOTHING since 2026-10-23 — no key held dictates; `onCleanHold` is left as AppDelegate's entry point, unreached",
             "checks": [
-                ("the pair goes to onCleanHold whatever the Engine, and is never swallowed",
-                 "HotkeyTap flagsChanged branch",
-                 lambda: has(_strip_comments(src["HotkeyTap.swift"]),
-                             r"if !ownPost, pair != cleanPairDown \{.*?if pair \|\| was \{.*?onCleanHold\?\(pair \? \.press : \.release\).*?return Unmanaged\.passUnretained\(event\)")),
-                ("the press starts a clean caret sentence", "AppDelegate `hotkeys.onCleanHold`",
+                ("the tap no longer watches the pair or raises onCleanHold",
+                 "HotkeyTap (no `cleanPairDown`, no `enginePairHeld`, no `onCleanHold?(`)",
+                 lambda: not has(_strip_comments(src["HotkeyTap.swift"]),
+                                 r"cleanPairDown|enginePairHeld|onCleanHold\?\(")),
+                ("the entry point left behind would still start a clean caret sentence", "AppDelegate `hotkeys.onCleanHold`",
                  lambda: has(closure(src, "hotkeys.onCleanHold"), r"case \.press:.*?startDictation\(paste: true, clean: true\)")),
-                ("the release ends it", "AppDelegate `hotkeys.onCleanHold`",
+                ("…and its release would end it", "AppDelegate `hotkeys.onCleanHold`",
                  lambda: has(closure(src, "hotkeys.onCleanHold"), r"case \.release, \.shortcut:.*?self\.endDictation\(\)")),
-                ("a key under the pair throws it away", "HotkeyTap keyDown under the pair",
-                 lambda: has(_strip_comments(src["HotkeyTap.swift"]),
-                             r"if type == \.keyDown, enginePairHeld,.*?onCleanHold\?\(\.shortcut\)")),
+                ("…and a shortcut under it (`.shortcut`) would end it the same way — nothing in the tap sends one",
+                 "AppDelegate `hotkeys.onCleanHold`, HotkeyTap",
+                 lambda: has(closure(src, "hotkeys.onCleanHold"), r"case \.release, \.shortcut:")
+                 and not has(_strip_comments(src["HotkeyTap.swift"]), r"\.shortcut\)")),
                 ("a Wispr ⌘V with no capture is never rescued into delivery (Q9 step 2, W17)", "WisprFlowSource `injected`",
                  lambda: not has(_strip_comments(function(src, "WisprFlowSource.swift", "injected")), r"rescueFromRow\(")),
             ],
@@ -355,9 +365,14 @@ def spec(src: dict):
                  lambda: has(function(src, ad, "endDictation"), r"if cleanSentence, !cleanRedirected \{ submitAfterClean = true \}")),
                 ("the request is recorded for this sentence", "AppDelegate `hotkeys.onBackSubmit`",
                  lambda: has(closure(src, "hotkeys.onBackSubmit"), r"submitAfterClean = true")),
+                # 2026-11-22: the landing pin is told between the two (`pinLanded`); 2026-10-22: the
+                # ✍️ Redactor's branch pastes the edited words later and submits after them too.
                 ("the Return follows the paste", "AppDelegate `deliver`",
                  lambda: has(function(src, ad, "deliver"),
-                             r"pasteText\(line, to: result\.focusPid\)\s*if submitClean \{ submitAfterCleanWords\(\) \}")),
+                             r"pasteText\(line, to: result\.focusPid\)\s*pinLanded\([^\n]*\)\s*if submitClean \{ submitAfterCleanWords\(\) \}")),
+                ("…after the ✍️ Redactor's edited words as well", "AppDelegate `deliver`",
+                 lambda: has(function(src, ad, "deliver"),
+                             r"let submit = submitClean, pid = result\.focusPid.*?self\.pasteText\(edited, to: pid, settles: false\)\s*self\.pinLanded\([^\n]*\)\s*if submit \{ self\.submitAfterCleanWords\(\) \}")),
                 ("…and is this app's stamped Return", "AppDelegate `submitAfterCleanWords`",
                  lambda: has(function(src, ad, "submitAfterCleanWords"), r"HotkeyTap\.postReturn\(\)")),
             ],
@@ -452,15 +467,21 @@ def spec(src: dict):
                 ("F11 raises the cancel, and only the cancel", "HotkeyTap `case VK_F11`",
                  lambda: has(gesture_case(src, "VK_F11"), r"onLocalCancel\?\(\)") and
                          not has(gesture_case(src, "VK_F11"), r"onForwardRight|onPasteToggle|onCleanToggle")),
+                # 2026-11-25: the question opens in `openQuickQuestion(by:)` — 🔼 ← and the DJI
+                # Link ×2 (`POST /question/toggle`) share it, and it offers the room's last words.
                 ("a cancel comes first; the question only when nothing was cancelled", "AppDelegate `onLocalCancel`",
                  lambda: before(closure(src, "hotkeys.onLocalCancel"),
                                 r"if self\.cancelSentenceOrPanel\(.*?\) \{ return \}",
-                                r"startDictation\(paste: true, quick: true\)")),
+                                r"self\.openQuickQuestion\(by:")
+                 and has(function(src, ad, "openQuickQuestion"), r"startDictation\(paste: true, quick: true\)")),
                 ("…an answer still coming is dropped before a new question opens", "AppDelegate `onLocalCancel`",
                  lambda: before(closure(src, "hotkeys.onLocalCancel"),
-                                r"QuickAsk\.shared\.cancel\(\)", r"quick: true")),
+                                r"if QuickAsk\.shared\.cancel\(\) \{.*?return\s*\}", r"self\.openQuickQuestion\(by:")),
+                # 2026-11-25: asked inside `settledRoom` — a 🎙️ room window, if one was picked, is
+                # the topic (`header` / `framed`); none picked, they are the words and the envelope.
                 ("the words go to the quick model before any caret or terminal route", "AppDelegate `deliver`",
-                 lambda: before(function(src, ad, "deliver"), r"if quick \{.*?askQuick\(spokenText, prompt: line",
+                 lambda: before(function(src, ad, "deliver"),
+                                r"if quick \{.*?let framed = room\.map \{ \$0\.prompt\(question: line\) \} \?\? line.*?self\.askQuick\(header, prompt: framed",
                                 r"if case \.alreadyInserted = result\.delivery")),
                 # 2026-10-15: "if I do the gesture for forward … right … on the
                 # surface of the little panel, that would follow up a question".
@@ -516,7 +537,7 @@ def spec(src: dict):
                                 r"self\.quickGoogle = true", r"self\.endDictation\(\)")),
                 ("its words go to Google instead of the reply pop-up", "AppDelegate `deliver`",
                  lambda: has(function(src, ad, "deliver"),
-                             r"if google \{ googleQuestion\(spokenText, prompt: line, images: pictures\) \}\s*else \{ askQuick\(")),
+                             r"if google \{ self\.googleQuestion\(header, prompt: framed, images: pictures\) \}\s*else \{ self\.askQuick\(")),
             ],
         },
         {
@@ -533,7 +554,7 @@ def spec(src: dict):
                                 r"self\.kamikaze\.toggle\(\)")),
                 ("its words go to the reply pop-up, with the Google beside", "AppDelegate `deliver`",
                  lambda: has(function(src, ad, "deliver"),
-                             r"else \{ askQuick\(spokenText, prompt: line, images: pictures, followUp: followUp, google: googleToo\) \}")),
+                             r"else \{ self\.askQuick\(header, prompt: framed, images: pictures, followUp: followUp, google: googleToo\) \}")),
             ],
         },
         {
@@ -776,10 +797,11 @@ MUTATIONS = [
     ("🔽 → stops a plain sentence it opened a moment ago", "HotkeyTap.swift",
      "if wisprSentence || ownClean, f5Now - lastPlainStartAt < Self.gestureStopDwellSeconds {",
      "if false {"),
-    ("the pair reads the app's own stamped flagsChanged as his release again (W1)", "HotkeyTap.swift",
-     "if !ownPost, pair != cleanPairDown {", "if pair != cleanPairDown {"),
-    ("held right ⌘⌥ no longer reaches onCleanHold", "HotkeyTap.swift",
-     "                if pair || was {", "                if false {"),
+    # The pair's watch left the tap on 2026-10-23; the two mutations that broke it (W1's own-post
+    # guard, the pair never reaching onCleanHold) had nothing left to mutate. Its return is the break now.
+    ("a held key dictates again: the tap raises onCleanHold (before 2026-10-23)", "HotkeyTap.swift",
+     "    var onCleanHold: ((CleanHold) -> Void)?",
+     "    var onCleanHold: ((CleanHold) -> Void)?\n    func heldPair(_ down: Bool) { onCleanHold?(down ? .press : .release) }"),
     ("an unclaimed Wispr ⌘V is rescued again", "WisprFlowSource.swift",
      "                Log.info(\"🛡️ ⌘V from \\(process) with no capture open and no relay sentence to compare its row with — nothing delivered\")",
      "            rescueFromRow(after: process)"),
@@ -791,12 +813,20 @@ MUTATIONS = [
      "if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return swallow(\"⌘⌃X (autorepeat)\", type, event) }", ""),
     ("⌘⌃X stops the take the ordinary way (the cloud still gets it)", "AppDelegate.swift",
      "        guard source.handToLocal() else {", "        guard { endDictation(); return true }() else {"),
-    ("🔽 ← cancels at rest too (before 2026-10-05)", "HotkeyTap.swift",
-     "                Self.postReturn()\n                return swallow(gesture, type, event)\n\n            // ⬆️ — dictate",
-     "                DispatchQueue.global().async { [weak self] in self?.onLocalCancel?() }\n                return swallow(gesture, type, event)\n\n            // ⬆️ — dictate"),
-    ("🔽 ← is the Return mid-sentence too (2026-10-05 → 10-21)", "HotkeyTap.swift",
-     "                    DispatchQueue.global().async { [weak self] in self?.onBackCancel?() }\n",
-     ""),
+    # 🔽 ← as it is since 2026-12-04 (nothing at rest) and 2026-11-21 (nothing mid-sentence): each
+    # thing it once did, put back, must fail.
+    ("🔽 ← cancels at rest, as 🔼 ← (before 2026-10-05)", "HotkeyTap.swift",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n                DispatchQueue.global().async { [weak self] in self?.onLocalCancel?() }\n"),
+    ("🔽 ← is the Return at rest again (2026-10-05 → 11-13)", "HotkeyTap.swift",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n                Self.postReturn()\n"),
+    ("🔽 ← opens ChatGPT's voice at rest again (2026-11-13 → 12-04)", "HotkeyTap.swift",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n",
+     "                Log.info(\"🔽 ← back button flicked left at rest — nothing\")\n                DispatchQueue.global().async { [weak self] in self?.onChatVoice?() }\n"),
+    ("🔽 ← cancels mid-sentence again (2026-10-21 → 11-21)", "HotkeyTap.swift",
+     "                    Log.info(\"🔽 ← back button flicked left with a microphone open — nothing (🔼 ← cancels)\")\n",
+     "                    Log.info(\"🔽 ← back button flicked left with a microphone open — nothing (🔼 ← cancels)\")\n                    DispatchQueue.global().async { [weak self] in self?.onBackCancel?() }\n"),
     ("bare F7/F9 swallowed for the halo again (Q10)", "HotkeyTap.swift",
      "(keyCode == VK_F7 || keyCode == VK_F9) && (fnKeyHeld != cmd) && ", "(keyCode == VK_F7 || keyCode == VK_F9) && "),
 ]
