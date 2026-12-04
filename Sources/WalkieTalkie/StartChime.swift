@@ -40,6 +40,12 @@ import AppKit
 /// bound terminal, new session, ⚡ question, plain — with no bound variant. His 1.68 s mp3
 /// cut to its 0.85 s of sound (70 ms fade), mono, −12 dB (peak −18 dBFS), led by the same
 /// 150 ms of silence. The two `stop-squelch*.wav` stay in `assets/`, unplayed.
+///
+/// **A cancel tears paper** (same evening, Victor, on myinstants' *tear paper*: *"la volum
+/// un pic mai mic și să-l pui pe Cancel … când promptarea este anulată sau dictarea sau
+/// orice"*): `cancel-tear.wav` in place of the sparkle — 0.49 s of the 1.18 s mp3 (its
+/// sound, from 60 ms; 60 ms fade), mono, −17 dB (peak −21 dBFS, 3 dB under the sparkle),
+/// the same 150 ms lead silence.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -59,23 +65,25 @@ enum StartChime {
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
     static let closeFile = "stop-sparkle.wav"
+    static let cancelFile = "cancel-tear.wav"
 
     private static let sounds: [String: NSSound] = {
         var out: [String: NSSound] = [:]
-        for name in [plainFile, boundFile, closeFile] { out[name] = load(name) }
+        for name in [plainFile, boundFile, closeFile, cancelFile] { out[name] = load(name) }
         return out
     }()
 
     /// The file a start plays (the other radio for a sentence bound for the terminal),
     /// or a close: the sparkle, wherever the sentence goes.
-    static func file(bound: Bool, closing: Bool = false) -> String {
-        closing ? closeFile : (bound ? boundFile : plainFile)
+    static func file(bound: Bool, closing: Bool = false, cancelled: Bool = false) -> String {
+        cancelled ? cancelFile : closing ? closeFile : (bound ? boundFile : plainFile)
     }
 
     /// `closing`: the microphone closing (2026-12-04) — the sparkle, for every sentence.
-    static func play(bound: Bool = false, closing: Bool = false) {
+    /// `cancelled`: the sentence was cancelled — the paper tear, whatever it was.
+    static func play(bound: Bool = false, closing: Bool = false, cancelled: Bool = false) {
         guard isOn else { return }
-        let name = file(bound: bound, closing: closing)
+        let name = file(bound: bound, closing: closing, cancelled: cancelled)
         // **And in the phone's headphones** (2026-11-27): Victor Net forwards this to the
         // phone, which plays the same radio only while its music plays — the sign he is
         // wearing them (`PhoneMediaPause.watchSquelch` there).
@@ -85,7 +93,7 @@ enum StartChime {
         // One radio at a time: a close right after an open (or the reverse) cuts it.
         for other in sounds.values where other.isPlaying { other.stop() }
         let ok = sound.play()
-        Log.info(String(format: "📻 radio squelch (%@): play() %@ %@, %.2f s, volume %.2f", closing ? "mic closed" : "mic open", name, ok ? "started" : "REFUSED", sound.duration, sound.volume))
+        Log.info(String(format: "📻 radio squelch (%@): play() %@ %@, %.2f s, volume %.2f", cancelled ? "cancelled" : closing ? "mic closed" : "mic open", name, ok ? "started" : "REFUSED", sound.duration, sound.volume))
     }
 
     /// `Resources/<name>` installed, `assets/<name>` from a `.build` binary;

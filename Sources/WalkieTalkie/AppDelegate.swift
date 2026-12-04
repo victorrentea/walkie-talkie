@@ -1252,6 +1252,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// close plays it too (`dictationStoppedListening`). False for a wake candidate
     /// until the decode confirms it: a rejected one stays silent at both ends.
     private var chimedOpen = false
+    /// **The sentence is closing on a cancel** (2026-12-04): its close plays the
+    /// paper tear, not the sparkle. Set by `cancelDictationInFlight` before the
+    /// recogniser is told, read (and cleared) by `dictationStoppedListening`.
+    private var closingOnCancel = false
     /// The helper's gapless head is being decoded (`wakeEvent(.silence)`); the
     /// sentence's delivery parks on it (`parkedWake`) for at most `wakeHeadWait`.
     private var wakeHeadPending = false
@@ -4409,6 +4413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 📻 The other radio for a sentence bound for the terminal (2026-11-26) —
         // asked as `boundSentenceOpen` will answer once `listening` is up; the
         // destination flags were all set by the gesture before the mic opened.
+        closingOnCancel = false
         if muteNextChime {
             muteNextChime = false
             chimedOpen = false
@@ -4569,7 +4574,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // dacă e bound"*): the start's own radio, picked by where the sentence is going
         // *now* (a 🔼 → mid-sentence flips it). Asked before `listening` drops, as the
         // start asks it; only for a sentence whose opening was heard.
-        if chimedOpen {
+        // ❌ **A cancel tears paper instead** (2026-12-04, Victor: *"când promptarea este
+        // anulată sau dictarea sau orice, dau Cancel să fie asta la final"*).
+        let cancelled = closingOnCancel
+        closingOnCancel = false
+        if chimedOpen && cancelled {
+            chimedOpen = false
+            StartChime.play(cancelled: true)
+        } else if chimedOpen {
             chimedOpen = false
             StartChime.play(bound: InterruptGate.bound(listening: true, isBound: isBound, quick: quickAsk, spawn: spawnPending,
                                                        caret: pasteMode || caretPrompt, plainAtCaret: cleanSentence),
@@ -6320,6 +6332,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard !bg else { return }
         if listening {
+            // ❌ A cancelled sentence whose engine never reported the close still tears.
+            if closingOnCancel && chimedOpen { StartChime.play(cancelled: true) }
+            closingOnCancel = false
+            chimedOpen = false
             listening = false
             // No close came, so no `FaceRead.end()`: the camera goes off now.
             FaceRead.shared.discard()
@@ -8020,6 +8036,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // protocol, keyed on the source having been idle *before* the call so an
         // ordinary cancel still takes its ordinary path.
         let sourceWasIdle = !source.isRecording && !speculative
+        // ❌ The tear (2026-12-04): a cancel with the microphone open closes on it
+        // (`dictationStoppedListening`, however late the recogniser reports the
+        // stop); one after the close — the words in flight — tears now, over the
+        // sparkle the close already played. Not for a quiet cancel (a stuck state,
+        // a rejected wake candidate): he did not cancel anything.
+        if !quiet {
+            if listening { closingOnCancel = true }
+            else if settling || fallingBack { StartChime.play(cancelled: true) }
+        }
         // **The words may already be on their way** (2026-09-26, R2): after the
         // microphone closed a cancel used to cancel nothing — `🗑️ Cancelled`,
         // then the words landed. Disowned here before the source is told, so

@@ -752,3 +752,8 @@ alone read a 🔽 → sentence as bound).
   new session, ⚡, plain; no bound variant. 0.85 s of his 1.68 s mp3, mono, −12 dB (peak −18 dBFS), 150 ms
   lead silence. The phone still gets the plain squelch for a close (Victor Net maps any file but
   `chat-voice-on.wav` to `plain`).
+- **A cancel tears paper** (same evening, *"să-l pui pe Cancel … la volum un pic mai mic"*): `cancel-tear.wav`
+  (0.49 s, −17 dB, peak −21 dBFS) instead of the sparkle. `cancelDictationInFlight` sets `closingOnCancel`
+  with the mic open (the close reads it, however late the recogniser reports the stop); with the words
+  already in flight it tears at once, cutting the sparkle. A `quiet` cancel (stuck state, rejected wake
+  candidate) tears nothing.

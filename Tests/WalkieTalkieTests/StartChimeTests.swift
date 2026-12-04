@@ -13,4 +13,10 @@ final class StartChimeTests: XCTestCase {
         XCTAssertEqual(StartChime.file(bound: false, closing: true), "stop-sparkle.wav")
         XCTAssertEqual(StartChime.file(bound: true, closing: true), "stop-sparkle.wav")
     }
+
+    /// 2026-12-04 evening: a cancel tears paper, whatever the sentence was.
+    func testACancelTearsPaper() {
+        XCTAssertEqual(StartChime.file(bound: false, closing: true, cancelled: true), "cancel-tear.wav")
+        XCTAssertEqual(StartChime.file(bound: true, closing: true, cancelled: true), "cancel-tear.wav")
+    }
 }
