@@ -7,6 +7,29 @@ Victor's decisions and the paid-for lessons, so a new session does not re-ask th
 GitHub user-attachment (`0c92b580-…`), with the music credit under it. A new cut = upload it the same
 way (drop on an issue box, don't submit) and swap the URL.
 
+## Whenever the teaser changes or is published again: re-derive the README's feature times
+
+The repo `README.md` has a **Features** table whose last column is the minute:second each feature
+appears in the teaser (2026-12-04, Victor: *"ori de câte ori modificăm teaser-ul, video-ul, când îl
+publici pe GitHub, timpii aceia să fie corecți. Să dea play de la momentul potrivit"*). A new cut,
+a re-timed scene or a new upload is not finished until that column is right again:
+
+1. `python3 teaser/build.py --plan` prints every scene's start and each line's offset in the cut.
+2. **Look at the published file, not only the plan**: one frame per time in the table
+   (`ffmpeg -ss <t> -i teaser/out/teaser-vN.mp4 -frames:v 1 …`, then `Read` it) must show that
+   feature. A time is the second the feature starts, rounded down.
+3. Update the table (a feature the cut no longer shows loses its time; a new scene gets a row or a
+   time), and the `84 s teaser` line under the video if the length changed.
+4. If the times are links (below), re-check that each one starts playing at its moment.
+
+**The times are plain text because the video cannot be deep-linked where it is** (checked
+2026-12-04): a GitHub user-attachment is served to the README through a signed URL that expires in
+minutes (`private-user-images.githubusercontent.com/…?jwt=…`), the bare
+`github.com/user-attachments/assets/…` answers 404 without a login, and GitHub's player takes no
+start time. Links need a second copy on a host that does: YouTube (`https://youtu.be/<id>?t=63`), or
+the mp4 on a plain web server / GitHub Pages opened with a media fragment (`…/teaser.mp4#t=63`).
+Neither exists yet — Victor decides where; do not upload it anywhere unasked.
+
 ## What may and may not be shown
 
 - **Never Wispr Flow** (edge of its terms) and **never ElevenLabs** (expensive): only the local model.

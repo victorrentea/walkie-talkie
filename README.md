@@ -15,6 +15,27 @@ https://github.com/user-attachments/assets/0c92b580-6b19-4906-86f9-3ec6c715b043
   <br><sub>talk → a few seconds to check it → sent</sub>
 </p>
 
+## Features
+
+| | feature | in the teaser |
+|---|---|---|
+| 📍 | **Bind a terminal once**, then talk to it from any app; the prompt is typed into the session behind your windows | 0:03 · 0:43 |
+| 🎙️ | **Speak the prompt**: ElevenLabs Scribe, a local Whisper or Wispr Flow, Romanian and English | 0:07 |
+| 📸 | **Point while you talk**: screenshots, cropped areas, highlighted text and copied images land in the sentence where you made them | 0:21 · 0:38 |
+| ↔️ | **Move an element**: drag a box round it, shift-drag it to its new place | 0:14 |
+| 🎦 | **Film a bug**: a screen recording rides with the prompt | 0:33 |
+| ✨ | **New session by voice**, in a folder picked from a menu | 0:47 |
+| 👂 | **Wake word**: "Hey Claude" / "Hey Santa" opens a new session hands-free | 0:51 |
+| ⌨️ | **Prompt at the cursor**, for an agent you did not bind | 0:55 |
+| ✍️ | **Plain dictation into any app**, cleaned by a redactor and a dictionary your agents keep teaching | 0:58 |
+| ⚡ | **Question mode**: an answer in a second, then web research and an adversarial review; ⏹ stops them, 🪏 digs deeper | 1:03 |
+| 💬 | **The agent answers back** in a pop-up beside your pointer | |
+| 💸 | **The turn's cost** by the pointer when Claude Code finishes | 0:12 |
+| 🛡️ | **Never types at a shell prompt**, only into a running agent | |
+| 💻 | **Everything can stay on your Mac**: local model, local files | 1:12 |
+
+<sub>The last column is the minute:second in the teaser above.</sub>
+
 ## Why
 
 - 👀 **Your eyes stay on the work**: a browser, an IDE, the projector. The terminal can sit behind other windows.

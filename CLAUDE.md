@@ -156,6 +156,8 @@ hooks (`overlay-chip.md`, `replace-wispr-and-halo.md`).
 - A rule with a measured number keeps the number. A feature that cannot be screenshot keeps a
   `WT_SHOOT_*` route, or it cannot be reviewed.
 - New detail goes into the matching `.claude/rules/` file (or the journal), not here.
+- **The README's Features table carries the teaser's minute:second per feature**: a teaser recut or
+  re-upload is not finished until they are re-derived from the published file (`teaser/CLAUDE.md`).
 
 ## Memoria lui Claude
 
