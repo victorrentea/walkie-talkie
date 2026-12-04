@@ -574,6 +574,7 @@ and source should be selectable via menu too. those unavailable disabled"* — a
 Victor: *"un semn de exclamare dacă n-ai toate permisiunile date … să-ți arate frumos, într-o
 pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
 
+- **System Audio Recording Only is no longer a permission of this app** (2026-12-04): its one user, `AppMute` (muting the ChatGPT app's chime), went with the ChatGPT shortcut — no row on the page, no `NSAudioCaptureUsageDescription`, no `TCCAccessPreflight`. Where the bullets below name it, read *Camera and Open at Login*.
 - **`Permissions.catalogue` is the one table** — the page, the README's table and the tests read the
   same seven entries. **Required** (they raise the ❗): Accessibility, Microphone, Screen Recording,
   Automation ▸ Terminal. **Optional** (shown grey, never an alarm): System Audio Recording Only (the

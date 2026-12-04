@@ -123,7 +123,6 @@ final class HotkeyTapGestureTests: XCTestCase {
         tap.onGestureUnbind = { fired.append("unbind") }
         tap.onGestureFilm = { fired.append("film") }
         tap.onInterruptToggle = { fired.append("interrupt") }
-        tap.onChatVoice = { fired.append("chat voice") }
         tap.onModelToggle = { fired.append("model") }
         tap.onBackSubmit = { fired.append("return") }
         tap.onPlainToPrompt = { _ in fired.append("⌃P to prompt") }

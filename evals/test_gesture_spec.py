@@ -543,20 +543,22 @@ def spec(src: dict):
             # button swipe left or the back button swipe left … should do cancel".
             "row": ("🔽 back", "drag left"),
             # 2026-11-13: "vreau back + swipe left … alternativa ChatGPT" — at
-            # rest it is ChatGPT's voice conversation; the Return is gone.
+            # rest it was ChatGPT's voice conversation; the Return is gone.
+            # 2026-12-04: "scoate și scurtătura către ChatGPT" — at rest: nothing, swallowed.
             # 2026-11-21: "curăță butonul de Back cu swipe stânga … fac mereu cancel cu forward swipe stânga".
             # 2026-11-22: "la gestul de back cu swipe stânga în timpul dictării, dacă e dictare
             # bound, doar dacă e bound dictarea, să însemne interrupt".
-            "does": "a sentence bound for the terminal open: 🛑 INTERRUPT (again = off); any other microphone open: NOTHING (🔼 ← is the cancel); at rest: ChatGPT voice on / off — never a Return",
+            "does": "a sentence bound for the terminal open: 🛑 INTERRUPT (again = off); any other microphone open: NOTHING (🔼 ← is the cancel); at rest: NOTHING — never a Return, no ChatGPT",
             "checks": [
-                ("F3 at rest raises ChatGPT voice and is swallowed", "HotkeyTap `case VK_F3`",
-                 lambda: has(gesture_case(src, "VK_F3"), r"onChatVoice\?\(\) \}\s*return swallow\(gesture, type, event\)\s*$")),
+                ("F3 at rest does nothing and is swallowed", "HotkeyTap `case VK_F3`",
+                 lambda: has(gesture_case(src, "VK_F3"), r"flicked left at rest — nothing\"\)\s*return swallow\(gesture, type, event\)\s*$")
+                         and not has(gesture_case(src, "VK_F3"), r"onChatVoice|DispatchQueue\.global")),
                 ("…and no longer presses Return", "HotkeyTap `case VK_F3`",
                  lambda: not has(gesture_case(src, "VK_F3"), r"postReturn")),
                 ("…but with any microphone open it is swallowed and does nothing", "HotkeyTap `case VK_F3`",
                  lambda: before(gesture_case(src, "VK_F3"),
                                 r"if relayPromptOpen \|\| relayPlainOpen \|\| ownMicOpen \|\| backStopsWispr\s*\|\| wisprMicIsOpen\?\(\) == true \{.*?return swallow",
-                                r"onChatVoice\?\(\)") and not has(gesture_case(src, "VK_F3"), r"onBackCancel")),
+                                r"flicked left at rest — nothing") and not has(gesture_case(src, "VK_F3"), r"onBackCancel")),
                 ("…except over a sentence bound for the terminal: 🛑 interrupt, inside the microphone-open branch", "HotkeyTap `case VK_F3`",
                  lambda: before(gesture_case(src, "VK_F3"),
                                 r"if relayPromptOpen \|\| relayPlainOpen \|\| ownMicOpen \|\| backStopsWispr",
@@ -572,8 +574,9 @@ def spec(src: dict):
                 ("the back cancel cancels, else nothing — never a question, a Return or ChatGPT", "AppDelegate `onBackCancel`",
                  lambda: has(closure(src, "hotkeys.onBackCancel"), r"if self\.cancelSentenceOrPanel\(.*?\) \{ return \}")
                          and not has(closure(src, "hotkeys.onBackCancel"), r"startDictation|quick|postReturn|ChatGPTVoice")),
-                ("the flick at rest toggles ChatGPT's voice", "AppDelegate `onChatVoice`",
-                 lambda: has(closure(src, "hotkeys.onChatVoice"), r"ChatGPTVoice\.toggle")),
+                ("the ChatGPT shortcut is gone from the app", "no `ChatGPTVoice`, no `onChatVoice`",
+                 lambda: "ChatGPTVoice.swift" not in src and not has(src["AppDelegate.swift"], r"onChatVoice|ChatGPTVoice\.")
+                         and not has(src["HotkeyTap.swift"], r"onChatVoice")),
             ],
         },
         {

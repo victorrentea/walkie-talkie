@@ -1267,11 +1267,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `dropQuestion` from `quickThread` when the question was a follow-up,
     /// moved onto `Message.earlier` by `send`, written by `QuickAsk.carried`.
     private var carriedQuestions: [QuickAsk.Turn] = []
-    /// **🔽 ← at rest: the first question for ChatGPT, said to this app**
-    /// (2026-11-16, `ChatGPTVoice.toggle(question:)`). A ⚡ question in every
-    /// respect while it is said — one effect, typed nowhere, 🔼 ends it — whose
-    /// words open a new chat in the ChatGPT app, and its voice after them.
-    private var chatAsk = false
     /// **🔽 → over a ⚡ question: Google it instead** (2026-10-25, Victor: *"dacă
     /// în timpul întrebării fac … butonul back și swipe la dreapta, se deschidă în
     /// loc de dialogul mic inline … Google Search cu … un query extras din ce am
@@ -2857,8 +2852,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // 🔽 ← with a microphone open (2026-10-21): 🔼 ←'s cancel, never its
         // ⚡ question — the tap only raises this mid-sentence. A sentence that
-        // ended on the way here: nothing (2026-11-13 — the flick at rest is
-        // ChatGPT's voice now, and a cancel that came late must not open it).
+        // ended on the way here: nothing.
         hotkeys.onBackCancel = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -2866,38 +2860,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.info("🔽 ← — nothing left to cancel")
             }
         }
-        // 🔽 ← at rest (2026-11-13): ChatGPT's voice conversation, on / off.
-        // **This app's own voice panel since 2026-11-14** (`VoiceDialog`); the
-        // ChatGPT app's window only with `chatVoiceEngine app`.
-        // **The flick is the plain Codex again since 2026-11-16** (*"la
-        // back-swipe-left să pornească codex curat în dialog fullscreen"*):
-        // the app's window filling the screen, a new chat every time, no
-        // Claude behind it. The panel is Link's and the wake word's; a flick
-        // with the panel up still ends it.
-        hotkeys.onChatVoice = { [weak self] in
-            DispatchQueue.main.async {
-                if VoiceDialog.shared.isOn { VoiceDialog.shared.stop(why: "the flick"); return }
-                // **He asks this app first** (2026-11-16, *"transcribe the first
-                // question I have … pass it as text to ChatGPT new chat, and then
-                // open the dialog mode"*): no waiting for the app's microphone. A
-                // call that is on is ended by the flick as before; so is anything
-                // that keeps a sentence from opening (a transcription in flight).
-                guard let self, !ChatGPTVoice.callIsOn(), !self.listening, !self.source.phase.isWaitingForWords,
-                      ProcessInfo.processInfo.environment["WT_CHAT_QUESTION"] != "0" else {
-                    ChatGPTVoice.toggle(fresh: true) { [weak self] words in self?.overlay.flash(words, duration: 2) }
-                    return
-                }
-                Log.info("🗣️ 🔽 ← at rest — a first question for ChatGPT, said here")
-                self.startDictation(paste: true, quick: true, chat: true)
-                self.watchChatSilence()
-            }
-        }
-        // The DJI transmitter's Link button (2026-11-13, *"pentru moment"*):
-        // the same conversation.
-        hotkeys.onDjiButton = { [weak self] in
-            if VoiceDialog.usesPanel { VoiceDialog.shared.toggle(); return }
-            ChatGPTVoice.toggle { [weak self] words in self?.overlay.flash(words, duration: 2) }
-        }
+        // The DJI transmitter's Link button (2026-11-13): this app's voice panel, on / off.
+        hotkeys.onDjiButton = { VoiceDialog.shared.toggle() }
         // Link ×2 (2026-11-15): the microphone muted / live again, whatever
         // is or is not open.
         hotkeys.onDjiDouble = { [weak self] in
@@ -2913,10 +2877,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         VoiceDialog.shared.onChange = { [weak self] on in self?.hotkeys.voiceDialogOn = on }
         DjiButton.watch()
-        picker.onTestChatVoice = { [weak self] in
-            ChatGPTVoice.toggle(fresh: true) { [weak self] words in self?.overlay.flash(words, duration: 2) }
-            return ["ok": true]
-        }
         // `onWisprMaybeStarting` belongs to `WisprFlowSource` now — it is the
         // source that decides what a gesture on the wire means, and it takes the
         // callback in its own initialiser.
@@ -4994,17 +4954,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if wake { closeWake(wakeQuestion != nil ? "question" : "session", text: [head, spokenText].compactMap { $0 }.joined(separator: " | ")) }
         let followUp = quickFollowUp
-        let chat = quick && chatAsk
         let google = quick && quickGoogle
         let googleToo = quick && quickGoogleToo && !google
-        let room = quick && !chat ? quickRoom : nil
+        let room = quick ? quickRoom : nil
         quickRoom = nil
         if quick, !answeringInBackground { RoomPick.close() }
         quickAsk = false
         quickFollowUp = false
         quickGoogle = false
         quickGoogleToo = false
-        chatAsk = false
         cleanSentence = false
         caretPrompt = false
         submitAfterClean = false
@@ -5140,13 +5098,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             holdOnClipboard(line, why: "a ⚡ quick question")
             let asked = wakeQuestion ?? spokenText
-            // 🔽 ← (2026-11-16): the words open a new ChatGPT chat, then its voice.
-            if chat {
-                holdOnClipboard(asked, why: "a question for ChatGPT")
-                Log.info("🗣️ the question goes to ChatGPT: \"\(asked.prefix(80))\"")
-                ChatGPTVoice.toggle(fresh: true, question: asked) { [weak self] words in self?.overlay.flash(words, duration: 2) }
-                return
-            }
             // 🎙️ A window of the room picked in the modal: the topic, his words the question.
             settledRoom(room) { [weak self] room in
                 guard let self else { return }
@@ -6295,7 +6246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let kamikazeAlone = wordless && kamikaze && !quickAsk && !spawnPending
             && !(cleanSentence && !cleanRedirected)
         // 🎙️ A window of the room picked, nothing said: the window alone is the question.
-        let roomAlone = wordless && quickAsk && !chatAsk ? quickRoom : nil
+        let roomAlone = wordless && quickAsk ? quickRoom : nil
         let roomFollowUp = quickFollowUp
         if quickAsk, !bg { RoomPick.close() }
         let aloneAtCaret = latchedAtCaret, aloneTo = latch?.target
@@ -6309,7 +6260,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quickGoogle = false
             quickGoogleToo = false
             quickRoom = nil
-            chatAsk = false
             submitAfterClean = false
         }
         if !bg { hotkeys.ownCleanSentence = false }
@@ -6850,7 +6800,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quickGoogleToo = false
         quickRoom = nil
         RoomPick.close()
-        chatAsk = false
         Log.info("⚡ the question goes to \(label) as a prompt — no quick answer")
     }
 
@@ -6875,7 +6824,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// press, so the picture is of the screen his finger left.
     private func startDictation(spawn: Bool = false, paste: Bool = false,
                                 deferContext: Bool = false, clean: Bool = false, quick: Bool = false,
-                                followUp: Bool = false, wake: Bool = false, chat: Bool = false) {
+                                followUp: Bool = false, wake: Bool = false) {
         // **A bound prompt needs a bound terminal** (2026-11-22, Victor: *"Să nici
         // nu pornească în modul de bound dacă n-am terminal legat"*) — asked
         // before anything else, so nothing is parked, flagged or opened for a
@@ -7002,7 +6951,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         quickGoogle = false
         quickGoogleToo = false
         quickRoom = nil
-        chatAsk = quick && chat
         wakeTake = wake
         // A wake whose sentence ended with neither words nor a cancel.
         if !wake { closeWake("lost") }
@@ -7071,7 +7019,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             quickFollowUp = false
             quickGoogle = false
             quickGoogleToo = false
-            chatAsk = false
             wakeTake = false
             hotkeys.ownCleanSentence = false
             // W19: none of this gesture's flags outlive its refusal.
@@ -7598,12 +7545,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// (2026-11-25, `RoomPick`). Asked of Victor Mac as the question opens — the
     /// windows hold what was said *before* he spoke. A click ends the question.
     private func offerRoom() {
-        guard quickAsk, !chatAsk else { return }
+        guard quickAsk else { return }
         RoomPick.offer(at: NSEvent.mouseLocation, still: { [weak self] in
             // Not `listening`: Wispr's microphone opens a beat after the gesture, and
             // Victor Mac may answer first. A question that ended has put `quickAsk` down.
             guard let self else { return false }
-            return self.quickAsk && !self.chatAsk
+            return self.quickAsk
         }, pick: { [weak self] room in
             guard let self, self.quickAsk, self.listening || self.source.isRecording else { return }
             Log.info("🎙️ the room's last \(room.seconds) s (\(room.words) words) is the ⚡ question's topic — the question ends")
@@ -8287,40 +8234,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.error("👂 wake word helper: \(why)")
         }
     }
-
-    /// **The ChatGPT question ends itself when he stops talking** (2026-11-16,
-    /// Victor: *"ar trebui să nu fie nevoie să dau de mouse semn că am terminat, ci
-    /// cumva ca la wakeword să trimiți singur la ChatGPT dictarea când m-am oprit
-    /// din vorbit"*). Read off the sentence's own meter, five times a second:
-    /// once he has been heard, `chatPause` of quiet is the stop — 🔼's, wave and
-    /// all. Nothing said in `chatNoWords`: cancelled. 🔼 still ends it sooner.
-    private func watchChatSilence() {
-        chatSilenceTimer?.invalidate()
-        guard chatAsk, listening || source.isRecording else { return }
-        let began = CFAbsoluteTimeGetCurrent()
-        var heard = false
-        let t = Timer(timeInterval: 0.2, repeats: true) { [weak self] timer in
-            guard let self, self.chatAsk, self.listening, self.chipStoppedAt == nil else { timer.invalidate(); return }
-            guard let quiet = self.liveMeter?.quietSeconds else { return }
-            let age = CFAbsoluteTimeGetCurrent() - began
-            // Voice since the microphone opened: its quiet is shorter than the sentence's age.
-            if !heard, age > 0.4, quiet < min(age - 0.3, 0.4) { heard = true }
-            if heard, quiet >= Self.chatPause {
-                timer.invalidate()
-                Log.info(String(format: "🗣️ the ChatGPT question ended in silence (%.1f s quiet, %.1f s in) — stopping", quiet, age))
-                self.endDictation()
-            } else if !heard, age >= Self.chatNoWords {
-                timer.invalidate()
-                Log.info("🗣️ nothing said for ChatGPT — cancelled")
-                _ = self.cancelSentenceOrPanel(reason: "🗣️ no words for ChatGPT")
-            }
-        }
-        chatSilenceTimer = t
-        RunLoop.main.add(t, forMode: .common)
-    }
-    private var chatSilenceTimer: Timer?
-    static let chatPause: TimeInterval = 1.6
-    static let chatNoWords: TimeInterval = 8
 
     /// A wake finds the app busy: a microphone open, words in flight, a held panel.
     private var wakeOpenBusy: Bool {
@@ -10277,7 +10190,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Why the effects are down right now: "battery", "filming" or "" (`FxHold`).
         out["fxHeld"] = FxHold.why(battery: BatteryFx.holdsEffects, filming: film != nil)?.rawValue ?? ""
         out["edgeDust"] = edgeDust.phaseName
-        out["chatVoice"] = ChatGPTVoice.describe
         out["voiceDialog"] = VoiceDialog.shared.describe
         out["djiButton"] = DjiButton.describe
         out["wakeWord"] = ["enabled": WakeWord.enabled, "onBattery": BatteryFx.onBattery,
@@ -14987,7 +14899,6 @@ extension AppDelegate {
         var pasteMode = false, caretPrompt = false, cleanSentence = false, submitAfterClean = false
         var quickAsk = false, quickFollowUp = false, quickGoogle = false, quickGoogleToo = false
         var quickRoom: RoomTranscript?
-        var chatAsk = false
         var latchedAtCaret = false, cleanRedirected = false, cleanAutoBound = false
         var latch: Latch?
         var latchedMouse: CGPoint?
@@ -15031,7 +14942,7 @@ extension AppDelegate {
         e.spawnPending = spawnPending; e.spawnFolder = spawnFolder
         e.pasteMode = pasteMode; e.caretPrompt = caretPrompt; e.cleanSentence = cleanSentence
         e.submitAfterClean = submitAfterClean; e.quickAsk = quickAsk; e.quickFollowUp = quickFollowUp
-        e.quickGoogle = quickGoogle; e.quickGoogleToo = quickGoogleToo; e.chatAsk = chatAsk; e.quickRoom = quickRoom
+        e.quickGoogle = quickGoogle; e.quickGoogleToo = quickGoogleToo; e.quickRoom = quickRoom
         e.latchedAtCaret = latchedAtCaret; e.cleanRedirected = cleanRedirected; e.cleanAutoBound = cleanAutoBound
         e.latch = latch; e.latchedMouse = latchedMouse
         e.pendingPromptWarning = pendingPromptWarning
@@ -15050,7 +14961,6 @@ extension AppDelegate {
         spawnPending = false; spawnFolder = nil
         pasteMode = false; caretPrompt = false; cleanSentence = false; submitAfterClean = false
         quickAsk = false; quickFollowUp = false; quickGoogle = false; quickGoogleToo = false; quickRoom = nil
-        chatAsk = false
         latchedAtCaret = false; cleanRedirected = false; cleanAutoBound = false; latch = nil; latchedMouse = nil
         pendingPromptWarning = nil; pendingVia = nil; pendingEngine = nil; pendingHeard = nil; pendingDeliveryKind = nil
         pendingAffect = nil
@@ -15097,7 +15007,7 @@ extension AppDelegate {
         spawnPending = e.spawnPending; spawnFolder = e.spawnFolder
         pasteMode = e.pasteMode; caretPrompt = e.caretPrompt; cleanSentence = e.cleanSentence
         submitAfterClean = e.submitAfterClean; quickAsk = e.quickAsk; quickFollowUp = e.quickFollowUp
-        quickGoogle = e.quickGoogle; quickGoogleToo = e.quickGoogleToo; chatAsk = e.chatAsk; quickRoom = e.quickRoom
+        quickGoogle = e.quickGoogle; quickGoogleToo = e.quickGoogleToo; quickRoom = e.quickRoom
         latchedAtCaret = e.latchedAtCaret; cleanRedirected = e.cleanRedirected; cleanAutoBound = e.cleanAutoBound
         latch = e.latch; latchedMouse = e.latchedMouse
         pendingPromptWarning = e.pendingPromptWarning

@@ -128,11 +128,6 @@ final class HotkeyTap {
     /// always was. Raised on the tap thread, so the other end hops.
     var onBackCancel: (() -> Void)?
 
-    /// **🔽 ← at rest — a voice conversation with ChatGPT** (2026-11-13,
-    /// `ChatGPTVoice`); the Return it was from 2026-10-05 until then is gone.
-    /// Raised on the tap thread.
-    var onChatVoice: (() -> Void)?
-
     /// **The DJI transmitter's Link button** (2026-11-13, `DjiButton`): it
     /// arrives as a bare F20. Raised on the tap thread, once per press.
     var onDjiButton: (() -> Void)?
@@ -4400,15 +4395,14 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
                     // **Nothing mid-sentence since 2026-11-21** (Victor: *"curăță butonul de
                     // Back cu swipe stânga, pentru că fac mereu cancel cu butonul de forward
                     // swipe stânga"*) — the cancel of 2026-10-21 is 🔼 ←'s alone; the flick is
-                    // swallowed so it opens no ChatGPT over a sentence.
+                    // swallowed.
                     Log.info("🔽 ← back button flicked left with a microphone open — nothing (🔼 ← cancels)")
                     return swallow(gesture, type, event)
                 }
-                // At rest: ChatGPT's voice conversation (2026-11-13) — the
-                // Return of 2026-10-05 is gone; the bare 🔽 still ends a plain
-                // dictation in one.
-                Log.info("🗣️ 🔽 ← back button flicked left at rest — ChatGPT voice")
-                DispatchQueue.global().async { [weak self] in self?.onChatVoice?() }
+                // **At rest: nothing, swallowed** (2026-12-04, Victor: *"scoate și
+                // scurtătura către ChatGPT"* — the Codex app's voice it opened from
+                // 2026-11-13 is removed; the Return of 2026-10-05 stays gone).
+                Log.info("🔽 ← back button flicked left at rest — nothing")
                 return swallow(gesture, type, event)
 
             // ⬆️ — dictate at a session that does not exist yet: the spawn, which
@@ -5404,7 +5398,7 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
           "at rest: start a plain dictation — a picture while a prompt is dictating; during a plain dictation: stop it, insert the words, then Return"),
          ("back-down",     VK_F12, "⌃⌥⌘F12", "during a plain dictation: stop it, the words alone, no Return — otherwise unbind (the menu's Disconnect)"),
          ("back-right",    VK_F5,  "⌃⌥⌘F5",  "start or stop a plain dictation — clean words at the caret, heard by the Engine; the stop presses no Return"),
-         ("back-left",     VK_F3,  "⌃⌥⌘F3",  "a bound sentence open: 🛑 interrupt (again = off); any other microphone open: nothing; at rest: the Codex app's voice on / off"),
+         ("back-left",     VK_F3,  "⌃⌥⌘F3",  "a bound sentence open: 🛑 interrupt (again = off); any other microphone open: nothing; at rest: nothing"),
          ("back-up",       VK_F4,  "⌃⌥⌘F4",  "start or stop a screen recording, while a dictation is open")]
     }
 

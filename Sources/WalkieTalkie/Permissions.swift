@@ -24,7 +24,6 @@ enum Permissions {
         case microphone
         case screenRecording = "screen-recording"
         case automationTerminal = "automation-terminal"
-        case systemAudio = "system-audio"
         case camera
         case loginItem = "login-item"
     }
@@ -86,12 +85,6 @@ enum Permissions {
               settings: privacy + "Privacy_Automation",
               path: "Privacy & Security ▸ Automation ▸ Walkie Talkie ▸ switch Terminal on",
               notAskedHint: "macOS asks the first time you bind a Terminal tab (⌘⌃B) — click Allow."),
-        Entry(kind: .systemAudio, title: "System Audio Recording Only", required: false,
-              why: "Silences the Codex app's own chime for a second when a voice chat starts or ends. Nothing is recorded or kept.",
-              without: "You hear the chime.",
-              settings: privacy + "Privacy_ScreenCapture",
-              path: "Privacy & Security ▸ Screen & System Audio Recording ▸ System Audio Recording Only ▸ switch Walkie Talkie on",
-              notAskedHint: "macOS asks the first time a voice chat is started from Walkie Talkie."),
         Entry(kind: .camera, title: "Camera", required: false,
               why: "With 🙂 Read my face on, reads two frames a second while a prompt records, to tag a smile, tiredness or that you looked away. No picture is kept.",
               without: "Prompts go without the face tag.",
@@ -181,16 +174,6 @@ enum Permissions {
         }
     }
 
-    /// `TCCAccessPreflight`'s answer, read.
-    static func tccState(preflight: Int32) -> State {
-        switch preflight {
-        case 0: return .granted
-        case 1: return .missing
-        case 2: return .notAsked
-        default: return .unknown
-        }
-    }
-
     /// `{"accessibility": "missing", …}` → the fakes; unknown names and states are returned as errors.
     static func parseFakes(_ raw: [String: Any]) -> (fakes: [Kind: State], errors: [String]) {
         var fakes: [Kind: State] = [:]
@@ -250,9 +233,6 @@ enum Permissions {
         case .automationTerminal:
             lock.lock(); defer { lock.unlock() }
             return automation
-        case .systemAudio:
-            guard let preflight = tccPreflight else { return .unknown }
-            return tccState(preflight: preflight("kTCCServiceAudioCapture" as CFString, nil))
         case .loginItem:
             guard #available(macOS 13, *), Bundle.main.bundleURL.pathExtension == "app" else { return .unknown }
             return SMAppService.mainApp.status == .enabled ? .granted : .missing
@@ -266,14 +246,6 @@ enum Permissions {
         default: return .missing
         }
     }
-
-    /// System Audio Recording has no public preflight; TCC's own is read-only
-    /// and absent-safe (`unknown` when the symbol is not there).
-    private static let tccPreflight: (@convention(c) (CFString, CFDictionary?) -> Int32)? = {
-        guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
-              let symbol = dlsym(handle, "TCCAccessPreflight") else { return nil }
-        return unsafeBitCast(symbol, to: (@convention(c) (CFString, CFDictionary?) -> Int32).self)
-    }()
 
     // MARK: Screen Recording, granted while running
 

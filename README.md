@@ -94,7 +94,6 @@ wheel. The menu bar icon lists every action next to the gesture that does it.
 | **Microphone** | records your dictation | nothing to transcribe | required |
 | **Screen & System Audio Recording** | screenshots, area crops and screen recordings attached to a prompt | black pictures; dictation still works | required |
 | **Automation ▸ Terminal** | sends the prompt into the bound Terminal tab, opens new sessions | no binding; prompts go to the caret only | required |
-| **System Audio Recording Only** | mutes the Codex app's chime when a voice chat starts or ends | you hear the chime | optional |
 | **Camera** | 🙂 *Read my face*: tags a smile, tiredness or looking away; no picture is kept | no face tag | optional |
 | **Open at Login** | starts the app at login | start it by hand | optional |
 

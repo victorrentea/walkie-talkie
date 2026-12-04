@@ -13,7 +13,7 @@ final class PermissionsTests: XCTestCase {
         XCTAssertEqual(Permissions.missingRequired(readings([:])), 0)
         XCTAssertEqual(Permissions.missingRequired(readings([.accessibility: .missing, .automationTerminal: .notAsked])), 2)
         // Optional ones never raise the ❌; neither does an answer nobody could get.
-        XCTAssertEqual(Permissions.missingRequired(readings([.camera: .missing, .systemAudio: .notAsked,
+        XCTAssertEqual(Permissions.missingRequired(readings([.camera: .missing,
                                                              .loginItem: .missing, .automationTerminal: .unknown])), 0)
     }
 
@@ -28,9 +28,6 @@ final class PermissionsTests: XCTestCase {
         XCTAssertEqual(Permissions.automationState(status: -1743), .missing)
         XCTAssertEqual(Permissions.automationState(status: -1744), .notAsked)
         XCTAssertEqual(Permissions.automationState(status: -600), .unknown)
-        XCTAssertEqual(Permissions.tccState(preflight: 0), .granted)
-        XCTAssertEqual(Permissions.tccState(preflight: 1), .missing)
-        XCTAssertEqual(Permissions.tccState(preflight: 2), .notAsked)
     }
 
     func testFakesAreParsedAndLaidOver() {
@@ -89,7 +86,7 @@ final class PermissionsTests: XCTestCase {
             XCTAssertEqual(mark(kind, .notAsked), .missing, kind.rawValue)
             XCTAssertEqual(mark(kind, .granted), .granted)
         }
-        for kind in [Permissions.Kind.systemAudio, .camera, .loginItem] {
+        for kind in [Permissions.Kind.camera, .loginItem] {
             XCTAssertEqual(mark(kind, .missing), .warning, kind.rawValue)
             XCTAssertEqual(mark(kind, .notAsked), .warning, kind.rawValue)
         }
@@ -100,9 +97,9 @@ final class PermissionsTests: XCTestCase {
         // A required one is never idle, whatever the set says.
         XCTAssertEqual(mark(.microphone, .missing, idle: [.microphone]), .missing)
 
-        let all = readings([.camera: .missing, .loginItem: .missing, .systemAudio: .notAsked])
-        XCTAssertEqual(Permissions.optionalOff(all, idle: []), 3)
-        XCTAssertEqual(Permissions.optionalOff(all, idle: [.camera]), 2)
+        let all = readings([.camera: .missing, .loginItem: .missing])
+        XCTAssertEqual(Permissions.optionalOff(all, idle: []), 2)
+        XCTAssertEqual(Permissions.optionalOff(all, idle: [.camera]), 1)
         XCTAssertEqual(Permissions.missingRequired(all), 0, "the menu row never moves for an optional one")
     }
 

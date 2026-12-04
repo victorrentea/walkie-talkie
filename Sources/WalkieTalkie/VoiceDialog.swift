@@ -3,7 +3,7 @@ import AVFoundation
 
 /// **A spoken conversation in a floating panel of this app's own** (2026-11-14).
 /// Victor, after an evening of driving the ChatGPT app's window from outside
-/// (`ChatGPTVoice`): *"chiar nu se poate face o modală flotantă doar cu
+/// (`ChatGPTVoice`, removed 2026-12-04): *"chiar nu se poate face o modală flotantă doar cu
 /// răspunsul lui scris care apare cât vorbește, și căruia să-i pot vorbi la
 /// rândul meu?"* — then *"încearcă să implementezi în panoul nostru"*.
 ///
@@ -30,9 +30,29 @@ final class VoiceDialog: NSObject {
 
     static let shared = VoiceDialog()
 
-    /// Which the flick and the DJI button open: this panel (default) or the
-    /// ChatGPT app's own window (`defaults write … chatVoiceEngine app`).
-    static var usesPanel: Bool { UserDefaults.standard.string(forKey: "chatVoiceEngine") != "app" }
+    /// **Its own radio sound** (2026-11-13, Victor: *"tot ceva ca walkie să sune, dar un alt
+    /// sunet … tot ca stație de emisie-recepție"*): `assets/start-squelch.wav` reworked with
+    /// ffmpeg — **on** = the squelch 22 % higher, then a rising roger beep; **off** = the beep
+    /// falling, then the squelch 15 % lower. Played whatever the `Radio Squelch` tick says.
+    private static let sounds: [Bool: NSSound] = {
+        var out: [Bool: NSSound] = [:]
+        for (on, name) in [(true, "chat-voice-on.wav"), (false, "chat-voice-off.wav")] {
+            var candidates: [URL] = []
+            if let res = Bundle.main.resourcePath { candidates.append(URL(fileURLWithPath: res).appendingPathComponent(name)) }
+            var dir = URL(fileURLWithPath: CommandLine.arguments[0], relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
+                .standardizedFileURL.resolvingSymlinksInPath().deletingLastPathComponent()
+            for _ in 0..<4 { candidates.append(dir.appendingPathComponent("assets/\(name)")); dir = dir.deletingLastPathComponent() }
+            if let url = candidates.first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+               let sound = NSSound(contentsOf: url, byReference: false) { out[on] = sound }
+        }
+        return out
+    }()
+
+    static func chime(on: Bool) {
+        guard let sound = sounds[on] else { Log.error("🗣️ voice dialog — no chat-voice-\(on ? "on" : "off").wav, silent"); return }
+        if sound.isPlaying { sound.stop() }
+        sound.play()
+    }
 
     private static let rate = 24_000.0
     /// **A man's voice** (2026-11-14, Victor: *"trebuie o voce de bărbat"* — the
@@ -247,7 +267,7 @@ final class VoiceDialog: NSObject {
         }
         threadId = nil
         WakeWord.shared.resume()
-        ChatGPTVoice.chime(on: false)
+        Self.chime(on: false)
         setStatus(lastError.isEmpty ? "Ended" : lastError)
         let closing = panel
         DispatchQueue.main.asyncAfter(deadline: .now() + (lastError.isEmpty ? 1.0 : 4.0)) { [weak self] in
@@ -370,7 +390,7 @@ final class VoiceDialog: NSObject {
         switch method {
         case "thread/realtime/started":
             Log.info("🗣️ voice dialog — session up (\(params["version"] as? String ?? "?"))")
-            ChatGPTVoice.chime(on: true)
+            Self.chime(on: true)
             sessionUp = true
             tellInstructions(first: true)
             untold.forEach(tell)

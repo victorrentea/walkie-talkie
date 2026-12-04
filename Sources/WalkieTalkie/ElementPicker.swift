@@ -320,10 +320,6 @@ final class ElementPicker {
     /// `{"event": "wake"｜"silence"｜"timeout"}` as the helper would say it, or
     /// `{"text"}` — a finished wake sentence into the real `deliver`.
     var onTestWake: (([String: Any]) -> [String: Any])?
-    /// `POST /test/chat-voice` — 🔽 ← at rest without the mouse (2026-11-13,
-    /// `ChatGPTVoice`): brings ChatGPT forward and presses its voice toggle.
-    /// `GET /test/state.chatVoice` says what came of it.
-    var onTestChatVoice: (() -> [String: Any])?
 
     /// `POST /test/local-now` — ⌘⌃X's action (2026-09-28), for the harness.
     var onTestLocalNow: (() -> Void)?
@@ -754,10 +750,6 @@ final class ElementPicker {
             guard let wav = body?["wav"] as? String else { return respond(conn, 400, ["error": "wav"]) }
             respond(conn, 200, onTestTension?(wav) ?? [:])
 
-        case ("POST", "/test/chat-voice-zoom"):
-            let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
-            ChatGPTVoice.zoom(steps: body["steps"] as? Int ?? 1)
-            respond(conn, 200, ["ok": true])
         // `POST /test/voice-dialog {"action": "start"|"stop"|"toggle"|"pause"|"resume"|"say", "mic": bool,
         // "silent": bool, "pcm": path}` — this app's own voice panel (`VoiceDialog`)
         // from a desk: `mic: false, silent: true` opens no microphone and makes no
@@ -794,14 +786,6 @@ final class ElementPicker {
                 if let png = body["png"] as? String { out["png"] = MicMuteHUD.shared.writePNG(png) }
             }
             respond(conn, 200, out)
-        case ("POST", "/test/chat-voice-mini"):
-            ChatGPTVoice.pressVoiceInMini()
-            respond(conn, 200, ["ok": true])
-        case ("POST", "/test/chat-voice-ax"):
-            let labels = ChatGPTVoice.windowLabels()
-            respond(conn, 200, ["labels": labels, "note": ChatGPTVoice.lastTreeNote])
-        case ("POST", "/test/chat-voice"):
-            respond(conn, 200, onTestChatVoice?() ?? [:])
         case ("POST", "/test/wake"):
             let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
             respond(conn, 200, onTestWake?(body) ?? [:])

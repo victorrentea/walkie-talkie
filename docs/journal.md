@@ -17618,3 +17618,24 @@ data-ul lui. Apoi să pot să apăs „Dig more” ca să continue căutările."
   click on 🪏 more during the review always was. The stopped review itself is not run again.
 - Verified by compilation and `QuickStopTests`; the running app was not replaced, so neither the glide
   nor the ⏹ has been seen on a screen.
+
+## 2026-12-04 — 🔽 ← at rest does nothing: the ChatGPT shortcut is removed
+
+Victor, after the morning's *"Scoate integrarea cu GPT … automation-ul de integrare cu aplicația
+respectivă nu merge prea bine"* had taken only the wake word: *"scoate și scurtătura către ChatGPT"*.
+
+- **Gone**: `ChatGPTVoice.swift` (666 lines of driving the Codex app's window: full screen, a new
+  chat, its voice button by label, the side bars, the zoom, the continuity file), `AppMute.swift`
+  (the process tap that swallowed that app's chime) and with it the optional *System Audio Recording
+  Only* permission, `onChatVoice`, the sentence he said to this app first (`chatAsk`,
+  `watchChatSilence`), `chatVoiceEngine app`, four desk routes, `ChatGPTVoiceTests`.
+- **🔽 ← at rest is swallowed and does nothing**, like 🔽 → at rest. Over a bound sentence it is
+  still 🛑 interrupt.
+- **The voice panel stays on the DJI Link button**: it is `codex app-server`'s realtime voice in
+  this app's own panel, not the automation of the app's window. Its on/off sounds moved to
+  `VoiceDialog.chime`. A flick no longer closes the panel.
+- `evals/test_gesture_spec.py`: the F3 row says *at rest: NOTHING*; its checks hold. Ten other
+  checks of that spec were already failing before this change (caretLine, the right ⌘⌥ hold, the
+  quick question's `deliver` and `onLocalCancel` shapes) — the spec has drifted from the code and
+  was not repaired here.
+- One commit; `git revert` it to bring the shortcut back.
