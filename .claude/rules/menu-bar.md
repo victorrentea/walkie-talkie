@@ -601,7 +601,9 @@ pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
   `Open Settings` link (`x-apple.systempreferences:…`, opened by the navigation delegate).
 - **Photograph it without revoking anything**: `POST /test/permissions {"fake": …, "png": …}` or
   `WT_SHOOT_PERMISSIONS` (`desk-testing.md`); a faked page says *simulated states* in its footer.
-  `docs/readme/permissions-page.png` is that picture.
+  `docs/readme/permissions-page.png` is that picture — **re-shoot it whenever a row changes** (last
+  2026-12-04, six rows): the old one's fakes (`screen-recording: missing`, `automation-terminal:
+  not-asked`, `camera: missing`, the rest `granted`) + `png`, then `{"fake": null}`.
 - **A missing permission switches its feature off, says so, and the feature comes back with the
   grant** (same day; every row verified in the lab guest by flipping the real switch in System
   Settings — `docs/vm-lab.md`, *Flipping a privacy switch*):
