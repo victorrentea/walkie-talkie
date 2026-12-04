@@ -11537,6 +11537,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let old = kamikazeOffer { Log.info("☠️ kamikaze offer for \(old.destination) withdrawn — the newest prompt carried the word") }
             if queued { Log.info("☠️ the kamikaze queued on the prompt to \(destination) dropped — the prompt already carried the word") }
             kamikazeOffer = nil
+            kamikazeSpent = serial
             return
         }
         kamikazeOffer = (send, destination, serial)
@@ -11555,6 +11556,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func takeKamikazeOffer(after settle: TimeInterval = 0) -> Bool {
         guard let offer = kamikazeOffer else { return false }
         kamikazeOffer = nil
+        kamikazeSpent = offer.serial
         Log.info("☠️ kamikaze — sent alone, after the prompt, to \(offer.destination)")
         overlay.flash("☠️ Kamikaze sent", duration: 1.5)
         if settle > 0 {
@@ -11586,6 +11588,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var leavingPrompt: (serial: Int, since: Date)?
     private var kamikazeQueued: Set<Int> = []
     private var promptSerial = 0
+    /// The serial of the prompt whose `kamikaze` has already gone — with it or
+    /// alone after it. A flick after that is not *no prompt*: it is a second
+    /// kamikaze to the same session (2026-12-04, Victor: *"poți să spui
+    /// Kamikaze already sent"*).
+    private var kamikazeSpent: Int?
     /// A route that never answers must not hold the flick forever.
     private static let leavingCeiling: TimeInterval = 60
 
@@ -11611,6 +11618,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let leaving = leavingPrompt.flatMap { Date().timeIntervalSince($0.since) < Self.leavingCeiling ? $0.serial : nil }
         let newest = [leaving, kamikazeOffer?.serial].compactMap { $0 }.max()
         switch newest {
+        case nil where kamikazeSpent != nil && kamikazeSpent == promptSerial:
+            Log.info("☠️ kamikaze gesture — the last prompt's kamikaze is already sent, ignored")
+            overlay.flash("☠️ Kamikaze already sent", duration: 1.5)
         case nil:
             Log.info("☠️ kamikaze gesture with no sentence in flight — ignored")
             overlay.flash("☠️ No prompt to kamikaze", duration: 1.5)
