@@ -7,28 +7,38 @@ Victor's decisions and the paid-for lessons, so a new session does not re-ask th
 GitHub user-attachment (`0c92b580-…`), with the music credit under it. A new cut = upload it the same
 way (drop on an issue box, don't submit) and swap the URL.
 
-## Whenever the teaser changes or is published again: re-derive the README's feature times
+## Whenever the teaser changes or is published again: Pages copy, then the README's feature times
 
 The repo `README.md` has a **Features** table whose last column is the minute:second each feature
-appears in the teaser (2026-12-04, Victor: *"ori de câte ori modificăm teaser-ul, video-ul, când îl
-publici pe GitHub, timpii aceia să fie corecți. Să dea play de la momentul potrivit"*). A new cut,
-a re-timed scene or a new upload is not finished until that column is right again:
+appears in the teaser, **each a link that starts the film there** (2026-12-04, Victor: *"ori de câte
+ori modificăm teaser-ul, video-ul, când îl publici pe GitHub, timpii aceia să fie corecți. Să dea play
+de la momentul potrivit"*; *"teaserul: pe pagina proiectului de pe GitHub"*). A new cut, a re-timed
+scene or a new upload is not finished until all of this is done:
 
-1. `python3 teaser/build.py --plan` prints every scene's start and each line's offset in the cut.
-2. **Look at the published file, not only the plan**: one frame per time in the table
+1. **The README's own video**: upload the cut as a GitHub user-attachment and swap the URL (above).
+2. **The Pages copy**: `teaser/publish-pages.sh [teaser/out/teaser-vN.mp4]` — the links play
+   `https://victorrentea.github.io/walkie-talkie/teaser.mp4`, not the attachment. Forget this and
+   every link plays the old cut at the new cut's times.
+3. `python3 teaser/build.py --plan` prints every scene's start and each line's offset in the cut.
+4. **Look at the published file, not only the plan**: one frame per time in the table
    (`ffmpeg -ss <t> -i teaser/out/teaser-vN.mp4 -frames:v 1 …`, then `Read` it) must show that
    feature. A time is the second the feature starts, rounded down.
-3. Update the table (a feature the cut no longer shows loses its time; a new scene gets a row or a
-   time), and the `84 s teaser` line under the video if the length changed.
-4. If the times are links (below), re-check that each one starts playing at its moment.
+5. Update the table — the text `m:ss` **and** the link's `#t=<seconds>` (0:58 → `#t=58`, 1:03 →
+   `#t=63`); a feature the cut no longer shows loses its time, a new scene gets a row or a time —
+   and the `84 s teaser` line under the video and in `teaser/pages/index.html` if the length changed.
+6. Check two links once Pages has rebuilt (~1 min): HTTP 206 on a `Range` request, and
+   `video.currentTime` at the asked second in a headless browser.
 
-**The times are plain text because the video cannot be deep-linked where it is** (checked
-2026-12-04): a GitHub user-attachment is served to the README through a signed URL that expires in
-minutes (`private-user-images.githubusercontent.com/…?jwt=…`), the bare
-`github.com/user-attachments/assets/…` answers 404 without a login, and GitHub's player takes no
-start time. Links need a second copy on a host that does: YouTube (`https://youtu.be/<id>?t=63`), or
-the mp4 on a plain web server / GitHub Pages opened with a media fragment (`…/teaser.mp4#t=63`).
-Neither exists yet — Victor decides where; do not upload it anywhere unasked.
+**Why two copies**: a GitHub user-attachment cannot be deep-linked — the README gets it through a
+signed URL that expires in minutes, the bare `github.com/user-attachments/assets/…` answers 404
+without a login, and GitHub's player takes no start time (checked 2026-12-04). **The Pages copy** is
+the branch `gh-pages`: **one orphan commit, replaced whole by the script** (force push — 23 MB a
+cut would otherwise pile up in the history), holding `teaser.mp4`, the player page
+`teaser/pages/index.html` (`…/walkie-talkie/?t=63` seeks too, paused until clicked), `.nojekyll`
+and a README. Pages is on for that branch's root, HTTPS only. A bare `teaser.mp4#t=63` starts
+**playing at 1:03** in Chrome and Safari/WebKit (measured headless: `currentTime` 63 and 14 for
+`#t=63` / `#t=14`); the file has its `moov` atom first and Pages serves byte ranges, which is what
+makes the seek instant — keep `+faststart` if the encode ever changes.
 
 ## What may and may not be shown
 
