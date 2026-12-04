@@ -30,6 +30,12 @@ enum VoiceAffect {
     /// Covers the `[?]` marks and the hesitant tag together.
     static var isEnabled: Bool { flag("WT_VOICE_AFFECT", defaults: "voiceAffect", fallback: true) }
 
+    /// **Its own menu row** (2026-12-04, Victor: *"voice emotions: pune entry în meniu"*),
+    /// beside `Read my face`; the row writes the `voiceAffect` default (an env or file
+    /// value still wins, as above).
+    static let menuTitle = "Read my voice 😡 while prompting"
+    static func setEnabled(_ on: Bool) { UserDefaults.standard.set(on, forKey: "voiceAffect") }
+
     /// **`WT_VOICE_TENSE`** — same chain (`voiceTense`), **off** by default. On,
     /// the energy-spread half of *tense* may raise the 😡 tag; off, the
     /// spread is still measured and filed in the outbox, never tagged.

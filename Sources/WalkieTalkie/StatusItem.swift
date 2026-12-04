@@ -871,6 +871,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let editorRow = NSMenuItem(title: "✍️ Redactor", action: nil, keyEquivalent: "")
     private let wakeRow = NSMenuItem(title: WakeWord.menuTitle, action: nil, keyEquivalent: "")
     private let faceRow = NSMenuItem(title: FaceRead.menuTitle, action: nil, keyEquivalent: "")
+    private let voiceRow = NSMenuItem(title: VoiceAffect.menuTitle, action: nil, keyEquivalent: "")
     /// **💸 Turn cost** (2026-11-20): the cost float when a prompted turn ends (`TurnCost.enabled`).
     private let turnCostRow = NSMenuItem(title: "Display cost at turn end", action: nil, keyEquivalent: "")
     /// **🐋 Orca (experimental)** (2026-11-19): new sessions open as Orca tabs,
@@ -1055,13 +1056,6 @@ final class StatusItem: NSObject, NSMenuDelegate {
         autosend.action = #selector(autosendClicked)
         autosend.target = self
         applyAutosendIcon()
-        menu.addItem(autosend)
-
-        // **📎 What a prompt picks up by itself** (2026-10-15) — three switches:
-        // anything copied, the highlight, the frame at the start. Top level since
-        // 2026-12-04 (the `Auto-attach ›` arrow is gone), ticks like Autosend.
-        for row in autoAttachRows { menu.addItem(row) }
-        applyAutoAttachRows()
 
         // **📻 A squelch burst when the microphone opens** (2026-10-01), a
         // switch like Autosend, so the same tick-or-blank; off until he ticks it.
@@ -1069,23 +1063,30 @@ final class StatusItem: NSObject, NSMenuDelegate {
         squelch.target = self
         squelch.toolTip = "A short sound each time dictation starts and stops listening."
         applySquelchIcon()
-        menu.addItem(squelch)
 
-        // **The switches that lived under `Engine`, out where they can be seen**
-        // (2026-11-12, Victor: *"bring the options that are right now in engine
-        // top level"*). The Engine list is the engines and the quota again;
-        // these are ticks like Autosend, drawn the same way, re-read at every
-        // open (`applySwitchRows`).
-        for row in [liveRow, wakeRow, faceRow, orcaRow, turnCostRow] {
-            row.target = self
-            menu.addItem(row)
-        }
+        // **Two blocks of ticks, split by a line** (2026-12-04, Victor: *"sub Autosend
+        // pune o linie … send to Orca să fie deasupra acelei linii … live captions
+        // similar … start/stop sounds la fel, deasupra liniei. Sub linie să fie doar
+        // behavior de ce preia"*): above it, how the app behaves; below it, only what
+        // a prompt takes in — the clipboard, the highlight, the screen, the face, the
+        // voice. The engine switches came out of `Engine` on 2026-11-12, ticks like
+        // Autosend, re-read at every open (`applySwitchRows`).
+        for row in [liveRow, wakeRow, faceRow, voiceRow, orcaRow, turnCostRow] { row.target = self }
+        for row in [autosend, liveRow, squelch, wakeRow, turnCostRow, orcaRow] { menu.addItem(row) }
+        menu.addItem(.separator())
+        // **📎 What a prompt picks up by itself** (2026-10-15) — top level since
+        // 2026-12-04 (the `Auto-attach ›` arrow is gone).
+        for row in autoAttachRows { menu.addItem(row) }
+        applyAutoAttachRows()
+        menu.addItem(faceRow)
+        menu.addItem(voiceRow)
         autoLocalRow.target = self
         autoLocalRow.action = #selector(autoLocalClicked)
         liveRow.action = #selector(localLiveClicked)
         editorRow.action = #selector(editorClicked)
         wakeRow.action = #selector(wakeClicked)
         faceRow.action = #selector(faceClicked)
+        voiceRow.action = #selector(voiceClicked)
         orcaRow.action = #selector(orcaClicked)
         turnCostRow.action = #selector(turnCostClicked)
         applySwitchRows()
@@ -1432,6 +1433,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
         faceRow.toolTip = "While a prompt records, the camera takes two frames a second, read on this Mac and thrown away. "
             + "The prompt gets a tag only for what the words lose: you smiled, you look tired, or you were away from the screen.\n"
             + "Nothing is stored but the numbers in the outbox. Never on a plain dictation."
+        voiceRow.image = Self.tick(VoiceAffect.isEnabled)
+        voiceRow.toolTip = "When a prompt to an agent ends, its sound is read on this Mac: a voice pitched up "
+            + "and wound up tags it 😡 (about one sentence in ten). With ElevenLabs' word timings, long pauses "
+            + "also mark unsure words [?] and tag the prompt hesitant.\n"
+            + "Nothing leaves the Mac. Never on a plain dictation."
         orcaRow.isEnabled = OrcaBridge.installed
         orcaRow.image = Self.tick(OrcaBridge.enabled && OrcaBridge.installed)
         orcaRow.toolTip = (OrcaBridge.installed ? "" : "Orca is not installed (/Applications/Orca.app).\n")
@@ -1474,6 +1480,12 @@ final class StatusItem: NSObject, NSMenuDelegate {
         FaceRead.enabled.toggle()
         applySwitchRows()
         Log.info("🙂 face reading \(FaceRead.enabled ? "on" : "off") from the menu")
+    }
+
+    @objc private func voiceClicked() {
+        VoiceAffect.setEnabled(!VoiceAffect.isEnabled)
+        applySwitchRows()
+        Log.info("😡 voice reading \(VoiceAffect.isEnabled ? "on" : "off") from the menu")
     }
 
     @objc private func turnCostClicked() {
