@@ -84,7 +84,7 @@ final class WakeWord {
         set { UserDefaults.standard.set(newValue, forKey: "wakeOnBattery") }
     }
 
-    static let menuTitle = "👂 Wake: \"Hey Claude\" / \"Hey Santa\""
+    static let menuTitle = "Wake on \"Hey, Claude\" / \"Hey, Santa\""   // no 👂, Victor 2026-12-04
 
     /// `WT_WAKE_THRESHOLD`, 0…1. 0.5 is the model card's; fitted to his voice
     /// in `evals/wake-word/`.
