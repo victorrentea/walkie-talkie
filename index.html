@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walkie Talkie — teaser</title>
+<meta name="color-scheme" content="dark light">
+<style>
+  :root { color-scheme: dark light; --bg: #111114; --fg: #e8e8ec; --dim: #9a9aa6; --link: #f5a623; }
+  @media (prefers-color-scheme: light) { :root { --bg: #fafafa; --fg: #1b1b1f; --dim: #5c5c66; --link: #b36b00; } }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 -apple-system, system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { margin: 6px 0; color: var(--dim); }
+  a { color: var(--link); }
+  video { display: block; width: 100%; height: auto; margin: 14px 0; border-radius: 10px; background: #000; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📻 Walkie Talkie</h1>
+  <p>Talk to your coding agent while you look at something else. <a href="https://github.com/victorrentea/walkie-talkie">github.com/victorrentea/walkie-talkie</a></p>
+  <video id="v" src="teaser.mp4" controls playsinline preload="metadata"></video>
+  <p>84 s teaser, with sound. Add <code>?t=63</code> to this page's address to start at a second.
+     Music: "Brain Dance" by Kevin MacLeod (incompetech.com), licensed under
+     <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main>
+<script>
+  // ?t=63 or #t=63 starts the film there; it plays if the browser lets a page start sound.
+  (function () {
+    var v = document.getElementById('v');
+    var m = /[?&#]t=(\d+(?:\.\d+)?)/.exec(location.search + location.hash);
+    if (!m) return;
+    var t = parseFloat(m[1]);
+    function seek() { v.currentTime = t; var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+    if (v.readyState >= 1) seek(); else v.addEventListener('loadedmetadata', seek, { once: true });
+  })();
+</script>
+</body>
+</html>
