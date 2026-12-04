@@ -230,7 +230,7 @@ Covers the shutter: what a shot is named, what travels to the agent, the on-scre
 
 ## Auto-attach: three switches, and the clipboard (2026-10-15, `AutoAttach.swift`)
 
-- **Menu, top level since 2026-12-04: `Capture: Copy`, `Capture: Text Selection`, `Capture: Screen at Start`
+- **Menu, top level since 2026-12-04: `Capture: anything copied to clipboard`, `Capture: Text Selection`, `Capture: Screen at Start`
   (were `Auto-attach ›` `Anything I Select` / `Anything I Copy` / `Screenshot at Start`, 2026-10-20) — all on by default.** Off means *nothing automatic*: Anything I Select off gates `probeRecentSelection`, the
   watcher, the drag-release probe and `finalSelectionRead`; Screenshot off skips 📸0 (and its ripple)
   but keeps `captureContext`'s booking. **The shutter is never gated** — a press is deliberate.

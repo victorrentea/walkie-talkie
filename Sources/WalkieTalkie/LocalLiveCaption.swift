@@ -272,7 +272,7 @@ struct LiveAgreement {
 /// paid a second ~2 GB helper for it). A saved value, on or off, still wins.
 enum LocalLive {
     static let defaultsKey = "localLiveCaptions"
-    static let menuTitle = "Live captions (local)"
+    static let menuTitle = "Show live captions"   // 2026-12-04; was `Live captions (local)`
     /// With no preference saved.
     static let unset = false
 

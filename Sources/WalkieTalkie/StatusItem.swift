@@ -1404,7 +1404,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         }()
         // **`+3.5 GB`, not `~3.5 GB`** (2026-12-04, Victor: *"pune +3.5 GB RAM"*): the
         // row says what ticking it adds on top, so a plus, measured or estimated alike.
-        liveRow.title = "\(LocalLive.menuTitle) · +\(liveGB) RAM"
+        liveRow.title = "\(LocalLive.menuTitle) (+\(liveGB) RAM)"   // Victor: *"Show live captions (+3.5 GB RAM)"*
         liveRow.toolTip = "With a local model as the engine, the subtitle band shows what it hears while you talk: "
             + "at every half-second pause the take since the last settled sentence is decoded again "
             + "and the band rewritten.\n"

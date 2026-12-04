@@ -21,7 +21,7 @@ user clicks the menu entry. You can remove most of those things in there and bri
 that are right now in engine top level."*
 
 - **The menu, top to bottom (2026-11-21):** header · Paste last prompt ⌘V / Prompt History (opens the
-  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Live captions / Start/Stop Sounds / Wake on "Hey, Claude" / Display cost at turn end / Send to Orca · — · Capture: Copy / Capture: Text Selection / Capture: Screen at Start / Read my face 😊 / Read my voice 😡 (below the line only what a prompt takes in, 2026-12-04) ·
+  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Show live captions (+3.5 GB RAM) / Start/Stop Sounds / Wake on "Hey, Claude" / Display cost at turn end / Send to Orca · — · Capture: anything copied to clipboard / Capture: Text Selection / Capture: Screen at Start / Read my face 😊 / Read my voice 😡 (below the line only what a prompt takes in, 2026-12-04) ·
   **the engine switches** (Live captions (local) — off by default since 2026-11-22, 👂 Hey Claude (🗣️ Hey Gepetto, its own tick 2026-11-15, removed 2026-12-04), Read my face 😊, Read my voice 😡 since 2026-12-04 — `VoiceAffect.isEnabled` (`voiceAffect` default), on by default, 🐋 Send to Orca IDE (experimental) since 2026-11-19 — `OrcaBridge.enabled`, off by default, greyed when Orca is not installed, Display cost at turn end since 2026-11-20 (renamed 2026-11-25 and 2026-12-04, emoji dropped) — `TurnCost.enabled`, on by default) · **Gesture Guide** · `Built …` · Quit.
 - **Gesture Guide lives in `Gestures ▸`, under the Logi row; `Custom` is a switch below the two** (2026-11-22,
   Victor: *"gestures guide să fie intrare de sub 'logi' din submeniul gestures. și mai adaugă încă un meniu
@@ -163,7 +163,7 @@ that are right now in engine top level."*
 | `Gestures: Logi` / `: Wheel` (`Mouse Gestures` until 2026-09-22) | `computermouse` | `>` — a two-row submenu |
 | `𝓯𝔁` (`Halo 𝓯𝔁 when…` until 2026-09-28 — *"no ellipses, no other words, just the FX stylish font"*; plain `Halo fx` until 2026-09-22; destination rows `Prompt at caret` / `Prompt to bounded` / `Prompt to new Claude` / `Plain dictation`, pre-process `Bass (kick per syllable)` → `Syllable beat`) | `sparkles` | `>` — the lightning ring, a line, the ported effects, the presets (greyed `— engine not bundled` until `butterchurn.min.js` is in `assets/milkdrop/`), then a row per destination with the same list, then `Engine: projectM｜Web` and `Pre-process: <chain>` (`Fx engine` / `Fx voice` until 2026-09-22 — *"doar «projectM», că deja știu cine e"*, and the parentheses shortened so the open list fits at the right edge of the screen) |
 | `Autosend` | the same pair — a `checkmark` when on, **nothing** when off | |
-| `Capture: Copy` / `Capture: Text Selection` / `Capture: Screen at Start` (2026-10-15; top level since 2026-12-04, was `Auto-attach ›`) | tick / blank | each a tick (`checkmark` / blank, blank as wide as the ✓), all on by default (`AutoAttach`, `screenshots-and-selection.md`) |
+| `Capture: anything copied to clipboard` / `Capture: Text Selection` / `Capture: Screen at Start` (2026-10-15; top level since 2026-12-04, was `Auto-attach ›`) | tick / blank | each a tick (`checkmark` / blank, blank as wide as the ✓), all on by default (`AutoAttach`, `screenshots-and-selection.md`) |
 | `Prompt Log` | 📜 | |
 | `Victor's Walkie Talkie (<build>)` | ℹ️ | | |
 | `Quit` | `power` | | |

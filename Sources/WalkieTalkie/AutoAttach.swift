@@ -31,7 +31,7 @@ enum AutoAttach {
         var title: String {
             switch self {
             case .selection: return "Capture: Text Selection"
-            case .clipboard: return "Capture: Copy"
+            case .clipboard: return "Capture: anything copied to clipboard"
             case .screenshot: return "Capture: Screen at Start"
             }
         }
