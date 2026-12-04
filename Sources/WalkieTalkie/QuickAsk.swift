@@ -750,6 +750,37 @@ final class QuickAsk {
         }
     }
 
+    /// **What a ⏹ leaves in the ⚡ footer** (2026-12-04, pure — `QuickStopTests`): every step
+    /// still running reads `stopped`, and the first one (🌐) offers 🪏 more — always when the
+    /// stop came before this round's web answer (`resumable`: the click runs the same round
+    /// again), else only while a next round exists (`nextRound`, the usual link or nothing).
+    static func stopped(steps: [String], webAnswered: Bool, dots: String, more: String,
+                        nextRound: String) -> (steps: [String], resumable: Bool) {
+        var out = steps.map { $0.hasSuffix(dots) ? String($0.dropLast(dots.count)) + " stopped" : $0 }
+        let resumable = !webAnswered
+        if let first = out.first, first.hasPrefix("🌐"), !first.contains(more) {
+            out[0] = first + (resumable ? " " + more : nextRound)
+        }
+        return (out, resumable)
+    }
+
+    /// **The 🔎 web check and the 🧐 review again, for an answer already given** (2026-12-04):
+    /// a ⏹ on the pop-up stopped them before the web had answered, and 🪏 more goes on with
+    /// the search (`AppDelegate.askQuick`). Cold processes — the ones the question started
+    /// are gone. Ends whatever is still running.
+    func recheck(_ question: String, images: [String] = [], history: [Turn] = [], answer: String, checks: Checks) {
+        queue.async {
+            self.cancelLocked()
+            let run = Run()
+            run.checks = checks
+            self.current = run
+            let web = self.start(run, prompt: Self.webPrompt, tools: Self.webTools)
+            Log.info("⚡ 🔎 the web check again, after a stop")
+            self.check(run, question: Self.framed(question, history: history),
+                       pictures: Self.pictures(images, history: history), answer: answer, web: web, checks: checks)
+        }
+    }
+
     /// 🔎 then 🧐, on `queue`.
     private func check(_ run: Run, question: String, pictures: [(label: String, path: String)],
                        answer: String, web: Worker?, checks: Checks) {

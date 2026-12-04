@@ -17591,3 +17591,30 @@ aplicația respectivă nu merge prea bine."*
 - **He may come back to it** (*"e posibil să mai revin pe ea"*): one commit, `git revert` it. The
   trained head is still at `~/.walkie-talkie/wake/hey_gepetto_whisper.npz`.
 - Not decided here: whether 🔽 ← (the Codex-app automation he calls unreliable) should go too.
+
+## 2026-12-04 — ⚡ The answer stays by the pointer until the web is searched; ⏹ stops the checks
+
+Victor, two dictations: *"În modul întrebare: atunci când se duce să caute pe net, doar atunci să fugă
+dialogul apărut ca răspuns în colțul drept sus … când întreb întrebarea, dialogul să rămână unde e
+mouse-ul, în față, vizibil … când e o întrebare pe care răspunde din training data, să nu alerg după
+ea în colțul dreapta sus."* and *"Aș vrea să pot să opresc research-ul pe internet: să pot să dau stop
+și să opresc și căutarea în curs și review adversarial, când îmi e suficient răspunsul din training
+data-ul lui. Apoi să pot să apăs „Dig more” ca să continue căutările."*
+
+- **Yesterday's corner was one day old** (2026-12-03, *"să apară ordonat … când caut pe Google să nu
+  fie nevoie să-l mut eu acolo"*). Both wishes hold together: under the pointer while it is only the
+  model's memory, at the corner once pages are being opened.
+- **"The model decides to search" = its first tool call**, read off the worker's stream-json
+  (`Checks.step`, the feed the sources list already used). The web worker is *started* with every
+  question, so its start says nothing; a `Let me Google that…` answer moves a second or two later,
+  at the first `WebSearch`.
+- **One glide a question.** If he drags it back, it stays. Held back while he selects words or has
+  text in the ⌨️ field; skipped while zoomed by the wheel.
+- **⏹ is a footer link, the glyph alone**: `🤖 Opus 5.5 + 🌐 Internet 🪏 more + 😠 reviewing…` already
+  fills the line at 14 pt. Its tip says what it does, like 🪏 more's.
+- **"Dig more ca să continue"**: after a ⏹ that came before the web's answer the link runs the same
+  round again (there is nothing to dig past yet) — a cold web check, since the stopped processes are
+  gone; they do not resume mid-search. After a ⏹ during the review it is the 4-Sonnet round, as a
+  click on 🪏 more during the review always was. The stopped review itself is not run again.
+- Verified by compilation and `QuickStopTests`; the running app was not replaced, so neither the glide
+  nor the ⏹ has been seen on a screen.

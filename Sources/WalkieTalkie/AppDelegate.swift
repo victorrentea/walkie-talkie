@@ -7702,6 +7702,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let history = followUp ? Array(quickThread.suffix(QuickAsk.turnsKept)) : []
         quickThread = history + [QuickAsk.Turn(question: asked, images: images, answer: "", label: label)]
         let turn = quickThread.count - 1
+        ReplyPanel.quickOpensAtCorner = true
         func remember(_ best: String) {
             guard quickToken == token, turn < quickThread.count else { return }
             quickThread[turn].answer = best
@@ -7761,9 +7762,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // **`reviewing` / `reviewed`, no `adversarial`** (2026-10-22, Victor: *"fața
         // acelui robot sugerează că e adversar"*). **`🌐 More` after `Internet`**
         // once the checks are over (same day — `ReplyPanel.more`): one more web
+        // **⏹ after the running step** (2026-12-04): `running` is a check still at work —
+        // the placeholder's dots are the answer's own, not a step's.
+        var running: Bool { steps.contains { $0.hasSuffix(ReplyPanel.dots) } }
         // round from other sources, then the review again; `Internet ×2` says it.
         // **Offered the moment the web has answered, while the reviewer works, and
         // a click cuts the review short** (2026-10-23, Victor: *"link-ul de dig
+                + (running ? " " + ReplyPanel.stop : "")
         // more trebuie să apară imediat după ce internet termină, în timp ce
         // reviewer-ul lucrează și să întrerupă reviewer-ul dacă apăs butonul"*) —
         // `QuickAsk.more` ends the round still running. `digOffered` is the link on screen.
@@ -7786,10 +7791,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             checked?(searched, reviewed)
         }
         func makeChecks(first: Bool) -> QuickAsk.Checks {
-            let mine = round
+            runID += 1
+            let mine = runID
             return QuickAsk.Checks(web: { text, isDone in
                 // A round a dig more has replaced paints nothing more (its answer was already in flight).
-                guard isDone, mine == round else { return }
+                guard isDone, mine == runID else { return }
                 digOffered = true
                 if !webTrail.isEmpty {
                     trail = webTrail.text
@@ -7801,6 +7807,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 } else {
                     let c = QuickAsk.cited(text)
                     answer = c.text
+        // **A stop and what 🪏 more does after it** (2026-12-04, Victor: *"să pot să dau stop
+        // și să opresc și căutarea în curs și review adversarial, când îmi e suficient
+        // răspunsul din training data-ul lui. Apoi să pot să apăs Dig more ca să continue
+        // căutările"*). `runID` names the checks allowed to paint: a ⏹ or a 🪏 more raises it,
+        // so a callback already on its way from a stopped run paints nothing. `resumable` =
+        // the ⏹ came before this round's web answer — 🪏 more then runs the same round again
+        // (the web check, or the same team), whatever `lastRound` says; after the web has
+        // answered it is the next round, as before.
+        // **It glides to the corner once, at the first search or page** (`glided`,
+        // `ReplyPanel.glideToCorner`) — an answer from memory stays under the pointer.
+        var runID = 0, resumable = false, glided = false
+        ReplyPanel.moreSays = ReplyPanel.moreTip
                     // No ✏️ on the search (same day, *"scoate creionul din Search"*).
                     steps = [internet(false), ReplyPanel.adversary + " reviewing" + ReplyPanel.dots]
                     searched = ReplyPanel.plain(c.text)
@@ -7810,7 +7828,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 String(text.prefix(80)).replacingOccurrences(of: "\n", with: " ")))
                 paint(force: true)
             }, review: { text, isDone in
-                guard isDone, mine == round else { return }
+                guard isDone, mine == runID else { return }
                 if text.hasPrefix("⚠️") {
                     steps[steps.count - 1] = ReplyPanel.adversary + " failed"
                 } else {
@@ -7826,7 +7844,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }, end: {
                 // A round that a More click has already replaced ends nothing
                 // (tester 2026-10-22: its late `finishLive` closed the new round's pop-up).
-                guard mine == round else { return }
+                guard mine == runID else { return }
                 // Whatever still says it is running did not finish (a check that never
                 // started froze the footer on `reviewing…`), and More is offered after
                 // every round — a failed one most of all.
@@ -7839,18 +7857,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 ReplyPanel.finishLive(question: token)
                 if first { sendChecked() }
             }, step: { stage, step in
-                guard mine == round else { return }
+                guard mine == runID else { return }
                 if stage == .web { webTrail.add(step) }
             }, dug: { done, of in
-                guard mine == round, !steps.isEmpty else { return }
+                guard mine == runID, !steps.isEmpty else { return }
                 steps[0] = digging(done, of)
                 paint(force: true)
             })
         }
         let checks = makeChecks(first: true)
         ReplyPanel.onMore = { [weak self] in
-            guard let self, self.quickToken == token, digOffered,
-                  let agents = QuickAsk.diggers(round: round + 1),
+            guard let self, self.quickToken == token, digOffered else { return }
+            // **After a ⏹ that cut the web search short, the same round again** (2026-12-04).
+            if resumable {
+                guard ReplyPanel.reopenLive(question: token) else { return }
+                resumable = false
+                digOffered = false
+                ReplyPanel.moreSays = ReplyPanel.moreTip
+                if HaloStyle.promptsWearDust,
+                   FxHold.why(battery: BatteryFx.holdsEffects, filming: self.film != nil) == nil {
+                    self.edgeDust.hold(.left, why: "🪏 more on the ⚡ answer")
+                }
+                Log.info("⚡ 🪏 more after a stop — round \(round) again")
+                if round == 1 {
+                    steps = ["🌐 Internet" + ReplyPanel.dots]
+                    paint(force: true)
+                    QuickAsk.shared.recheck(asked, images: images, history: history, answer: ReplyPanel.plain(answer),
+                                            checks: makeChecks(first: false))
+                } else if let agents = QuickAsk.diggers(round: round) {
+                    steps = [digging(0, agents)]
+                    paint(force: true)
+                    QuickAsk.shared.more(asked, images: images, history: history, answer: ReplyPanel.plain(answer),
+                                         sources: Self.pages(in: answer), agents: agents, checks: makeChecks(first: false))
+                }
+                return
+            }
+            guard let agents = QuickAsk.diggers(round: round + 1),
                   ReplyPanel.reopenLive(question: token) else { return }
             if QuickAsk.shared.isAnswering { Log.info("⚡ 🪏 dig more while the reviewer works — the review is stopped") }
             // The first round's desk caller is answered now: its `end` will not come.
@@ -7864,19 +7906,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             round += 1
             steps = [digging(0, agents)]
             paint(force: true)
-            let sources = ReplyPanel.parseLinks(answer).links.map { l -> URL in
-                var c = URLComponents(url: l.url, resolvingAgainstBaseURL: false)
-                c?.fragment = nil
-                return c?.url ?? l.url
-            }
-            var seen = Set<URL>()
+                if !glided, self.quickToken == token { glided = ReplyPanel.glideToCorner(question: token) }
             QuickAsk.shared.more(asked, images: images, history: history, answer: ReplyPanel.plain(answer),
-                                 sources: sources.filter { seen.insert($0).inserted }, agents: agents,
+                                 sources: Self.pages(in: answer), agents: agents,
                                  checks: makeChecks(first: false))
         }
         // 🔼 ↓ over the question (2026-11-11, `quickGoogleToo`): the browser on
         // its query too, made by a process of its own beside the answer's.
         let search: ((String?, String?) -> Void)? = google ? { query, error in
+        ReplyPanel.onStop = { [weak self] in
+            guard let self, self.quickToken == token, running else { return }
+            QuickAsk.shared.cancel()
+            runID += 1
+            // Before this round's web answer: 🪏 more goes on with the same round.
+            (steps, resumable) = QuickAsk.stopped(steps: steps, webAnswered: digOffered, dots: ReplyPanel.dots,
+                                                  more: ReplyPanel.more, nextRound: moreLink)
+            Log.info("⚡ ⏹ stop on the quick answer (round \(round)) — the checks are stopped, the answer stays; "
+                     + (resumable ? "🪏 more continues the web search" : "the web had answered"))
+            ReplyPanel.moreSays = resumable ? ReplyPanel.resumeTip : ReplyPanel.moreTip
+            digOffered = true
+            paint(force: true)
+            ReplyPanel.finishLive(question: token)
+            sendChecked()
+        }
             Self.google(query, error: error, said: question, open: openGoogle, done: googled)
         } : nil
         QuickAsk.shared.ask(asked, images: images, history: history, checks: checks, search: search, onText: { text in
@@ -7927,6 +7979,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// after the microphone closes is about getting a transcript somewhere, and
     /// the difference here is that none of it should happen. What the two share
     /// is closing the microphone and putting the overlay back, which is the part
+    /// The pages an answer cites, each once, without the quote's fragment — what 🪏 more looks past.
+    private static func pages(in answer: String) -> [URL] {
+        var seen = Set<URL>()
+        return ReplyPanel.parseLinks(answer).links.map { l -> URL in
+            var c = URLComponents(url: l.url, resolvingAgainstBaseURL: false)
+            c?.fragment = nil
+            return c?.url ?? l.url
+        }.filter { seen.insert($0).inserted }
+    }
+
     /// written out again rather than shared, because a `cancel` that fell through
     /// into the send path by accident is the one bug this must not have.
     ///

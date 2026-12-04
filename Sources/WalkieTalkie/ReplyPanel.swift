@@ -604,6 +604,21 @@ enum ReplyPanel {
     /// **Just `🪏 more`** since 2026-10-29 (Victor: *"în loc de dig more, lasă doar more"*).
     static var more: String { link("🪏 more", moreURL) }
     static var onMore: (() -> Void)?
+    /// What 🪏 more does on hover — `AppDelegate.askQuick` changes it after a ⏹ that cut
+    /// the web search short: the click then goes on with that search.
+    static let moreTip = "Search the web again, for other sources"
+    static let resumeTip = "Continue the web search"
+    static var moreSays = moreTip
+    /// **⏹ in the ⚡ footer while the web is searched or the answer reviewed** (2026-12-04,
+    /// Victor: *"să pot să dau stop și să opresc și căutarea în curs și review adversarial,
+    /// când îmi e suficient răspunsul din training data-ul lui. Apoi să pot să apăs Dig more
+    /// ca să continue căutările"*): a link like 🪏 more, not a page — `openLink` hands it to
+    /// `onStop` (`AppDelegate.askQuick`). The pop-up and the answer on it stay; the ✕ still
+    /// stops and closes. The glyph alone: the running footer has no room for a word.
+    static let stopURL = URL(string: "walkie-quick:stop")!
+    static var stop: String { link("⏹️", stopURL) }
+    static let stopTip = "Stop the web search and the review — the answer stays"
+    static var onStop: (() -> Void)?
     /// The finished ⚡ pop-up is being written again (🌐 More): later `live`
     /// calls rewrite it in place instead of opening a new one. False when it
     /// is gone or is another question's.
@@ -724,22 +739,22 @@ enum ReplyPanel {
         p.contentView = root
         pendingLive = nil
         noteSelection()
-        let quick = label?.hasPrefix(quickMark) == true
-        let target = quick ? corner(for: root.frame.size, at: arrivedAt) : origin(for: root.frame.size, at: arrivedAt)
+        // A ⚡ answer opens under the pointer like any other since 2026-12-04; only one put
+        // back after a restart opens at the corner (`quickOpensAtCorner`), out of its corner.
+        let home = quickOpensAtCorner && label?.hasPrefix(quickMark) == true
+        quickOpensAtCorner = false
+        let target = home ? corner(for: root.frame.size, at: arrivedAt) : origin(for: root.frame.size, at: arrivedAt)
         p.setFrameOrigin(target)
         p.orderFrontRegardless()
         panel = p
-        // The ⚡ one grows out of its own top-right corner, not out of the pointer.
-        zoom(p, around: quick ? NSPoint(x: target.x + root.frame.width, y: target.y + root.frame.height) : arrivedAt)
+        zoom(p, around: home ? NSPoint(x: target.x + root.frame.width, y: target.y + root.frame.height) : arrivedAt)
         watchSender()
         Log.info("💬 answer from \(label ?? "agent") — \(text.count) chars\(images.isEmpty ? "" : ", \(images.count) picture(s)"); up until the ✕\(queue.isEmpty ? "" : ", \(queue.count) waiting")")
     }
 
     /// The visible frame of the pop-up's screen — the pointer's, before it is up.
     private static var visible: NSRect {
-        // A ⚡ one lives on the Retina (`corner`), whatever screen the pointer is on.
-        let home = openLabel?.hasPrefix(quickMark) == true ? CaretHalo.retina : nil
-        return (panel?.screen ?? home ?? screen(at: arrivedAt))?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        return (panel?.screen ?? screen(at: arrivedAt))?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
     }
 
     /// `r` moved, not resized, into the visible frame.
@@ -947,6 +962,12 @@ enum ReplyPanel {
             onMore?()
             return
         }
+        if url == stopURL {
+            Log.info("💬 ⏹ Stop clicked on the ⚡ pop-up")
+            lastOpened = url
+            onStop?()
+            return
+        }
         Log.info("💬 the reply pop-up's link clicked — \(url.absoluteString.prefix(160))")
         lastOpened = url
         if openLinks { NSWorkspace.shared.open(url) }
@@ -983,8 +1004,41 @@ enum ReplyPanel {
         flyHome(picture.cg, from: from, to: to, panel: p)
     }
 
+    /// **⚡ The answer glides to the top-right corner when the web search starts** (2026-12-04,
+    /// Victor: *"când întreb întrebarea, dialogul să rămână unde e mouse-ul … dacă modelul
+    /// hotărăște să dea pe Google căutare, atunci să gliseze acea fereastră … în colțul dreapta
+    /// sus, unde rămâne până răspunde … când e o întrebare pe care răspunde din training data,
+    /// să nu alerg după ea"*). Supersedes 2026-12-03's *opens at the corner*: it opens under the
+    /// pointer, and `AppDelegate.askQuick` calls this at the first search or page a check
+    /// takes — once a question. Its size kept, to `corner`, the pop-up's picture sliding
+    /// there in `glideSeconds` (`flyHome`). False = not now, ask again at the next step: the
+    /// button is down on its words, or he is typing in its field. True also when there is nothing to move — another
+    /// question's pop-up, already there, or zoomed by the wheel (he is reading it large).
+    static let glideSeconds = 0.45
+    @discardableResult
+    static func glideToCorner(question token: Int) -> Bool {
+        guard let p = panel, liveToken == token, token != dismissedLive,
+              openLabel?.hasPrefix(quickMark) == true else { return true }
+        if selecting || (ReplyTypeBox.isOpen && ReplyTypeBox.text?.isEmpty == false) { return false }
+        if let w = wheel, scale > w.scale + 0.001 { return true }
+        let from = p.frame
+        let to = NSRect(origin: corner(for: from.size, at: NSPoint(x: from.midX, y: from.midY)), size: from.size)
+        guard abs(from.minX - to.minX) > 1 || abs(from.maxY - to.maxY) > 1 else { return true }
+        Log.info(String(format: "💬 ⚡ the web is searched — the pop-up glides to the top-right, (%.0f, %.0f) → (%.0f, %.0f)",
+                        from.minX, from.maxY, to.minX, to.maxY))
+        let picture = snapshot(p)
+        hideHint()
+        p.setFrame(to, display: false)
+        guard let picture, ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil else { return true }
+        flyHome(picture.cg, from: from, to: to, panel: p, seconds: glideSeconds)
+        return true
+    }
+    /// One ⚡ pop-up may open at the corner instead of under the pointer: the one a restart
+    /// puts back (`AppDelegate.restoreQuickThread`) — nobody asked just now, the pointer is busy.
+    static var quickOpensAtCorner = false
+
     /// The pop-up's picture from `from` to `to`, easing out, the real one hidden till it lands.
-    private static func flyHome(_ image: CGImage, from: NSRect, to: NSRect, panel p: NSPanel) {
+    private static func flyHome(_ image: CGImage, from: NSRect, to: NSRect, panel p: NSPanel, seconds: Double = 0.28) {
         let w = NSWindow(contentRect: from, styleMask: [.borderless], backing: .buffered, defer: false)
         w.isOpaque = false
         w.backgroundColor = .clear
@@ -1003,10 +1057,11 @@ enum ReplyPanel {
         p.alphaValue = 0
         w.orderFrontRegardless()
         homeFlights.append(w)
-        let start = Date(), seconds = 0.28
+        let start = Date()
         let t = Timer(timeInterval: 1.0 / 120, repeats: true) { timer in
             let u = min(1, Date().timeIntervalSince(start) / seconds)
-            let e = CGFloat(1 - pow(1 - u, 3))
+            // The link's flight eases out; the longer glide eases in and out.
+            let e = seconds > 0.3 ? CGFloat(u < 0.5 ? 4 * u * u * u : 1 - pow(-2 * u + 2, 3) / 2) : CGFloat(1 - pow(1 - u, 3))
             func lerp(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * e }
             w.setFrame(NSRect(x: lerp(from.minX, to.minX), y: lerp(from.minY, to.minY),
                               width: lerp(from.width, to.width), height: lerp(from.height, to.height)), display: true)
@@ -1630,6 +1685,8 @@ enum ReplyPanel {
         return NSPoint(x: x, y: y)
     }
 
+    /// **Since 2026-12-04 it opens under the pointer and only glides here when the web is
+    /// searched (`glideToCorner`); what follows is where *here* is.**
     /// **⚡ The quick answer opens at the top-right of the Retina** (top-left for an hour,
     /// then 2026-12-03 19:26, Victor: *"ca întrebările să plece în colțul dreapta sus, nu
     /// stânga sus și tot acolo să se contragă atunci când navighez pe un link"*) (2026-12-03,
@@ -1783,7 +1840,8 @@ private final class ReplyRoot: NSView {
     /// The page's address, without the quote's `#:~:text=` and readable.
     static func shown(_ url: URL) -> String {
         // More is not a page (tester 2026-10-22: its tip read `walkie-quick:more`).
-        if url == ReplyPanel.moreURL { return "Search the web again, for other sources" }
+        if url == ReplyPanel.moreURL { return ReplyPanel.moreSays }
+        if url == ReplyPanel.stopURL { return ReplyPanel.stopTip }
         if url == ReplyPanel.sourcesURL { return ReplyPanel.trailOpen ? "Hide the sources" : "Show the sites it read" }
         var s = url.absoluteString
         if let r = s.range(of: ":~:") { s = String(s[..<r.lowerBound]) }

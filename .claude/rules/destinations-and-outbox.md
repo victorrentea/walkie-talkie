@@ -227,6 +227,36 @@ the terms on this"*) — not *answer panel*; logs say `💬 the reply pop-up's �
   pop-up's own alpha, a band or two lighter/darker each) over it from 0.03 s, full by 0.23 s,
   fading from 0.42 s — about the bound squelch (`chat-voice-on.wav`) that plays as the mic opens.
   The red ❓ emoji (2026-10-22) is gone; `.dissolve` is now unused by the app.
+- **⚡ The answer opens under the pointer and glides to the top-right only when the web is searched**
+  (2026-12-04, Victor: *"când întreb întrebarea, dialogul să rămână unde e mouse-ul, în față, vizibil …
+  dacă modelul hotărăște să dea pe Google căutare, atunci să gliseze … în colțul dreapta sus, unde
+  rămâne până răspunde … când e o întrebare pe care răspunde din training data, să nu alerg după
+  ea"*). **Supersedes *opens at the top-right* in the next bullet**; `corner`, *always on the Retina*
+  and `homeQuick` (a link clicked) stand. `present` puts a ⚡ pop-up at `origin(for:at:)` like an
+  agent's; `askQuick`'s `Checks.step` — the first `WebSearch` / `WebFetch` / transcript read any
+  check or 🪏 researcher takes — calls `ReplyPanel.glideToCorner(question:)` **once a question**
+  (`glided`): size kept, the pop-up's picture slides to `corner` in `glideSeconds` 0.45 s, ease
+  in-out (`flyHome`). Not now, asked again at the next step: the button is down on its words, or
+  its ⌨️ field has text. Never: zoomed by the wheel, already there, another question's pop-up. A
+  process started is not a search: the web worker is up from the question on, and nothing moves
+  until it calls a tool. The one a restart puts back still opens at the corner
+  (`quickOpensAtCorner`). Log `💬 ⚡ the web is searched — the pop-up glides to the top-right`.
+  **Not seen on a screen yet** — built and unit-tested only (`QuickStopTests.testTheCornerIsTheTopRight`).
+- **⏹ stops the web search and the review, the answer stays; 🪏 more goes on** (2026-12-04, Victor:
+  *"să pot să dau stop și să opresc și căutarea în curs și review adversarial, când îmi e suficient
+  răspunsul din training data-ul lui. Apoi să pot să apăs Dig more ca să continue căutările"*).
+  `ReplyPanel.stop` — a `⏹️` link (`walkie-quick:stop`) at the end of the footer while a step
+  still has its running dots (`compose`'s `running`), the glyph alone (the footer has no room for
+  a word), tip `Stop the web search and the review — the answer stays`. `onStop` →
+  `QuickAsk.cancel`, the running steps read `stopped` (`QuickAsk.stopped`, pure, `QuickStopTests`),
+  `finishLive` (the left edge's marks drain). **What 🪏 more does next depends on when he stopped**:
+  before this round's web answer (`resumable`) it runs **the same round again** — round 1:
+  `QuickAsk.recheck` (a cold web check, then the review); a dig round: the same team — offered
+  whatever `lastRound` says, tip `Continue the web search`; after the web's answer (only the review
+  cut) it is the next round as before, none after the last. `runID` (raised by every ⏹ and 🪏 more,
+  it replaces `mine == round`) keeps a stopped run's late callbacks from painting. The ✕ and 🔼 ←
+  still stop *and* close. **No desk route clicks it by name** — `POST /test/quick {"link": {"index",
+  "click": true}}` on the footer's last link does. Not seen on a screen yet.
 - **⚡ The answer opens at the top-right, not under the pointer** (top-left for its first hour; 19:26 Victor: *"în colțul dreapta sus, nu stânga sus și tot acolo să se contragă"*) (2026-12-03, Victor: *"să apară
   ordonat stânga sus, pentru că atunci când caut pe Google să nu fie nevoie să-l mut eu acolo. Și să
   curgă după aia natural în jos"*): `ReplyPanel.corner` — 24 pt in from the right, 20 pt under the top, **always on
