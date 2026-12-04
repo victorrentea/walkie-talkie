@@ -47,7 +47,8 @@ final class FaceRead: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "faceRead") }
     }
 
-    static let menuTitle = "Read my face 😊 while prompting"   // 😊 after "face", Victor 2026-12-04
+    /// 2026-12-04, Victor: *"Capture: face 😊/🥱"* — the two tags it can give (smiled, tired).
+    static let menuTitle = "Capture: face 😊/🥱"
 
     // MARK: - One frame, as numbers
 

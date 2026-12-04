@@ -21,8 +21,8 @@ user clicks the menu entry. You can remove most of those things in there and bri
 that are right now in engine top level."*
 
 - **The menu, top to bottom (2026-11-21):** header · Paste last prompt ⌘V / Prompt History (opens the
-  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Show live captions (+3.5 GB RAM) / Start/Stop Sounds / Wake on "Hey, Claude" / Display cost at turn end / Send to Orca · — · Capture: anything copied to clipboard / Capture: Text Selection / Capture: Screen at Start / Read my face 😊 / Read my voice 😡 (below the line only what a prompt takes in, 2026-12-04) ·
-  **the engine switches** (Live captions (local) — off by default since 2026-11-22, 👂 Hey Claude (🗣️ Hey Gepetto, its own tick 2026-11-15, removed 2026-12-04), Read my face 😊, Read my voice 😡 since 2026-12-04 — `VoiceAffect.isEnabled` (`voiceAffect` default), on by default, 🐋 Send to Orca IDE (experimental) since 2026-11-19 — `OrcaBridge.enabled`, off by default, greyed when Orca is not installed, Display cost at turn end since 2026-11-20 (renamed 2026-11-25 and 2026-12-04, emoji dropped) — `TurnCost.enabled`, on by default) · **Gesture Guide** · `Built …` · Quit.
+  Full Log, no submenu) / Recover Dictation / Replay Last Heard Audio · Mic ▸ / Engine ▸ / Gestures ▸ / 𝓯𝔁 ▸ / Autosend / Show live captions (+3.5 GB RAM) / Start/Stop Sounds / Wake on "Hey, Claude" / Display cost at turn end / Send to Orca · — · Capture: anything copied to clipboard / Capture: Text Selection / Capture: Screen at Start / Capture: face 😊/🥱 / Capture: voice 😡/🤷‍♂️ (below the line only what a prompt takes in, 2026-12-04) ·
+  **the engine switches** (Live captions (local) — off by default since 2026-11-22, 👂 Hey Claude (🗣️ Hey Gepetto, its own tick 2026-11-15, removed 2026-12-04), Capture: face 😊/🥱 (was 🙂 Read my face), Capture: voice 😡/🤷‍♂️ since 2026-12-04 — `VoiceAffect.isEnabled` (`voiceAffect` default), on by default, 🐋 Send to Orca IDE (experimental) since 2026-11-19 — `OrcaBridge.enabled`, off by default, greyed when Orca is not installed, Display cost at turn end since 2026-11-20 (renamed 2026-11-25 and 2026-12-04, emoji dropped) — `TurnCost.enabled`, on by default) · **Gesture Guide** · `Built …` · Quit.
 - **Gesture Guide lives in `Gestures ▸`, under the Logi row; `Custom` is a switch below the two** (2026-11-22,
   Victor: *"gestures guide să fie intrare de sub 'logi' din submeniul gestures. și mai adaugă încă un meniu
   'custom' în gestures"*) — supersedes *· Gesture Guide ·* as a top-level row in the bullet above. The submenu,
@@ -578,7 +578,7 @@ pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
 - **`Permissions.catalogue` is the one table** — the page, the README's table and the tests read the
   same seven entries. **Required** (they raise the ❗): Accessibility, Microphone, Screen Recording,
   Automation ▸ Terminal. **Optional** (shown grey, never an alarm): System Audio Recording Only (the
-  Codex chime mute, `AppMute`), Camera (Read my face), Open at Login.
+  Codex chime mute, `AppMute`), Camera (Capture: face), Open at Login.
 - **The `Built …` row reads `❗ 2 permissions missing` while a required one is `missing` or
   `not-asked`**, the stamp moves to its tooltip, and the click opens `PermissionsPage` instead of the
   guide's foot. With everything granted the row is exactly what it was; the page is then the
@@ -632,7 +632,7 @@ pagină, de ce permisiuni mai ai nevoie de dat și de ce ai nevoie de ele"*.
   Open at Login is a choice, so the ⚠️ lives on the page: per row, and quietly in the banner
   (`✓ Every required permission is granted. ⚠️ 2 optional ones are off.`, only when nothing required
   is missing). **Idle = its feature is switched off in the app** (`Permissions.idleNow`: Camera while
-  Read my face is unticked): `– Not needed: Read my face is off`, no mark, no button, not counted.
+  Capture: face is unticked): `– Not needed: Capture: face is off`, no mark, no button, not counted.
   A new optional permission with a switch goes into `idleNow` + `idleNote`. The page repaints when the
   idle set changes too. `docs/readme/permissions-menu-row.png` still shows the ❗ (a menu cannot be
   photographed without opening it on a screen — re-shoot in the guest).

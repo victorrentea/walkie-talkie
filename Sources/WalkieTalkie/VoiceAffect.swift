@@ -33,7 +33,8 @@ enum VoiceAffect {
     /// **Its own menu row** (2026-12-04, Victor: *"voice emotions: pune entry în meniu"*),
     /// beside `Read my face`; the row writes the `voiceAffect` default (an env or file
     /// value still wins, as above).
-    static let menuTitle = "Read my voice 😡 while prompting"
+    /// Renamed the same evening: *"Capture: voice 😡/🤷‍♂️"* — tense, and hesitant (Scribe only).
+    static let menuTitle = "Capture: voice 😡/🤷‍♂️"
     static func setEnabled(_ on: Bool) { UserDefaults.standard.set(on, forKey: "voiceAffect") }
 
     /// **`WT_VOICE_TENSE`** — same chain (`voiceTense`), **off** by default. On,

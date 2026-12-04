@@ -86,11 +86,11 @@ enum Permissions {
               path: "Privacy & Security ▸ Automation ▸ Walkie Talkie ▸ switch Terminal on",
               notAskedHint: "macOS asks the first time you bind a Terminal tab (⌘⌃B) — click Allow."),
         Entry(kind: .camera, title: "Camera", required: false,
-              why: "With Read my face on, reads two frames a second while a prompt records, to tag a smile, tiredness or that you looked away. No picture is kept.",
+              why: "With Capture: face on, reads two frames a second while a prompt records, to tag a smile, tiredness or that you looked away. No picture is kept.",
               without: "Prompts go without the face tag.",
               settings: privacy + "Privacy_Camera",
               path: "Privacy & Security ▸ Camera ▸ switch Walkie Talkie on",
-              notAskedHint: "macOS asks at the first prompt recorded with Read my face on."),
+              notAskedHint: "macOS asks at the first prompt recorded with Capture: face on."),
         Entry(kind: .loginItem, title: "Open at Login", required: false,
               why: "Starts Walkie Talkie when you log in.",
               without: "You start it by hand after every login.",
@@ -149,7 +149,7 @@ enum Permissions {
     }
 
     /// Why an idle permission is not needed, as the page says it.
-    static let idleNote: [Kind: String] = [.camera: "Read my face is off"]
+    static let idleNote: [Kind: String] = [.camera: "Capture: face is off"]
 
     /// The optional permissions whose feature is switched off in the app right now.
     static func idleNow() -> Set<Kind> { FaceRead.enabled ? [] : [.camera] }
