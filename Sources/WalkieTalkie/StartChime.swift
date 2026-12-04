@@ -33,6 +33,13 @@ import AppKit
 /// (RMS −33 → −30 dBFS across the burst), the closing falls (−35 → −42).
 /// `tools/build-stop-squelch.py` cuts them. Picked by where the sentence is going at the
 /// close — stop or cancel. A wake candidate the decode rejected is silent at both ends.
+///
+/// **The close is a sparkle since 2026-12-04, evening** (Victor, pointing at myinstants'
+/// *sparkle_hitsound*: *"pune acest sunet la finalul dictării … în locul radio squelch-ului
+/// … la orice dictare, când o închid"*): `stop-sparkle.wav` closes every sentence — caret,
+/// bound terminal, new session, ⚡ question, plain — with no bound variant. His 1.68 s mp3
+/// cut to its 0.85 s of sound (70 ms fade), mono, −12 dB (peak −18 dBFS), led by the same
+/// 150 ms of silence. The two `stop-squelch*.wav` stay in `assets/`, unplayed.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -51,23 +58,21 @@ enum StartChime {
     /// Read by Victor Net, which hands the squelch to the phone.
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
-    static let plainCloseFile = "stop-squelch.wav"
-    static let boundCloseFile = "stop-squelch-bound.wav"
+    static let closeFile = "stop-sparkle.wav"
 
     private static let sounds: [String: NSSound] = {
         var out: [String: NSSound] = [:]
-        for name in [plainFile, boundFile, plainCloseFile, boundCloseFile] { out[name] = load(name) }
+        for name in [plainFile, boundFile, closeFile] { out[name] = load(name) }
         return out
     }()
 
     /// The file a start plays (the other radio for a sentence bound for the terminal),
-    /// or a close: the same one, fading out.
+    /// or a close: the sparkle, wherever the sentence goes.
     static func file(bound: Bool, closing: Bool = false) -> String {
-        closing ? (bound ? boundCloseFile : plainCloseFile) : (bound ? boundFile : plainFile)
+        closing ? closeFile : (bound ? boundFile : plainFile)
     }
 
-    /// `closing`: the microphone closing (2026-12-04) — the start's radio fading out,
-    /// with the roger beep when the sentence is bound for the terminal.
+    /// `closing`: the microphone closing (2026-12-04) — the sparkle, for every sentence.
     static func play(bound: Bool = false, closing: Bool = false) {
         guard isOn else { return }
         let name = file(bound: bound, closing: closing)

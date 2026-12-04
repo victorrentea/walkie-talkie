@@ -747,3 +747,8 @@ alone read a 🔽 → sentence as bound).
   the burst faded linearly to silence, 150 / 130 ms (`tools/build-stop-squelch.py`). Stop and cancel alike;
   only for a sentence whose opening played (`chimedOpen` — a rejected wake candidate is silent). Same
   `Radio Squelch` tick, same note to the phone.
+- **The close is a sparkle since the same evening** (Victor, on myinstants' *sparkle_hitsound*: *"în locul
+  radio squelch-ului … la orice dictare, când o închid"*): `stop-sparkle.wav` for every close — caret, bound,
+  new session, ⚡, plain; no bound variant. 0.85 s of his 1.68 s mp3, mono, −12 dB (peak −18 dBFS), 150 ms
+  lead silence. The phone still gets the plain squelch for a close (Victor Net maps any file but
+  `chat-voice-on.wav` to `plain`).
