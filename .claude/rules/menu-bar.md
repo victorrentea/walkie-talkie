@@ -757,3 +757,10 @@ alone read a 🔽 → sentence as bound).
   with the mic open (the close reads it, however late the recogniser reports the stop); with the words
   already in flight it tears at once, cutting the sparkle. A `quiet` cancel (stuck state, rejected wake
   candidate) tears nothing.
+- **One radio for every sentence since 2026-12-05** (Victor: *"tonul de final pentru absolut toate
+  dictările să fie cele două sunete de sfârșit, dar inversate, iar tonul de început … cel cu terminal bound"*):
+  every opening is `chat-voice-on.wav` (squelch, then roger beep rising ~1250 → 1700 Hz), every close
+  `chat-voice-off.wav` (the same tones falling 1700 → 1250 Hz, then the squelch), a cancel still
+  `cancel-tear.wav`. `StartChime.file` ignores `bound`; `start-squelch.wav` and the sparkle stay in `assets/`,
+  unplayed. Victor Net forwards the three as `/chime?k=open|close|cancel`, and the phone plays the same three
+  — for these and for its own Wispr Flow bubble (`victor-phone-addons` `MediaPause`).

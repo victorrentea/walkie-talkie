@@ -46,6 +46,15 @@ import AppKit
 /// orice"*): `cancel-tear.wav` in place of the sparkle — 0.49 s of the 1.18 s mp3 (its
 /// sound, from 60 ms; 60 ms fade), mono, −17 dB (peak −21 dBFS, 3 dB under the sparkle),
 /// the same 150 ms lead silence.
+///
+/// **One radio for every sentence since 2026-12-05** (Victor: *"tonul de final pentru absolut
+/// toate dictările să fie cele două sunete de sfârșit, dar inversate, iar tonul de început pentru
+/// toate dictările să fie cel de la începutul cu terminal bound … cancel rămâne foaia ruptă"*):
+/// every opening is `chat-voice-on.wav` (squelch + the rising roger beep, ~1250 → 1700 Hz),
+/// every close is `chat-voice-off.wav` — its mirror: the same two tones falling (1700 → 1250 Hz),
+/// then the squelch — and a cancel still tears paper. `bound` no longer picks a file; the
+/// callers keep passing it, unused. `start-squelch.wav` and the sparkle stay in `assets/`,
+/// unplayed. The phone plays the same three (Victor Net → `/chime?k=open|close|cancel`).
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -61,27 +70,26 @@ enum StartChime {
     /// squelch)"*): the row is both ends now, and the close is a sparkle, not radio.
     static let menuTitle = "Start/Stop Sounds"
 
-    static let plainFile = "start-squelch.wav"
     static let boundFile = "chat-voice-on.wav"
     /// Read by Victor Net, which hands the squelch to the phone.
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
-    static let closeFile = "stop-sparkle.wav"
+    static let closeFile = "chat-voice-off.wav"
     static let cancelFile = "cancel-tear.wav"
 
     private static let sounds: [String: NSSound] = {
         var out: [String: NSSound] = [:]
-        for name in [plainFile, boundFile, closeFile, cancelFile] { out[name] = load(name) }
+        for name in [boundFile, closeFile, cancelFile] { out[name] = load(name) }
         return out
     }()
 
-    /// The file a start plays (the other radio for a sentence bound for the terminal),
-    /// or a close: the sparkle, wherever the sentence goes.
+    /// The file a start plays, a close, a cancel — the same for every sentence since
+    /// 2026-12-05; `bound` is kept for the callers and ignored.
     static func file(bound: Bool, closing: Bool = false, cancelled: Bool = false) -> String {
-        cancelled ? cancelFile : closing ? closeFile : (bound ? boundFile : plainFile)
+        cancelled ? cancelFile : closing ? closeFile : boundFile
     }
 
-    /// `closing`: the microphone closing (2026-12-04) — the sparkle, for every sentence.
+    /// `closing`: the microphone closing — the falling roger, for every sentence.
     /// `cancelled`: the sentence was cancelled — the paper tear, whatever it was.
     static func play(bound: Bool = false, closing: Bool = false, cancelled: Bool = false) {
         guard isOn else { return }
