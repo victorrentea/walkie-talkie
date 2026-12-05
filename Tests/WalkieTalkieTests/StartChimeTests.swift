@@ -5,8 +5,12 @@ import XCTest
 /// the paper tear on a cancel.
 final class StartChimeTests: XCTestCase {
     func testEverySentenceOpensWithTheRogerRadio() {
-        XCTAssertEqual(StartChime.file(bound: true), "chat-voice-on.wav")
         XCTAssertEqual(StartChime.file(bound: false), "chat-voice-on.wav")
+    }
+
+    /// Already connected: no squelch, straight to the beeps.
+    func testTheBoundTerminalOpensOnTheBeepsAlone() {
+        XCTAssertEqual(StartChime.file(bound: true), "roger-beep.wav")
     }
 
     func testEveryCloseIsTheFallingRoger() {

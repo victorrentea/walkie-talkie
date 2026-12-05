@@ -764,3 +764,7 @@ alone read a 🔽 → sentence as bound).
   `cancel-tear.wav`. `StartChime.file` ignores `bound`; `start-squelch.wav` and the sparkle stay in `assets/`,
   unplayed. Victor Net forwards the three as `/chime?k=open|close|cancel`, and the phone plays the same three
   — for these and for its own Wispr Flow bubble (`victor-phone-addons` `MediaPause`).
+- **The bound terminal opens on the beeps alone** (same day, Victor: *"să nu mai facă hârâitul de început …
+  metafora e că deja sunt conectat și atunci direct vorbesc cu el"*): `roger-beep.wav` = `chat-voice-on.wav`
+  from 0.35 s (tones only), 150 ms lead silence. Every other opening keeps the squelch; closes unchanged.
+  Phone kind `beep`.

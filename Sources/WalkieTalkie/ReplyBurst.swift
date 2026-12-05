@@ -41,8 +41,9 @@ import AppKit
 /// efect de dizolvare … purici albi și negri, ca un televizor vechi când pierde semnalul
 /// … să meargă cu sunetul de inițierea unei noi conversații bound"*) — `.snow`: the
 /// picture tears in horizontal lines, snow comes up over it, flickers and goes, ~0.65 s —
-/// the length of the bound start's radio squelch (`StartChime.boundFile`, 0.15 s silence
-/// + 0.26 s hiss), which plays as the microphone opens right after.
+/// the length of the bound start's radio squelch as it was then (0.15 s silence + 0.26 s
+/// hiss). Since 2026-12-05 the bound start is the two beeps alone (`StartChime.boundFile`,
+/// 0.32 s), so the snow now outlasts it.
 final class ReplyBurst {
     enum Style {
         /// 🔼 →: grains drift off to the right.

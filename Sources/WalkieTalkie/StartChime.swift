@@ -54,7 +54,13 @@ import AppKit
 /// every close is `chat-voice-off.wav` — its mirror: the same two tones falling (1700 → 1250 Hz),
 /// then the squelch — and a cancel still tears paper. `bound` no longer picks a file; the
 /// callers keep passing it, unused. `start-squelch.wav` and the sparkle stay in `assets/`,
-/// unplayed. The phone plays the same three (Victor Net → `/chime?k=open|close|cancel`).
+/// unplayed. The phone plays the same three (Victor Net → `/chime?k=bound|close|cancel`).
+///
+/// **A sentence to the bound terminal opens on the beeps alone** (2026-12-05, Victor: *"dacă
+/// dictez bound la un terminal deja conectat, atunci să nu mai facă hârâitul de început … pentru
+/// că metafora e că deja sunt conectat și atunci direct vorbesc cu el"*): `roger-beep.wav` is
+/// `chat-voice-on.wav` from 0.35 s (the two tones, low → high, no squelch), led by the same
+/// 150 ms of silence. Every other sentence keeps squelch + beeps; every close is unchanged.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -70,7 +76,8 @@ enum StartChime {
     /// squelch)"*): the row is both ends now, and the close is a sparkle, not radio.
     static let menuTitle = "Start/Stop Sounds"
 
-    static let boundFile = "chat-voice-on.wav"
+    static let openFile = "chat-voice-on.wav"
+    static let boundFile = "roger-beep.wav"
     /// Read by Victor Net, which hands the squelch to the phone.
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
@@ -79,14 +86,13 @@ enum StartChime {
 
     private static let sounds: [String: NSSound] = {
         var out: [String: NSSound] = [:]
-        for name in [boundFile, closeFile, cancelFile] { out[name] = load(name) }
+        for name in [openFile, boundFile, closeFile, cancelFile] { out[name] = load(name) }
         return out
     }()
 
-    /// The file a start plays, a close, a cancel — the same for every sentence since
-    /// 2026-12-05; `bound` is kept for the callers and ignored.
+    /// The file a start plays (the beeps alone for the bound terminal), a close, a cancel.
     static func file(bound: Bool, closing: Bool = false, cancelled: Bool = false) -> String {
-        cancelled ? cancelFile : closing ? closeFile : boundFile
+        cancelled ? cancelFile : closing ? closeFile : (bound ? boundFile : openFile)
     }
 
     /// `closing`: the microphone closing — the falling roger, for every sentence.
