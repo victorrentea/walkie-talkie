@@ -47,6 +47,12 @@ import AppKit
 /// sound, from 60 ms; 60 ms fade), mono, −17 dB (peak −21 dBFS, 3 dB under the sparkle),
 /// the same 150 ms lead silence.
 ///
+/// **A cancel is an error beep since 2026-12-06** (Victor, on myinstants' *error-100*: *"sunetul
+/// de cancel să fie asta, trimuind liniștea din laterale"*): `cancel-error.wav` — the 0.33 s of
+/// sound in his 1.95 s mp3 (0.64 → 0.97 s), mono, −10 dB (peak −31 dBFS, RMS −40 dB like the
+/// tear: beeps are dense, so a matching peak would have been 11 dB louder), the same 150 ms lead
+/// silence. `cancel-tear.wav` stays in `assets/`, unplayed.
+///
 /// **One radio for every sentence since 2026-12-05** (Victor: *"tonul de final pentru absolut
 /// toate dictările să fie cele două sunete de sfârșit, dar inversate, iar tonul de început pentru
 /// toate dictările să fie cel de la începutul cu terminal bound … cancel rămâne foaia ruptă"*):
@@ -82,7 +88,7 @@ enum StartChime {
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
     static let closeFile = "chat-voice-off.wav"
-    static let cancelFile = "cancel-tear.wav"
+    static let cancelFile = "cancel-error.wav"
 
     private static let sounds: [String: NSSound] = {
         var out: [String: NSSound] = [:]
@@ -96,7 +102,7 @@ enum StartChime {
     }
 
     /// `closing`: the microphone closing — the falling roger, for every sentence.
-    /// `cancelled`: the sentence was cancelled — the paper tear, whatever it was.
+    /// `cancelled`: the sentence was cancelled — the error beep, whatever it was.
     static func play(bound: Bool = false, closing: Bool = false, cancelled: Bool = false) {
         guard isOn else { return }
         let name = file(bound: bound, closing: closing, cancelled: cancelled)
