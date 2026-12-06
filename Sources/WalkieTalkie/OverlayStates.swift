@@ -176,6 +176,30 @@ enum OverlayStates {
                 o.setShotCount(1)
             },
 
+            Shot(slug: "wake-candidate", group: "Dictating", title: "🎅 \"Hey Santa\" heard — is it really the wake word?",
+                 when: "The wake word's detector fired (\"Hey Santa\" or \"Hey Claude\"): the new session's sentence is already open, silently, while the decode of the last 3 s decides whether the phrase was said.",
+                 note: "**Santa Claude breathes where the microphone does, and the phrase he was heard saying is the bar** (2026-12-05, Victor: *\"să apară emoji-ul de Santa Claude în tooltip … un fel de progress bar, exact cum au și dictating, transcribing, redacting\"*). It fills over the decode's usual time — candidate → verdict is 0.4 s of audio plus the `base` decode: ~0.6–0.8 s on AC, ~2.1–2.5 s on battery beside the local model; 1.0 s / 2.6 s until the app has timed five verdicts on that power source, then their p90 (`WakeWord.ConfirmClock`). Late, it stays full. Rejected, the sentence is cancelled without a sound and the chip goes with it. The `🎅 Hey Santa — listening` flash it replaces borrowed the chip and hid this row.",
+                 shape: "chip", alpha: 0.80) { o in
+                o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
+                o.setSpawnDestination("✨ workspace", mark: "✨")
+                o.setListening(true)
+                o.setShotCount(1)
+                o.setWakeCandidate("Hey Santa", span: 1)
+                o.pinWakeWarmth(0.45)
+            },
+
+            Shot(slug: "wake-confirmed", group: "Dictating", title: "…the decode heard it: the phrase lights up",
+                 when: "The decode's verdict is `wake`: for 0.4 s the whole phrase is lit, then the row is the new session's own (*This sentence opens a new session*, above), with the squelch.",
+                 note: "The last letters light at the verdict, so a short decode never leaves a half-filled bar behind; then Santa Claude gives the column back to the microphone and the ✨ comes in front of `Prompting` — one relayout. Whether it becomes a ⚡ question is decided at the end, from the words (*I have a question …*).",
+                 shape: "chip", alpha: 0.80) { o in
+                o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
+                o.setSpawnDestination("✨ workspace", mark: "✨")
+                o.setListening(true)
+                o.setShotCount(1)
+                o.setWakeCandidate("Hey Claude", span: 1)
+                o.pinWakeWarmth(1)
+            },
+
             Shot(slug: "spawn-folder", group: "Dictating", title: "…and he picked which folder",
                  when: "After clicking a row in the folder menu, for the rest of that dictation.",
                  note: "**The chosen folder gets the row a binding would have taken**, behind the ✨ (Terminal's icon until 2026-10-07, *\"the new [✨] should be there instead of that console icon\"*) — Victor's ask, 2026-09-07: *\"ca și cum aș fi fost deja bind-uit la un alt astfel de terminal … să știu dacă am setat ce trebuie\"*. The argument that removed this row was that the folder is *always* `~/workspace`, so it said nothing; that holds until he picks one out of five, at which point the only place the choice could be checked was a label that had already gone. Since 2026-10-07 the ✨ is that row's icon and leaves `Listening...`: *not yet running* is said once, beside the folder it will run in.",
@@ -975,6 +999,8 @@ enum OverlayStates {
         o.setListening(false)
         o.setTranscribing(false)
                 o.pinTranscribeWarmth(nil)
+        o.setWakeCandidate(nil)
+        o.pinWakeWarmth(nil)
         o.setRedacting(false)
         o.setShotCount(0)
         o.clearSelection()

@@ -102,7 +102,7 @@
 <header class="page">
   <h1>Every state of the overlay</h1>
   <p class="sub">
-    All 90 states the Walkie&nbsp;Talkie chip and panel can be in — what each one
+    All 92 states the Walkie&nbsp;Talkie chip and panel can be in — what each one
     is, and the moment it is on screen. The pictures are the real views drawing
     themselves, not mockups.
   </p>
@@ -256,6 +256,26 @@
         <p class="when">🔼 ↑ — the forward button held, mouse moved up (🛞🛞 with Logi gestures off): the dictation goes to a terminal that does not exist yet.</p>
         <p class="note"><strong>One row, and the ✨ is all that is left of the destination.</strong> It had a title row of its own — Terminal&#x27;s icon, ✨, <code>workspace</code> — and Victor took it off on 2026-09-02: the folder is <em>always</em> <code>~/workspace</code>, which is the whole point of the gesture, and the icon names an app he is not looking at yet. So the mark rides in front of <code>Listening…</code> and the row above it goes. The 🔴 keeps the glyph column: a frozen recording row is indistinguishable from a hung app, and that is the one thing the pulse is here to rule out.</p>
         <code class="slug">spawn</code>
+      </section>
+      <section class="card" id="wake-candidate">
+        <header>
+          <h3>🎅 &quot;Hey Santa&quot; heard — is it really the wake word?</h3>
+          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">163×70 pt</span></div>
+        </header>
+        <div class="shot"><img src="states/wake-candidate.png" width="163" height="70" style="opacity:0.8" alt="🎅 &quot;Hey Santa&quot; heard — is it really the wake word?"></div>
+        <p class="when">The wake word&#x27;s detector fired (&quot;Hey Santa&quot; or &quot;Hey Claude&quot;): the new session&#x27;s sentence is already open, silently, while the decode of the last 3 s decides whether the phrase was said.</p>
+        <p class="note"><strong>Santa Claude breathes where the microphone does, and the phrase he was heard saying is the bar</strong> (2026-12-05, Victor: <em>&quot;să apară emoji-ul de Santa Claude în tooltip … un fel de progress bar, exact cum au și dictating, transcribing, redacting&quot;</em>). It fills over the decode&#x27;s usual time — candidate → verdict is 0.4 s of audio plus the <code>base</code> decode: ~0.6–0.8 s on AC, ~2.1–2.5 s on battery beside the local model; 1.0 s / 2.6 s until the app has timed five verdicts on that power source, then their p90 (<code>WakeWord.ConfirmClock</code>). Late, it stays full. Rejected, the sentence is cancelled without a sound and the chip goes with it. The <code>🎅 Hey Santa — listening</code> flash it replaces borrowed the chip and hid this row.</p>
+        <code class="slug">wake-candidate</code>
+      </section>
+      <section class="card" id="wake-confirmed">
+        <header>
+          <h3>…the decode heard it: the phrase lights up</h3>
+          <div class="tags"><span class="tag tag-chip" title="bare text beside the cursor — no blur, no shadow, no ✕">chip</span><span class="tag">alpha 0.80</span><span class="tag">163×70 pt</span></div>
+        </header>
+        <div class="shot"><img src="states/wake-confirmed.png" width="163" height="70" style="opacity:0.8" alt="…the decode heard it: the phrase lights up"></div>
+        <p class="when">The decode&#x27;s verdict is <code>wake</code>: for 0.4 s the whole phrase is lit, then the row is the new session&#x27;s own (<em>This sentence opens a new session</em>, above), with the squelch.</p>
+        <p class="note">The last letters light at the verdict, so a short decode never leaves a half-filled bar behind; then Santa Claude gives the column back to the microphone and the ✨ comes in front of <code>Prompting</code> — one relayout. Whether it becomes a ⚡ question is decided at the end, from the words (<em>I have a question …</em>).</p>
+        <code class="slug">wake-confirmed</code>
       </section>
       <section class="card" id="spawn-folder">
         <header>
@@ -589,9 +609,9 @@
       <section class="card" id="flash-nothing-bound">
         <header>
           <h3>Flash — nothing bound, so no bound prompt</h3>
-          <div class="tags"><span class="tag tag-flash" title="a message in the chip for a few seconds — bare like the chip, no blur, no border">flash</span><span class="tag">alpha 0.80</span><span class="tag">428×46 pt</span></div>
+          <div class="tags"><span class="tag tag-flash" title="a message in the chip for a few seconds — bare like the chip, no blur, no border">flash</span><span class="tag">alpha 0.80</span><span class="tag">576×46 pt</span></div>
         </header>
-        <div class="shot"><img src="states/flash-nothing-bound.png" width="428" height="46" style="opacity:0.8" alt="Flash — nothing bound, so no bound prompt"></div>
+        <div class="shot"><img src="states/flash-nothing-bound.png" width="576" height="46" style="opacity:0.8" alt="Flash — nothing bound, so no bound prompt"></div>
         <p class="when">Three seconds, on 🔼 → (or any other start of a bound prompt) with no terminal bound, and on 🔼 → mid-sentence when there is no terminal to flip to (2026-11-22).</p>
         <p class="note"><strong>No microphone, no ring, no edge — only this.</strong> Victor: <em>&quot;Să nici nu pornească în modul de bound dacă n-am terminal legat.&quot;</em> It replaces <code>bind to send</code>, the <code>📨 N waiting</code> row and the five-minute hold (2026-09-26). The caret prompt, the new session, the plain dictation and the ⚡ question never show it. On an unbound pointer, so the flash is the whole chip.</p>
         <code class="slug">flash-nothing-bound</code>
@@ -633,7 +653,7 @@
         </header>
         <div class="shot"><img src="states/flash-kamikaze-queued.png" width="244" height="46" style="opacity:0.8" alt="Flash — kamikaze queued on a prompt on its way"></div>
         <p class="when">1.5 s, on 🔼 ↓ after the words are done but before the prompt has landed — a spawn opening, a bound delivery still typing, a caret prompt still pressing Return (2026-10-10).</p>
-        <p class="note">The word goes alone the moment the prompt lands, by the route it took. Again = <code>☠️ Kamikaze taken back</code>. With no prompt anywhere, <code>☠️ No prompt to kamikaze</code>.</p>
+        <p class="note">The word goes alone the moment the prompt lands, by the route it took. Again = <code>☠️ Kamikaze taken back</code>. With no prompt anywhere, <code>☠️ No prompt to kamikaze</code>; when the last prompt&#x27;s kamikaze has already gone, <code>☠️ Kamikaze already sent</code> (2026-12-04).</p>
         <code class="slug">flash-kamikaze-queued</code>
       </section>
       <section class="card" id="flash-unguarded">
@@ -1054,7 +1074,7 @@
       </section>
     </div>
 <footer>
-  Generated from <code>OverlayStates.swift</code> · repo at 04a8e94a · 04 Dec 2026 · built 04 Dec 2026, 19:56
+  Generated from <code>OverlayStates.swift</code> · repo at a365cdd0 · 05 Dec 2026 · built 05 Dec 2026, 00:46
 </footer>
 <button class="toggle" onclick="document.body.classList.toggle('light')">Backdrop: dark / light</button>
 </body>

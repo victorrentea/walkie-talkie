@@ -317,7 +317,9 @@ final class ElementPicker {
     var onTestTension: ((String) -> [String: Any])?
 
     /// `POST /test/wake` — 👂 the wake word without saying it (2026-11-12):
-    /// `{"event": "wake"｜"silence"｜"timeout"}` as the helper would say it, or
+    /// `{"event": "wake"｜"candidate"｜"rejected"｜"silence"｜"timeout", "word"?, "id"?}`
+    /// as the helper would say it (`candidate` / `rejected` since 2026-12-05 —
+    /// the `Hey Santa...` row; a candidate really opens the microphone), or
     /// `{"text"}` — a finished wake sentence into the real `deliver`.
     var onTestWake: (([String: Any]) -> [String: Any])?
 

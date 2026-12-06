@@ -345,6 +345,62 @@ final class WakeWord {
         try? h.write(contentsOf: data + Data("\n".utf8))
     }
 
+    // MARK: - How long the decode takes to say yes or no
+
+    /// **The phrase the detector heard, as the chip says it** — `hey santa` →
+    /// `Hey Santa` (2026-12-05).
+    static func phrase(_ word: String) -> String {
+        word.isEmpty ? "Hey Claude" : word.capitalized
+    }
+
+    /// **The `Hey Santa...` row's bar fills over the time the decode usually
+    /// takes** (2026-12-05, Victor: *"un fel de progress bar … care să se umple
+    /// într-un timp suficient de mare ca să știm dacă într-adevăr a fost wake
+    /// word-ul … estimează cam cât durează de obicei"*). From `candidate` to
+    /// `wake`/`rejected` is the helper's `--confirm-after-s` (0.4 s of audio
+    /// after the hit) plus the `base` decode: 0.21–0.38 s warm on AC
+    /// (relay.log, 6 confirms 11-21…12-04), 1.71–2.10 s on battery beside the
+    /// local model (11-27) — so ~0.6–0.8 s on AC, ~2.1–2.5 s on battery. The
+    /// defaults are those p90s with a little air; once `minimumSamples`
+    /// verdicts have been timed on that power source, their p90 decides.
+    enum ConfirmClock {
+        static let defaultAC: TimeInterval = 1.0
+        static let defaultBattery: TimeInterval = 2.6
+        static let keep = 30
+        static let minimumSamples = 5
+        static let floor: TimeInterval = 0.6
+        static let ceiling: TimeInterval = 4.0
+
+        static func key(onBattery: Bool) -> String {
+            onBattery ? "wakeConfirmSecondsBattery" : "wakeConfirmSecondsAC"
+        }
+
+        /// p90 of the timed verdicts, inside `floor…ceiling`; the default until
+        /// there are `minimumSamples` of them.
+        static func span(samples: [Double], onBattery: Bool) -> TimeInterval {
+            guard samples.count >= minimumSamples else { return onBattery ? defaultBattery : defaultAC }
+            let sorted = samples.sorted()
+            let index = min(sorted.count - 1, max(0, Int((Double(sorted.count) * 0.9).rounded(.up)) - 1))
+            return min(max(sorted[index], floor), ceiling)
+        }
+
+        static func span(onBattery: Bool = BatteryFx.onBattery, defaults: UserDefaults = .standard) -> TimeInterval {
+            span(samples: samples(onBattery: onBattery, defaults: defaults), onBattery: onBattery)
+        }
+
+        static func samples(onBattery: Bool, defaults: UserDefaults = .standard) -> [Double] {
+            defaults.array(forKey: key(onBattery: onBattery)) as? [Double] ?? []
+        }
+
+        /// One candidate → verdict, timed in the app. Over 10 s is not a decode
+        /// (a stalled helper) and is not kept.
+        static func record(_ seconds: Double, onBattery: Bool = BatteryFx.onBattery, defaults: UserDefaults = .standard) {
+            guard seconds > 0, seconds < 10 else { return }
+            let kept = (samples(onBattery: onBattery, defaults: defaults) + [(seconds * 100).rounded() / 100]).suffix(keep)
+            defaults.set(Array(kept), forKey: key(onBattery: onBattery))
+        }
+    }
+
     // MARK: - What the words mean
 
     /// **"I have a question" / "question:" opens a ⚡ question; anything else is

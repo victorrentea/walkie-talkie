@@ -1956,10 +1956,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         picker.onTestWake = { [weak self] body in
             guard let self else { return [:] }
             if let name = body["event"] as? String {
-                let event: WakeWord.Event? = ["wake": .wake(score: 1, word: body["word"] as? String ?? "hey claude", id: body["id"] as? String), "silence": .silence(head: body["head"] as? String, voiced: 1),
+                let word = body["word"] as? String ?? "hey claude", id = body["id"] as? String
+                let event: WakeWord.Event? = ["wake": .wake(score: 1, word: word, id: id), "silence": .silence(head: body["head"] as? String, voiced: 1),
+                                              "candidate": .candidate(score: 1, word: word, id: id),
+                                              "rejected": .rejected(score: 1, word: word, id: id, heard: body["heard"] as? String ?? "(desk)"),
                                               "timeout": .timeout, "speech": .speech][name]
                 guard let event else { return ["ok": false, "error": "event"] }
-                DispatchQueue.main.async { self.wakeEvent(event) }
+                DispatchQueue.main.async {
+                    self.wakeEvent(event)
+                    // A desk's verdict is not the decode's: it must not teach the bar's length.
+                    if name == "candidate" { self.wakeVerdictClock = nil }
+                }
                 return ["ok": true]
             }
             guard let text = body["text"] as? String else { return ["ok": false, "error": "text or event"] }
@@ -8180,9 +8187,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .candidate(let score, let word, let id):
             // **Open on the detector's hit, silently** (2026-11-27, Victor: *"wake
             // up when the audio seems to be the right one … cancel back the
-            // misfired"*; chosen: *open at once, quietly*). The halo and the flash
-            // now; the squelch only when the decode confirms (`.wake`); a
-            // rejection takes it all down without a sound.
+            // misfired"*; chosen: *open at once, quietly*). The halo now; the
+            // squelch only when the decode confirms (`.wake`); a rejection takes
+            // it all down without a sound.
+            // **The chip says `Hey Santa...` behind Santa Claude, filling over the
+            // decode's usual time** (2026-12-05 — `RelayWindow.setWakeCandidate`),
+            // in place of the `🎅 Hey Santa — listening` flash, which borrowed the
+            // chip for 2 s and hid that row.
+            wakeVerdictClock = (id, CFAbsoluteTimeGetCurrent(), BatteryFx.onBattery)
             guard WakeWord.listens, WakeWord.enabled else { return }
             guard !wakeOpenBusy, startBlocker() == nil else { return }   // `.wake` says busy, as before
             Log.info(String(format: "👂 \"%@\" (%.2f) heard — opening now, the decode decides whether it stays", word, score))
@@ -8192,13 +8204,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if listening || source.isRecording {
                 wakeUnconfirmed = id
                 wakeLive = (id, word, score, CFAbsoluteTimeGetCurrent())
-                overlay.flash(word == "hey santa" ? "🎅 Hey Santa — listening" : "👂 Hey Claude — listening", duration: 2)
+                let span = WakeWord.ConfirmClock.span()
+                overlay.setWakeCandidate(WakeWord.phrase(word), span: span)
+                Log.info(String(format: "🎅 \"%@...\" on the chip — its bar fills over %.1f s, the decode's usual time%@",
+                                WakeWord.phrase(word), span, BatteryFx.onBattery ? " on battery" : ""))
             }
         case .wake(let score, let word, let id):
+            timeWakeVerdict(id)
             if let pending = wakeUnconfirmed, pending == id {
                 wakeUnconfirmed = nil
-                guard wakeTake, listening || source.isRecording else { return }
+                guard wakeTake, listening || source.isRecording else { overlay.setWakeCandidate(nil); return }
                 Log.info(String(format: "👂 \"%@\" (%.2f) confirmed — the sentence opened on the hit stays", word, score))
+                overlay.confirmWake()
                 chimedOpen = true
                 StartChime.play()
                 return
@@ -8220,12 +8237,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .rejected(let score, let word, let id, let heard):
             // The detector fired on talk; the decode of that audio says so.
             Log.info(String(format: "👂 \"%@\" (%.2f) rejected — the decode heard \"%@\"", word, score, heard))
+            timeWakeVerdict(id)
             guard let pending = wakeUnconfirmed, pending == id else {
                 WakeWord.note(id: id, word: word, score: score, outcome: "rejected", text: heard)
                 return
             }
             // The sentence its hit opened goes, without a sound (2026-11-27).
             wakeUnconfirmed = nil
+            overlay.setWakeCandidate(nil)
             guard wakeTake, listening || source.isRecording else {
                 WakeWord.note(id: id, word: word, score: score, outcome: "rejected", text: heard)
                 return
@@ -8253,6 +8272,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .error(let why):
             Log.error("👂 wake word helper: \(why)")
         }
+    }
+
+    /// The candidate whose verdict is being timed (`WakeWord.ConfirmClock`).
+    private var wakeVerdictClock: (id: String?, at: CFAbsoluteTime, onBattery: Bool)?
+
+    /// Candidate → `wake`/`rejected`, kept per power source: the `Hey Santa...`
+    /// bar's length follows what the decode really takes on this Mac.
+    private func timeWakeVerdict(_ id: String?) {
+        guard let clock = wakeVerdictClock, clock.id == id else { return }
+        wakeVerdictClock = nil
+        let seconds = CFAbsoluteTimeGetCurrent() - clock.at
+        WakeWord.ConfirmClock.record(seconds, onBattery: clock.onBattery)
+        Log.info(String(format: "🎅 the decode answered %.2f s after the hit%@ — the bar is now %.1f s",
+                        seconds, clock.onBattery ? " (battery)" : "",
+                        WakeWord.ConfirmClock.span(onBattery: clock.onBattery)))
     }
 
     /// A wake finds the app busy: a microphone open, words in flight, a held panel.
@@ -10213,7 +10247,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         out["voiceDialog"] = VoiceDialog.shared.describe
         out["djiButton"] = DjiButton.describe
         out["wakeWord"] = ["enabled": WakeWord.enabled, "onBattery": BatteryFx.onBattery,
-                           "listens": WakeWord.listens, "running": WakeWord.shared.isRunning]
+                           "listens": WakeWord.listens, "running": WakeWord.shared.isRunning,
+                           // The `Hey Santa...` row (2026-12-05): its phrase while up, and the bar's length now.
+                           "chipPhrase": overlay.wakePhrase ?? NSNull(),
+                           "confirmSpan": WakeWord.ConfirmClock.span(),
+                           "confirmSamples": WakeWord.ConfirmClock.samples(onBattery: BatteryFx.onBattery).count]
         return out
     }
 

@@ -1038,7 +1038,7 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// holding, which is where the rest of the engine's facts already live.
     private var engineText: String? {
         guard listening else { return nil }
-        return spawnCollapsed ? "\(spawnMark ?? "") \(listeningWord)" : listeningWord
+        return spawnCollapsed && wakePhrase == nil ? "\(spawnMark ?? "") \(listeningWord)" : listeningWord
     }
 
     /// **Three full stops, not `…`.** The word is a progress bar now
@@ -1048,7 +1048,8 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// three dots are the last three steps, which is the part Victor reads to
     /// know it is done.
     private var listeningWord: String {
-        opening ? openingWord : Self.listeningWord(asking: asking, prompting: prompting, micMark: micMark)
+        if let wakePhrase { return "\(wakePhrase)\(Glyphs.dotsGap)..." }
+        return opening ? openingWord : Self.listeningWord(asking: asking, prompting: prompting, micMark: micMark)
     }
 
     /// One row for the three sentences: the word differs, the `→ <mark>` is the
@@ -1164,8 +1165,15 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// The device left `micMark` for it — one place, in front of the word. An
     /// unknown device (empty) keeps the walkie.
     func setRecordDevice(_ glyph: String) {
-        recordDot.image = (glyph.isEmpty ? nil : Self.deviceGlyph(glyph))
+        recordDeviceImage = (glyph.isEmpty ? nil : Self.deviceGlyph(glyph))
             ?? Self.walkieLiveGlyph ?? Self.pulseGlyph
+        applyRecordGlyph()
+    }
+    private var recordDeviceImage: NSImage? = RelayWindow.walkieLiveGlyph ?? RelayWindow.pulseGlyph
+    /// The device breathes in the glyph column — or Santa Claude, while a wake
+    /// waits on its decode.
+    private func applyRecordGlyph() {
+        recordDot.image = wakePhrase != nil ? (Self.santaGlyph ?? recordDeviceImage) : recordDeviceImage
     }
 
     /// **A tag that says `HQ`, where a gold star used to sit** — Victor's ask,
@@ -1201,7 +1209,7 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// without any transition having happened — the pop is how it *arrives*, not
     /// what makes it true.
     private var listenBadgeShown: Bool {
-        guard listening, engineText != nil else { return false }
+        guard listening, engineText != nil, wakePhrase == nil else { return false }
         return (warmthPinned ?? listenWarmth) >= 1
     }
 
@@ -3868,7 +3876,8 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// label, so this stays correct in both of the row's homes without knowing
     /// which one it is in.
     private func applyEngineText() {
-        let warmth = warmthPinned ?? listenWarmth
+        // The wake's row is a bar of its own, off the decode's clock (`wakeWarmth`).
+        let warmth = wakePhrase != nil ? wakeWarmth : (warmthPinned ?? listenWarmth)
         let lit = engineInfo.textColor ?? (anchored ? .white : .secondaryLabelColor)
         // Opaque grey on the chip rather than a faded white: alpha over an
         // unknown backdrop is the halo problem again, one step further in.
@@ -3885,7 +3894,7 @@ private let heardLabel = NSTextField(labelWithString: "")
         // build — `🔴 ✨` and nothing else — and it is invisible in review,
         // because the *other* spawn state (a picked folder, wider chip) drew
         // correctly. Measured, not reasoned: `docs/states/spawn.png`.
-        if spawnCollapsed, let mark = spawnMark {
+        if spawnCollapsed, wakePhrase == nil, let mark = spawnMark {
             out.append(Self.inline(Self.markGlyph(mark, played: true), font: hintFont))
             out.append(NSAttributedString(string: " ", attributes: [.font: hintFont]))
         }
@@ -3964,7 +3973,7 @@ private let heardLabel = NSTextField(labelWithString: "")
         engineInfo.attributedStringValue = out
         warmthLit = steps
         placeListenExtras(after: out)
-        placeQuestion(shown: spawnCollapsed && spawnMark == Self.questionMark && !Self.questionFrames.isEmpty)
+        placeQuestion(shown: spawnCollapsed && wakePhrase == nil && spawnMark == Self.questionMark && !Self.questionFrames.isEmpty)
     }
 
     /// **The ❓ in front of `Asking...` plays the film's loop** over the hole
@@ -4621,6 +4630,9 @@ private let heardLabel = NSTextField(labelWithString: "")
             let heard = self.voicedSeconds?() ?? Date().timeIntervalSince(opened)
             let warmth = min(1, heard / Self.enoughSpeech)
             self.listenWarmth = CGFloat(warmth)
+            // The wake's bar owns the row until the decode answers (`setWakeCandidate`);
+            // the speech keeps being counted, and the next tick after it shows it.
+            if self.wakePhrase != nil { return }
             // Twelve steps in a sentence against fifteen ticks a second: the
             // overwhelming majority of these are a no-op, and rebuilding an
             // attributed string to redraw the same twelve characters is the one
@@ -4971,6 +4983,115 @@ private let heardLabel = NSTextField(labelWithString: "")
     private static let redactGlyph = Glyphs.emoji("✍️", ink: iconInk)
 
     private(set) var redacting = false
+
+    // MARK: - 🎅 The wake word, before the decode says yes
+
+    /// **`Hey Santa...` with Santa Claude in front, filling while the decode
+    /// decides** (2026-12-05, Victor: *"la wake word … să apară emoji-ul de Santa
+    /// Claude în tooltip. Apoi … un fel de progress bar, exact cum au și
+    /// dictating, transcribing, redacting … când se confirmă … iconița aia
+    /// dispare și apare iconița efectiv interesantă"*). The sentence a detector's
+    /// hit opened (`AppDelegate.wakeEvent(.candidate)`) shows, on the recording
+    /// row, the phrase it heard as a bar over `WakeWord.ConfirmClock` — the
+    /// decode's usual time — and Santa Claude breathing in the device's place.
+    /// The bar arrives full and stays full when the decode is late. `.wake` →
+    /// `confirmWake`: the last letters light, and `wakeConfirmHold` later the row
+    /// is the sentence's own (`✨ Prompting → …` with the microphone) in one
+    /// relayout. `.rejected` cancels the sentence; the row goes with it.
+    private(set) var wakePhrase: String?
+    private var wakeDeadline: Date?
+    private var wakeSpan: TimeInterval = 0
+    private var wakeConfirmed = false
+    /// `OverlayStates` alone — `pinWakeWarmth`.
+    private var wakePinned: CGFloat?
+    private var wakeTicker: Timer?
+    private var wakeEnd: DispatchWorkItem?
+    static let wakeConfirmHold: TimeInterval = 0.4
+
+    /// Santa Claude — the Slack bot's avatar (`claude-petclinic-slackbot`),
+    /// its white keyed out, at the column's size; 🎅 when the file is missing.
+    static let santaGlyph: NSImage? = {
+        guard let url = walkieURL("santa-claude"), let art = NSImage(contentsOf: url),
+              art.size.width > 0, art.size.height > 0 else { return Glyphs.emoji("🎅", ink: iconInk) }
+        let side = iconInk
+        let image = NSImage(size: NSSize(width: side, height: side))
+        image.lockFocus()
+        NSGraphicsContext.current?.imageInterpolation = .high
+        let scale = side / max(art.size.width, art.size.height)
+        let w = art.size.width * scale, h = art.size.height * scale
+        art.draw(in: NSRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        image.unlockFocus()
+        return image
+    }()
+
+    /// The phrase up (`span` = the decode's usual seconds), or nil to take it down.
+    func setWakeCandidate(_ phrase: String?, span: TimeInterval = 0) {
+        wakeEnd?.cancel()
+        wakeEnd = nil
+        wakeTicker?.invalidate()
+        wakeTicker = nil
+        wakeConfirmed = false
+        guard phrase != nil || wakePhrase != nil else { return }
+        wakePhrase = phrase
+        wakeSpan = phrase != nil ? max(0, span) : 0
+        wakeDeadline = wakeSpan > 0 ? Date().addingTimeInterval(wakeSpan) : nil
+        applyRecordGlyph()
+        if phrase != nil, wakeDeadline != nil, wakePinned == nil {
+            // `wait`'s ticker, for its reasons: fifteen a second, almost all of
+            // them nothing, ink only, never a relayout; `.common` for a held button.
+            let tick = Timer(timeInterval: 1.0 / 15.0, repeats: true) { [weak self] t in
+                guard let self, self.wakePhrase != nil, !self.wakeConfirmed else { return t.invalidate() }
+                let steps = Int((CGFloat(self.listeningWord.count) * self.wakeWarmth).rounded())
+                if steps != self.warmthLit { self.applyEngineText() }
+                if self.wakeWarmth >= 1 { t.invalidate() }   // full until the verdict
+            }
+            RunLoop.main.add(tick, forMode: .common)
+            wakeTicker = tick
+        }
+        warmthLit = -1
+        if listening { layoutContent() } else { applyEngineText() }
+    }
+
+    /// The decode heard it: the bar completes, then the row is the sentence's own.
+    func confirmWake() {
+        guard wakePhrase != nil, !wakeConfirmed else { return }
+        wakeTicker?.invalidate()
+        wakeTicker = nil
+        wakeConfirmed = true
+        applyEngineText()
+        let end = DispatchWorkItem { [weak self] in self?.setWakeCandidate(nil) }
+        wakeEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.wakeConfirmHold, execute: end)
+    }
+
+    /// Down with the sentence (`setListening(false)`), no relayout of its own.
+    private func clearWake() {
+        wakeEnd?.cancel()
+        wakeEnd = nil
+        wakeTicker?.invalidate()
+        wakeTicker = nil
+        wakeConfirmed = false
+        guard wakePhrase != nil else { return }
+        wakePhrase = nil
+        wakeDeadline = nil
+        wakeSpan = 0
+        applyRecordGlyph()
+    }
+
+    /// 0…1 through the decode's usual time; full once confirmed, or late.
+    private var wakeWarmth: CGFloat {
+        if wakeConfirmed { return 1 }
+        if let wakePinned { return wakePinned }
+        guard let deadline = wakeDeadline, wakeSpan > 0 else { return 1 }
+        return CGFloat(min(1, max(0, 1 - deadline.timeIntervalSinceNow / wakeSpan)))
+    }
+
+    /// Freeze the wake's bar at one frame, for `OverlayStates` alone.
+    func pinWakeWarmth(_ value: Double?) {
+        wakePinned = value.map { CGFloat(max(0, min(1, $0))) }
+        if wakePinned != nil { wakeTicker?.invalidate(); wakeTicker = nil }
+        applyEngineText()
+    }
 
     /// One relayout at each edge; the fill between them is the transcribing
     /// row's ink ticker. `span` 0 = no estimate (the catalogue pins its own).
@@ -5600,7 +5721,7 @@ private let heardLabel = NSTextField(labelWithString: "")
         // message is sent means the row never opens showing the last dictation's
         // total for the split second before the first shot lands.
         if value { shotCount = 0; listenOpenedAt = CACurrentMediaTime() }
-        if !value { liveCaption.setOpen(false); opening = false }
+        if !value { liveCaption.setOpen(false); opening = false; clearWake() }
         refreshTitle()
         layoutContent()          // the recording row lives and dies with this state
         reposition()             // …and the chip snaps back to the cursor

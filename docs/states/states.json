@@ -143,6 +143,30 @@
   {
     "alpha" : 0.80000000000000004,
     "group" : "Dictating",
+    "height" : 70,
+    "image" : "wake-candidate.png",
+    "note" : "**Santa Claude breathes where the microphone does, and the phrase he was heard saying is the bar** (2026-12-05, Victor: *\"să apară emoji-ul de Santa Claude în tooltip … un fel de progress bar, exact cum au și dictating, transcribing, redacting\"*). It fills over the decode's usual time — candidate → verdict is 0.4 s of audio plus the `base` decode: ~0.6–0.8 s on AC, ~2.1–2.5 s on battery beside the local model; 1.0 s \/ 2.6 s until the app has timed five verdicts on that power source, then their p90 (`WakeWord.ConfirmClock`). Late, it stays full. Rejected, the sentence is cancelled without a sound and the chip goes with it. The `🎅 Hey Santa — listening` flash it replaces borrowed the chip and hid this row.",
+    "shape" : "chip",
+    "slug" : "wake-candidate",
+    "title" : "🎅 \"Hey Santa\" heard — is it really the wake word?",
+    "when" : "The wake word's detector fired (\"Hey Santa\" or \"Hey Claude\"): the new session's sentence is already open, silently, while the decode of the last 3 s decides whether the phrase was said.",
+    "width" : 163
+  },
+  {
+    "alpha" : 0.80000000000000004,
+    "group" : "Dictating",
+    "height" : 70,
+    "image" : "wake-confirmed.png",
+    "note" : "The last letters light at the verdict, so a short decode never leaves a half-filled bar behind; then Santa Claude gives the column back to the microphone and the ✨ comes in front of `Prompting` — one relayout. Whether it becomes a ⚡ question is decided at the end, from the words (*I have a question …*).",
+    "shape" : "chip",
+    "slug" : "wake-confirmed",
+    "title" : "…the decode heard it: the phrase lights up",
+    "when" : "The decode's verdict is `wake`: for 0.4 s the whole phrase is lit, then the row is the new session's own (*This sentence opens a new session*, above), with the squelch.",
+    "width" : 163
+  },
+  {
+    "alpha" : 0.80000000000000004,
+    "group" : "Dictating",
     "height" : 93,
     "image" : "spawn-folder.png",
     "note" : "**The chosen folder gets the row a binding would have taken**, behind the ✨ (Terminal's icon until 2026-10-07, *\"the new [✨] should be there instead of that console icon\"*) — Victor's ask, 2026-09-07: *\"ca și cum aș fi fost deja bind-uit la un alt astfel de terminal … să știu dacă am setat ce trebuie\"*. The argument that removed this row was that the folder is *always* `~\/workspace`, so it said nothing; that holds until he picks one out of five, at which point the only place the choice could be checked was a label that had already gone. Since 2026-10-07 the ✨ is that row's icon and leaves `Listening...`: *not yet running* is said once, beside the folder it will run in.",
@@ -531,7 +555,7 @@
     "slug" : "flash-nothing-bound",
     "title" : "Flash — nothing bound, so no bound prompt",
     "when" : "Three seconds, on 🔼 → (or any other start of a bound prompt) with no terminal bound, and on 🔼 → mid-sentence when there is no terminal to flip to (2026-11-22).",
-    "width" : 428
+    "width" : 576
   },
   {
     "alpha" : 0.80000000000000004,
@@ -574,7 +598,7 @@
     "group" : "Flashes",
     "height" : 46,
     "image" : "flash-kamikaze-queued.png",
-    "note" : "The word goes alone the moment the prompt lands, by the route it took. Again = `☠️ Kamikaze taken back`. With no prompt anywhere, `☠️ No prompt to kamikaze`.",
+    "note" : "The word goes alone the moment the prompt lands, by the route it took. Again = `☠️ Kamikaze taken back`. With no prompt anywhere, `☠️ No prompt to kamikaze`; when the last prompt's kamikaze has already gone, `☠️ Kamikaze already sent` (2026-12-04).",
     "shape" : "flash",
     "slug" : "flash-kamikaze-queued",
     "title" : "Flash — kamikaze queued on a prompt on its way",

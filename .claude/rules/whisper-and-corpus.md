@@ -785,7 +785,13 @@ question, … să faci direct treaba într-un terminal nou"*.
   `~/.walkie-talkie/wake/hey_santa_whisper.npz`, `WT_SANTA_MODEL`, `WT_SANTA_THRESHOLD` 0.6), trained
   by `evals/wake-word/train_whisper_wake.py` on synthetic positives and **his corpus as the
   negatives**; numbers in `evals/wake-word/README.md`. Needs `faster-whisper scikit-learn` in the wake
-  venv. `wake {word}` says which phrase; the chip flashes `🎅 Hey Santa — listening`.
+  venv. `wake {word}` says which phrase. **From the hit to the verdict the chip's recording row reads
+  `Hey Santa...` / `Hey Claude...` behind Santa Claude** (2026-12-05, `RelayWindow.setWakeCandidate`;
+  the `🎅 Hey Santa — listening` flash until then), filling over `WakeWord.ConfirmClock` — 1.0 s on AC,
+  2.6 s on battery until five verdicts are timed per power source, then their p90 (0.6…4 s). Measured:
+  0.4 s of audio + the `base` decode, 0.21–0.38 s warm on AC, 1.71–2.10 s on battery (journal, *🎅 "Hey
+  Santa..." fills on the chip while the decode decides*). `wake` lights the rest and hands the row back
+  0.4 s later; `rejected` cancels the sentence with it.
 - **Measured** (2026-11-12, `evals/wake-word/`): 1 false wake (0.87) in 116 min of his corpus (300
   clips); his two mid-sentence *hey Claude* scored 0.001 / 0.014 — the threshold waits for deliberate
   takes of the phrase.

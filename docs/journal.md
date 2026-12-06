@@ -13,6 +13,7 @@ code). Read those for *what*; come here for *why* and for the history behind a r
 
 ## Superseded on the way
 
+- *The `🎅 Hey Santa — listening` flash at a wake's hit* (2026-11-27, *👂 The wake word on battery, on the hit, and on a dead stream*) — superseded 2026-12-05: the chip's recording row reads `Hey Santa...` behind Santa Claude and fills while the decode decides (*🎅 "Hey Santa..." fills on the chip while the decode decides*)
 - *🔼 → / 🔼 ↑ mid-sentence make a ⚡ question a terminal / spawn prompt* (2026-10-15, `dropQuestion`) and *Only the bar* (2026-11-22, *A question's bar offers neither ✨ nor the terminal*) — superseded 2026-11-22: both flicks are swallowed over a question (*⚡ 🔼 ↑ and 🔼 → do nothing over a question*)
 - *🔽 ↑ after a wheel crop films that area alone* (2026-11-21, in `.claude/rules/screenshots-and-selection.md`) — superseded 2026-11-22: a box is filmed by 🔽 ↑ made **inside** its wheel drag, the film only; outside a live drag 🔽 ↑ films the whole display (*🎬 The box is filmed from inside its drag*)
 - *🔽 → starts the plain dictation* (2026-09-28), *🔽 → / 🔽 ↓ stop a plain dictation without a Return* (2026-10-07), *🔼 → / 🔼 ↑ make a plain dictation a prompt* (2026-10-08), *⌃P over a plain dictation makes it a prompt* and *a plain dictation gathers copies* (2026-10-22), *a plain sentence passes 🔼 ↓ to the last prompt* (2026-10-10) — all superseded 2026-11-22: a plain dictation has a cancel (🔼 ←) and a stop (🔼, 🔽, right ⌘ ×2 — every one ends in Return), every other flick does nothing over it, ⌃P is not taken, nothing is gathered, and 🔽 → starts nothing at rest (*🎙️ A plain dictation has a cancel and a stop*). *🔼 → mid-sentence flips bound ⇄ caret* (2026-10-05) stands — for prompts
@@ -17639,3 +17640,50 @@ respectivă nu merge prea bine"* had taken only the wake word: *"scoate și scur
   quick question's `deliver` and `onLocalCancel` shapes) — the spec has drifted from the code and
   was not repaired here.
 - One commit; `git revert` it to bring the shortcut back.
+
+## 2026-12-05 — 🎅 "Hey Santa..." fills on the chip while the decode decides
+
+Victor, by mail (dictated in Romanian; the gist): *at the wake word, "Hey Claude" or "Hey Santa", the
+Santa Claude emoji must appear in the tooltip; the phrase we think was heard should get a progress bar,
+exactly like dictating, transcribing and redacting have, filling over enough time to know whether it
+really was the wake word … estimate how long the detection and the confirmation usually take … when it
+is confirmed, that icon disappears and the real one appears — the question mark or do-stuff.*
+
+- **What the candidate → verdict time is.** The helper says `candidate` at the detector's hit, waits
+  `--confirm-after-s` 0.4 s of audio, then decodes the last 3 s with faster-whisper `base`
+  (`helpers/wake_word.py`). The decode's own time (`took`, relay.log `the decode confirms it … (N s)`):
+  **0.21, 0.21, 0.23, 0.25, 0.28, 0.38 s** warm on AC (11-21…12-04), **1.71, 1.84, 2.10 s** on battery
+  beside the local model (11-27 evening). So **~0.6–0.8 s on AC, ~2.1–2.5 s on battery**. A cold run
+  through `--wav` (one process per file, 16 TTS positives from `santa/pos`, AC, `nice 5`, the live helper
+  beside it) took 0.40–1.34 s, median 0.65, p90 1.31 — a first decode, which the live helper never pays.
+  The relay.log's second-resolution pairs (33 candidates since 11-27: 30 rejected, 3 confirmed) all
+  answered in the same or the next second. Detection itself (speech → hit) is inside the detectors'
+  windows and not measurable from the logs.
+- **The row** (`RelayWindow.setWakeCandidate`): on `candidate` the recording row reads `Hey Santa...` /
+  `Hey Claude...` (`WakeWord.phrase`) as a bar — the same per-letter ramp as `Listening`/`Transcribing`/
+  `Redacting`, its own clock (`wakeWarmth`), its own 15 Hz ink ticker, no relayout — and **Santa Claude**
+  breathes in the microphone's place: `assets/santa-claude.png`, the Slack bot's avatar
+  (`claude-petclinic-slackbot/santa-avatar.png`) with the white background flood-filled away from the
+  corners, cropped, 128 px (`RelayWindow.santaGlyph`; 🎅 if the file is missing). The ✨ and the ❓
+  stand aside, the HQ tag waits. **Late, the bar stays full** until the verdict.
+- **`wake`** → `confirmWake`: the last letters light, and 0.4 s later (`wakeConfirmHold`) the row is the
+  sentence's own — microphone, ✨, `Prompting → …` — in one relayout, with the squelch as before.
+  **`rejected`** → the sentence is cancelled quietly, as since 11-27; the row goes with it. Question or
+  task is still decided from the words at the end (`WakeWord.question(in:)`), so the ✨ is what shows
+  while he talks.
+- **The bar's length learns** (`WakeWord.ConfirmClock`): 1.0 s on AC, 2.6 s on battery until five
+  verdicts have been timed in the app on that power source (`UserDefaults` `wakeConfirmSecondsAC` /
+  `…Battery`, the last 30, over 10 s dropped), then their p90 inside 0.6…4 s. Log `🎅 the decode answered
+  N s after the hit — the bar is now N s`; `GET /test/state.wakeWord {chipPhrase, confirmSpan,
+  confirmSamples}`.
+- **The `🎅 Hey Santa — listening` / `👂 Hey Claude — listening` flash at the candidate is gone** — a flash
+  borrows the chip for 2 s and would have hidden the row. A wake with the confirm off (`WT_WAKE_CONFIRM=off`,
+  no candidate) still flashes.
+- `POST /test/wake {"event": "candidate"｜"rejected", "word", "id"}` added (a candidate really opens the
+  microphone; a desk's verdict is not timed into the clock). States page: `wake-candidate`,
+  `wake-confirmed`.
+- **Desk-checked on the installed app** (00:47, AC): candidate → `state.chip` `["Hey Santa ...", "×1"]`,
+  the `kill -USR1` snapshot half a second in showed Santa Claude and `Hey ` lit; rejected → chip empty,
+  the sentence cancelled quietly (`audio staged for Recover`, as any cancel). The confirm (`wake`) path
+  was not driven live — it plays the squelch aloud; it is the `wake-confirmed` shot and `confirmWake`.
+

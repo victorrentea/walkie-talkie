@@ -89,4 +89,31 @@ final class WakeWordTests: XCTestCase {
         // A whole word only.
         XCTAssertEqual(WakeWord.withoutWakeWord("Claudette called"), "Claudette called")
     }
+
+    /// 2026-12-05: the chip's phrase.
+    func testThePhraseIsTitleCased() {
+        XCTAssertEqual(WakeWord.phrase("hey santa"), "Hey Santa")
+        XCTAssertEqual(WakeWord.phrase("hey claude"), "Hey Claude")
+        XCTAssertEqual(WakeWord.phrase(""), "Hey Claude")
+    }
+
+    /// The `Hey Santa...` bar: the measured default until five verdicts are
+    /// timed on that power source, then their p90, kept in 0.6…4 s.
+    func testTheBarFollowsTheTimedVerdicts() {
+        typealias C = WakeWord.ConfirmClock
+        XCTAssertEqual(C.span(samples: [], onBattery: false), C.defaultAC)
+        XCTAssertEqual(C.span(samples: [0.7, 0.7, 0.7, 0.7], onBattery: true), C.defaultBattery)
+        XCTAssertEqual(C.span(samples: [0.6, 0.62, 0.65, 0.7, 0.71, 0.72, 0.75, 0.78, 0.8, 1.9], onBattery: false), 0.8, accuracy: 1e-9)
+        XCTAssertEqual(C.span(samples: [0.1, 0.1, 0.1, 0.1, 0.1], onBattery: false), C.floor)
+        XCTAssertEqual(C.span(samples: [9, 9, 9, 9, 9], onBattery: true), C.ceiling)
+
+        let suite = "wake-clock-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for _ in 0..<40 { C.record(2.3, onBattery: true, defaults: defaults) }
+        C.record(15, onBattery: true, defaults: defaults)   // a stalled helper is not a decode
+        XCTAssertEqual(C.samples(onBattery: true, defaults: defaults).count, C.keep)
+        XCTAssertEqual(C.span(onBattery: true, defaults: defaults), 2.3, accuracy: 1e-9)
+        XCTAssertEqual(C.span(onBattery: false, defaults: defaults), C.defaultAC, "AC and battery are timed apart")
+    }
 }
