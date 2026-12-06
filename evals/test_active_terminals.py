@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""**`✨ Workspace` is the spawn menu's last row, never hidden, and it holds every
-session no pinned row claims.**
+"""**`✨ Workspace` is the spawn menu's last folder row, never hidden, and it holds
+every session no pinned row claims; only `💀 Recently closed` sits under it.**
+
+Since 2026-12-05 (Victor: *"pune intrarea ta ultima"*) the very last row is
+`💀 Recently closed ›` (`addClosedRow`), so `build` adds it first and
+*✨ Workspace* second.
 
 `Active terminals` was the last row from 2026-11-03 (the first since 2026-09-23)
 and is gone since 2026-11-20 (Victor: *"vreau să se distrugă aia cu Active
@@ -61,10 +65,13 @@ def check(menu: str, delegate: str) -> list[str]:
     if not build:
         return ["`SpawnFolderMenu.build(size:)` is gone"]
     adds = [(i, l) for i, l in enumerate(build)
-            if re.search(r"\b(add|addHeader|addSeparator|addActiveRow|addWorkspaceRow)\(", l)]
-    if not adds or "addWorkspaceRow(" not in adds[0][1]:
-        problems.append("`addWorkspaceRow` is not the first row `build` adds — bottom-up, "
-                        "that means *✨ Workspace* is not the last row on screen")
+            if re.search(r"\b(add|addHeader|addSeparator|addActiveRow|addWorkspaceRow|addClosedRow)\(", l)]
+    if not adds or "addClosedRow(" not in adds[0][1]:
+        problems.append("`addClosedRow` is not the first row `build` adds — bottom-up, "
+                        "that means *💀 Recently closed* is not the last row on screen")
+    if len(adds) < 2 or "addWorkspaceRow(" not in adds[1][1]:
+        problems.append("`addWorkspaceRow` is not the second row `build` adds — "
+                        "*✨ Workspace* is not right above *💀 Recently closed*")
     if "addActiveRow(" in menu:
         problems.append("*Active terminals* is back (`addActiveRow`) — it went on 2026-11-20")
     ws = [l for l in build if "addWorkspaceRow(" in l]
@@ -90,7 +97,8 @@ def check(menu: str, delegate: str) -> list[str]:
         problems.append("a late pick (after the words were sent) is no longer refused")
 
     commit = " ".join(code(function_body(delegate, "private func commit(_ m: Message)")))
-    if not re.search(r"!isBound \|\| spawnPickInFlight != nil", commit):
+    # The hold (2026-09-23), written as its own `if` since the 2026-11-22 rewrite.
+    if not re.search(r"m\.target == nil, spawnPickInFlight != nil \{\s*.*?pickWaiting\.append\(m\)", commit):
         problems.append("`commit` does not hold the sentence while a session "
                         "pick is still binding — the words could reach the old terminal")
     return problems
@@ -110,7 +118,7 @@ def main() -> int:
                             "        y = addActiveRow(at: y, size: size, to: root)\n"
                             "        y = addWorkspaceRow(at: y, size: size, to: root)\n", 1)
         orphans = menu.replace("rest: workspacePath", "rest: nil", 1)
-        leaky = delegate.replace("!isBound || spawnPickInFlight != nil", "!isBound", 1)
+        leaky = delegate.replace("m.target == nil, spawnPickInFlight != nil {", "m.target == nil, false {", 1)
         cases = {"row moved to the top": (broken, delegate),
                  "row hidden when empty": (hidden, delegate),
                  "Active terminals back": (back, delegate),
@@ -128,7 +136,7 @@ def main() -> int:
     for p in problems:
         print(f"FAIL: {p}")
     if not problems:
-        print("ok: ✨ Workspace is the last row, holds the leftover sessions, and a session pick binds")
+        print("ok: 💀 Recently closed is the last row, ✨ Workspace right above it with the leftover sessions, and a session pick binds")
     return 1 if problems else 0
 
 

@@ -7374,6 +7374,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // `spawnPending` as it takes the words, so a click after that
             // belongs to a sentence already delivered.
             guard let self = self, self.spawnPending else { return }
+            // **A session closed earlier, taken back** (2026-12-05) — resumed
+            // under the pointer, and the sentence goes to it.
+            if let closed = choice.closed {
+                self.resumeIntoSpawn(closed)
+                return
+            }
             // **A session line is not a folder: it is the session
             // he wants, already running** (2026-09-23, *"a submenu opens that
             // lets me bind this prompt to that terminal"*).
@@ -7484,6 +7490,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.setSpawnDestination("✨ \(Self.spawnFolderName)", mark: "✨")
         }
         overlay.flash("⚠️ no terminal on \(tty) — still a new session", duration: 4)
+    }
+
+    /// **A session closed earlier, resumed and made the sentence's destination**
+    /// — a row of the spawn menu's *💀 Recently closed ›* (2026-12-05, Victor:
+    /// *"când dau click pe ea din acel meniu, deja să o resuscitezi, să o
+    /// pornești, să faci resume, să mă uit ce avea. Sub mouse. Dictarea rămâne
+    /// pornită ca să pot să continui eu discuția cu el"*).
+    ///
+    /// **At the click, not at the end of the sentence**: `claude --resume <id>`
+    /// opens in a window of its own (`SpawnTerminal.resumeClaude`, the Rebind
+    /// search's ⏎) and that window is brought **under the pointer**
+    /// (`presentAtPointer`) so he reads what it had while he is still talking.
+    /// The microphone stays open.
+    ///
+    /// **The words wait for the session, not only for the bind**: the window
+    /// exists at once but Claude Code takes seconds to load a long transcript,
+    /// and a sentence typed before it would reach the launcher's shell (refused
+    /// by the guard, kept undelivered). So `spawnPickInFlight` stays raised
+    /// until `RecentlyClosed.waitForSession` answers (≤ 30 s), and `commit`
+    /// parks whatever arrives in `pickWaiting` — the *Active Terminals* pick's
+    /// own wait, reused. Then the bind, and the parked words go to it.
+    /// A resume that fails puts the spawn back (`spawnAfterFailedPick`).
+    private func resumeIntoSpawn(_ session: RecentlyClosed.Session) {
+        let name = session.name
+        Log.info("💀 spawn → resume \(session.id.prefix(8)) «\(name)» in \(session.directory), closed \(RecentlyClosed.ago(session.closedAt)) — picked from the folder menu (\(listening ? "mid-sentence" : "during the settle"))")
+        let folder = spawnFolder
+        clearSpawn()
+        let marker = "resume:\(session.id)"
+        spawnPickInFlight = marker
+        pickWaiting = []
+        // The chip names where the words are going while the session loads.
+        overlay.setSpawnDestination("💀 \(name)", mark: "💀", icon: RelayWindow.sparkleGlyph,
+                                    logo: ProjectLogo.logo(forDirectory: session.directory))
+        let near = NSEvent.mouseLocation
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let opened = SpawnTerminal.resumeClaude(session: session.id, directory: session.directory, near: near)
+            guard case .opened(let tty) = opened else {
+                if case .failed(let why) = opened { Log.error("💀 resume failed: \(why)") }
+                DispatchQueue.main.async { self.landResumedPick(marker: marker, tty: "a resumed session", folder: folder, bound: nil) }
+                return
+            }
+            // Under the pointer, to read what it had (a Terminal.app window;
+            // an Orca tab stays where Orca keeps it).
+            if !TerminalBinding.presentAtPointer(tty: tty) {
+                Log.info("💀 \(tty) not centred on the pointer — not a Terminal.app window")
+            }
+            let started = Date()
+            let ready = RecentlyClosed.waitForSession(onTTY: tty)
+            Log.info("💀 \(tty): the resumed session \(ready ? "is up" : "did not register") after \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
+            let bound = self.terminal.bind(tty: tty, spawned: true)
+            DispatchQueue.main.async { self.landResumedPick(marker: marker, tty: tty, folder: folder, bound: bound) }
+        }
+    }
+
+    /// The end of `resumeIntoSpawn`: the bind shown, the parked words sent to it
+    /// — or, with no bind, the spawn put back.
+    private func landResumedPick(marker: String, tty: String, folder: String?, bound: TerminalBinding.Target?) {
+        var waiting: [Message] = []
+        let mine = spawnPickInFlight == marker
+        if mine {
+            spawnPickInFlight = nil
+            waiting = pickWaiting
+            pickWaiting = []
+            overlay.setSpawnDestination(nil)
+        }
+        guard let bound = bound else {
+            if mine { spawnAfterFailedPick(tty: tty, folder: folder, waiting: waiting) }
+            return
+        }
+        Log.info("📍 bound to the resumed session on \(bound.address)")
+        // A newer pick or bind took over meanwhile: its sentence is not ours.
+        guard mine else { return }
+        showBound(bound)
+        for var m in waiting {
+            Log.info("💀 the resumed session is up — sending the sentence that waited for it")
+            m.target = bound
+            commit(m)
+        }
     }
 
     /// The tty an *Active Terminals* pick is binding right now — see

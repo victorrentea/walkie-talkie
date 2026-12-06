@@ -17687,3 +17687,66 @@ is confirmed, that icon disappears and the real one appears — the question mar
   the sentence cancelled quietly (`audio staged for Recover`, as any cancel). The confirm (`wake`) path
   was not driven live — it plays the squelch aloud; it is the `wake-confirmed` shot and `confirmWake`.
 
+## 2026-12-05 — 🕘 Recently closed: a session taken back from the spawn menu
+
+Victor: *"un nou submeniu … când promptez un terminal nou, în care să-mi arăți sesiunile abia
+închise. Cu kamikaze, și ideal și fără kamikaze, să le pot relua ușor. Deseori închid o sesiune și
+apoi vreau să o iau. Mi-arăți când am închis, acum cât timp în urmă și ce titlu avea? … când dau
+click pe ea din acel meniu, deja să o resuscitezi, să o pornești, să faci resume, să mă uit ce avea.
+Sub mouse. Dictarea rămâne pornită ca să pot să continui eu discuția cu el."*
+
+- **The first row under `Start Claude in…`: `🕘 Recently closed ›`** — nearest the hand, since the
+  menu opens below-right of the pointer. `✨ Workspace` stays the last row. A hover or click opens a
+  submenu (the Workspace submenu's panel, `openSubmenu` now serves both); `— none`, dimmed, when
+  nothing closed in the last day.
+- **Found on disk, nothing recorded** (`RecentlyClosed.scan`, ~tens of ms, off main, at every
+  opening; the last answer is shown until it lands). Every `~/.claude/projects/*/<id>.jsonl` written
+  in the last 24 h, minus the ids a live `~/.claude/sessions/<pid>.json` names, minus `claude -p`
+  runs (`entrypoint` `sdk-cli`: ⚡, Flux, crons — only `cli` is a terminal session), minus a folder
+  no longer on disk; newest first, ≤ 15.
+- **The close time is the transcript's mtime.** Measured on this day's transcripts: Claude Code
+  appends `cost-state` / `api-request-route` as it exits, so a session idle since 10:17 and closed
+  at 15:28 has its file last written at 15:28 (its last timestamped record says 10:17).
+- **The title is the window's**, by `terminal-title.sh`'s precedence: the last `<context>title: …
+  </context>`, else `customTitle` (/rename), else `aiTitle`; from the last 512 KB, else the first
+  256 KB. A placeholder (no letter or digit, e.g. a transcript quoting the hook's `…`) is skipped
+  for the one before it — the first picture had a row titled `…`.
+- **A row is two lines**: Terminal's icon, `☠️ ` + title (☠️ = `sentKamikaze`, now internal), then
+  `folder · 12 min ago · 10:12 PM` dimmer — the clock in the Mac's own 12/24-hour style.
+- **A click resumes at once, under the pointer, and the sentence goes there**
+  (`AppDelegate.resumeIntoSpawn`): `SpawnTerminal.resumeClaude` (the Rebind search's ⏎) →
+  `presentAtPointer` → `RecentlyClosed.waitForSession` (a pid on that tty registered in
+  `~/.claude/sessions/`, + 1.5 s, ≤ 30 s) → `bind(tty:spawned:)` → `showBound` → the parked words.
+  The microphone never closes. **The words wait for the session, not only the bind**:
+  `spawnPickInFlight` (the *Active Terminals* pick's hold, reused with a `resume:<id>` marker) stays
+  up until Claude has registered, so a sentence ended while the transcript still loads is parked in
+  `pickWaiting` rather than typed at the launcher's shell (the guard would refuse it). A resume that
+  cannot open or bind puts the spawn back (`spawnAfterFailedPick`). The chip shows `🕘 <title>` while
+  it loads.
+- `WT_SHOOT_MENU=… WT_SHOOT_CLOSED=1` draws it open; `RecentlyClosedTests` (a fake `~/.claude`).
+- Noted, not fixed: `evals/test_active_terminals.py` already failed on HEAD — its regex wants
+  `!isBound || spawnPickInFlight != nil` in `commit`, which the 2026-11-22 rewrite split into two
+  `if`s (the hold is still there).
+- **An hour later: last row, a skull, no clock** (Victor: *"pune intrarea ta ultima, pune-i în față
+  un cap de mort, în loc de ceas și nu mai afișa data efectivă în care s-a închis … doar acum cât
+  timp în urmă … minutes ago sau one hour ago sau two hours ago. Sau yesterday"*). The row moved
+  under *✨ Workspace* (added first by `build`; `evals/test_active_terminals.py` now holds that, and
+  its `commit` check reads the hold's own `if` again), reads `💀 Recently closed`, and the second
+  line is `folder · closed 12 min ago` (`RecentlyClosed.ago`: minutes under an hour, `N hours ago`
+  the same day, `yesterday` before midnight). Supersedes *the first row under the header* and the
+  clock above.
+
+## 2026-12-05 — 🤲 Hovered, the hand takes the line's highlight
+
+Victor: *"când mut mouse-ul pe cele două mânuțe din dreapta, din modala de Start New Session, cele
+două mânuțe să aibă o evidență mai puternică când le-am făcut hover … Pare că dau click tot pe
+sesiune, nu pe mânuțe."* The whole line stayed blue under the 🤲 (it is inside the line), and the
+🤲's own hover was only 0.55 → 1 alpha — which the line's hover already gave it. Now the hand on the
+🤲 (`RaiseButton.onHover` → `FolderRow.raiseHot`) takes the blue off the line (an 8 % ground stays),
+puts it on a pill behind the 🤲, and draws the glyph a third larger; the target grew to the star
+column + 5 pt each side, the line's full height. Seen in `WT_SHOOT_RAISE_HOT=1`.
+- **2026-12-06: grey until hovered** (Victor: *"să rămână mâinile gri când e selectat rândul. Să
+  devină colorate și mai opace când mouse-ul e pe ele"*). The 🤲 is drawn from an image now: its
+  greys (`ProjectIcons.grey`) at 0.5, 0.75 while the line is lit; colour, full opacity and the pill
+  only with the hand on it. Before, the line's hover alone made it coloured and opaque — the same
+  look as being on it.

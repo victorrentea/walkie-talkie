@@ -1512,7 +1512,7 @@ final class TerminalBinding {
     /// live transcript whole each time the folder menu opened took the look to
     /// 2.9 s with a dozen sessions (the walkie-talkie ones all *say* kamikaze, so
     /// the byte test never short-cut them), past the ghost's cap.
-    private static func sentKamikaze(transcript: URL) -> Bool {
+    static func sentKamikaze(transcript: URL) -> Bool {
         let key = transcript.path
         kamikazeLock.lock(); let known = kamikazeScan[key]; kamikazeLock.unlock()
         if known?.yes == true { return true }

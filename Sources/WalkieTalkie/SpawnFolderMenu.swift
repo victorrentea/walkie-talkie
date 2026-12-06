@@ -180,6 +180,10 @@ enum SpawnFolderMenu {
         var busy: Bool = false
         /// The session was told `kamikaze` — a ☠️, beside the ⏳ if busy (2026-11-28).
         var kamikazed: Bool = false
+        /// **Set on the *Recently closed* rows only** (2026-12-05) — a session
+        /// whose window is gone, to be resumed (`claude --resume`) and given the
+        /// sentence; `path` is its folder.
+        var closed: RecentlyClosed.Session? = nil
     }
 
     /// **The folder rows, in the order they are drawn**: the pinned ones,
@@ -267,6 +271,11 @@ enum SpawnFolderMenu {
     /// hover still opens the list of every other folder.
     static let workspaceLabel = sparkle + "Workspace"
     static let workspaceEmptyLabel = sparkle + "Workspace — none"
+    /// The last row, under *✨ Workspace* and its sessions (2026-12-05 — the first
+    /// row for its first hour; Victor: *"pune intrarea ta ultima, pune-i în față un
+    /// cap de mort, în loc de ceas"*): the sessions closed in the last day, in a submenu.
+    static let closedLabel = "💀 Recently closed"
+    static let closedEmptyLabel = "💀 Recently closed — none"
 
     /// It says what the rows are for. Every one of them is a bare folder name,
     /// which is unmistakable once you know what the menu is and says nothing at
@@ -314,6 +323,11 @@ enum SpawnFolderMenu {
     /// The last row, kept so a scan landing can restyle it and the submenu
     /// knows where to hang.
     private static weak var workspaceRow: ActiveRow?
+    /// *💀 Recently closed ›* (2026-12-05) and what it offers — nil until the
+    /// scan (`fillClosed`) has answered; the last answer is shown meanwhile.
+    private static weak var closedRow: ActiveRow?
+    private static var closed: [RecentlyClosed.Session]?
+    private static var lastClosed: [RecentlyClosed.Session]?
     /// Every live session found, before `regroup` shares them out between the
     /// folder rows and *✨ Workspace* (`children`). Finding them is an
     /// `osascript` and a `ps` (`TerminalBinding.activeAgentSessions`), so it
@@ -410,6 +424,7 @@ enum SpawnFolderMenu {
         workspace = workspaceSections()
         boundTTY = bound
         allSessions = lastSessions
+        closed = lastClosed
         regroup()
         chosen = pick
 
@@ -469,6 +484,7 @@ enum SpawnFolderMenu {
         DispatchQueue.main.asyncAfter(deadline: .now() + ghostCap, execute: cap)
         startHand()
         fillActive(for: p)
+        fillClosed(for: p)
         // **A fresh scan on the way past, if the last is stale** — never waited
         // on: the submenu shows the last one, and is redrawn if it is open when
         // the new one lands.
@@ -524,6 +540,29 @@ enum SpawnFolderMenu {
                 }
             }
         }
+    }
+
+    /// **The sessions closed in the last day, looked for off the main thread**
+    /// (`RecentlyClosed.scan`, tens of ms) and handed to **this** menu: the row
+    /// restyles itself in place (its width was measured for both labels), and an
+    /// open submenu is rebuilt where it hangs.
+    private static func fillClosed(for p: NSPanel) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let started = Date()
+            let found = RecentlyClosed.scan()
+            DispatchQueue.main.async {
+                lastClosed = found
+                Log.info("💀 \(found.count) session(s) closed in the last day — found in \(Int(Date().timeIntervalSince(started) * 1000)) ms")
+                guard panel === p else { return }
+                closed = found
+                closedRow?.update(items: closedChoices)
+                if subpanel != nil, let owner = submenuOwner, owner === closedRow { openSubmenu(for: owner) }
+            }
+        }
+    }
+
+    private static var closedChoices: [Choice]? {
+        closed.map { $0.map { Choice(name: $0.name, path: $0.directory, closed: $0) } }
     }
 
     /// **The ghost goes and the real rows come up**, laid out around the same
@@ -738,15 +777,16 @@ enum SpawnFolderMenu {
         // **Measured for its longest label**, so the answer arriving
         // (`fillActive`) rewrites the row without resizing the panel under the
         // hand. Its chevron sits in the star column.
-        let activeWidth = [workspaceLabel, workspaceEmptyLabel]
+        let activeWidth = [workspaceLabel, workspaceEmptyLabel, closedLabel, closedEmptyLabel]
             .map { ($0 as NSString).size(withAttributes: [.font: rowFont]).width }
             .max() ?? 0
         // The star sits inside every row, so the rows have to be wide enough for
         // the longest name *and* the glyph; the header has no star and is
         // measured on its own.
         let width = max(max(widest, activeWidth) + starGap + starSize, headerWidth) + 2 * (pad + rowInset)
-        // *✨ Workspace* under the pinned folders, the last row (2026-11-20).
-        let bottom = rowHeight
+        // *✨ Workspace* under the pinned folders (2026-11-20), *💀 Recently
+        // closed* under it, the last row (2026-12-05).
+        let bottom = 2 * rowHeight
         let height = 2 * pad + headerHeight + CGFloat(all.count) * rowHeight + bottom
             + CGFloat(sessions.count) * sessionHeight
         return NSSize(width: ceil(width), height: ceil(height))
@@ -770,6 +810,8 @@ enum SpawnFolderMenu {
         // **Last, always** — dimmed rather than hidden with nothing behind it.
         // `evals/test_active_terminals.py` holds this line to being the first
         // row added, i.e. the bottom one.
+        // *💀 Recently closed* under it, the very last (2026-12-05).
+        y = addClosedRow(at: y, size: size, to: root)
         y = addWorkspaceRow(at: y, size: size, to: root)
         for choice in rendered.reversed() { y = add(choice, at: y, size: size, to: root) }
         _ = addHeader(header, at: y, size: size, to: root)
@@ -870,6 +912,19 @@ enum SpawnFolderMenu {
         row.onClick = { take(Choice(name: (path as NSString).lastPathComponent, path: path)) }
         root.addSubview(row)
         workspaceRow = row
+        return y + rowHeight
+    }
+
+    /// **The last row: *💀 Recently closed ›*** (2026-12-05) — hover or click
+    /// opens the sessions closed in the last day; dimmed `— none` when there are
+    /// none.
+    private static func addClosedRow(at y: CGFloat, size: NSSize, to root: NSView) -> CGFloat {
+        let row = ActiveRow(frame: NSRect(x: pad, y: y, width: size.width - 2 * pad, height: rowHeight),
+                            font: rowFont, label: closedLabel, emptyLabel: closedEmptyLabel)
+        row.update(items: closedChoices)
+        row.onEnter = { [weak row] in if let row { SpawnFolderMenu.openSubmenu(for: row) } }
+        root.addSubview(row)
+        closedRow = row
         return y + rowHeight
     }
 
@@ -974,16 +1029,21 @@ enum SpawnFolderMenu {
         guard let p = panel, let window = owner.window else { return }
         // Only *Workspace* has one since 2026-11-20 (*Active terminals* is gone;
         // a folder's sessions are lines under it since 2026-10-09).
-        guard owner is ActiveRow, owner === workspaceRow else { closeSubmenu(); return }
+        // And *💀 Recently closed* since 2026-12-05.
+        guard owner is ActiveRow, owner === workspaceRow || owner === closedRow else { closeSubmenu(); return }
+        let isClosed = owner === closedRow
         // Nothing to offer: the row says so and opens nothing.
-        if let sections = workspace, sections.isEmpty { closeSubmenu(); return }
+        if !isClosed, let sections = workspace, sections.isEmpty { closeSubmenu(); return }
+        if isClosed, let found = closed, found.isEmpty { closeSubmenu(); return }
         if submenuOwner !== owner { setOpen(submenuOwner, false) }
         submenuOwner = owner
         setOpen(owner, true)
         let row = owner
         let screen = NSScreen.screens.first { $0.frame.intersects(p.frame) } ?? NSScreen.main
         let visible = screen?.visibleFrame ?? p.frame
-        let content = buildWorkspaceSubmenu(workspace, maxHeight: visible.height)
+        let content = isClosed
+            ? buildClosedSubmenu(closed, maxHeight: visible.height)
+            : buildWorkspaceSubmenu(workspace, maxHeight: visible.height)
         let size = content.frame.size
         let rowTop = window.convertToScreen(row.convert(row.bounds, to: nil)).maxY
         var x = p.frame.maxX - 2
@@ -1137,6 +1197,52 @@ enum SpawnFolderMenu {
         scroll.verticalScrollElasticity = .none
         scroll.documentView = list
         // Unflipped, so the top of the list is its highest y.
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: full - shown))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        root.addSubview(scroll)
+        return root
+    }
+
+    /// **The sessions closed in the last day, newest first** (2026-12-05) — a
+    /// two-line row each: the title the window wore (☠️ in front of one that
+    /// killed itself), then `folder · closed 12 min ago`. A click resumes it
+    /// under the pointer and gives it the sentence (`AppDelegate`'s pick).
+    /// `Looking…` until the first scan has answered; scrolls past the screen.
+    private static func buildClosedSubmenu(_ sessions: [RecentlyClosed.Session]?, maxHeight: CGFloat) -> NSView {
+        guard let sessions, !sessions.isEmpty else { return buildSubmenu(nil) }
+        let now = Date()
+        let widest = min(maxNameWidth, sessions.map {
+            max((RecentlyClosed.headline($0) as NSString).size(withAttributes: [.font: sessionFont]).width,
+                (RecentlyClosed.detail($0, now: now) as NSString).size(withAttributes: [.font: ClosedRow.detailFont]).width)
+        }.max() ?? 0)
+        let column = ceil(widest + iconSize + iconGap + 2 * rowInset)
+        let full = ceil(2 * pad + CGFloat(sessions.count) * ClosedRow.height)
+        let shown = min(full, floor(maxHeight - 2 * gap))
+        let scrolls = full > shown
+        let size = NSSize(width: 2 * pad + column + (scrolls ? 8 : 0), height: shown)
+        let root = HoverRoot(frame: NSRect(origin: .zero, size: size))
+        root.onHover = { SpawnFolderMenu.setHovered($0, submenu: true) }
+        addSurface(to: root)
+        let list = NSView(frame: NSRect(x: 0, y: 0, width: size.width, height: full))
+        var top = full - pad
+        for session in sessions {
+            top -= ClosedRow.height
+            let row = ClosedRow(frame: NSRect(x: pad, y: top, width: column, height: ClosedRow.height),
+                                session: session, now: now)
+            row.onClick = { take(Choice(name: $0.name, path: $0.directory, closed: $0)) }
+            list.addSubview(row)
+        }
+        guard scrolls else {
+            root.addSubview(list)
+            return root
+        }
+        let scroll = NSScrollView(frame: root.bounds)
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.verticalScrollElasticity = .none
+        scroll.documentView = list
         scroll.contentView.scroll(to: NSPoint(x: 0, y: full - shown))
         scroll.reflectScrolledClipView(scroll.contentView)
         root.addSubview(scroll)
@@ -1496,6 +1602,11 @@ final class FolderRow: NSView {
     var onRaise: ((SpawnFolderMenu.Choice) -> Void)?
     /// A running session's line — it wears the 🤲 where a folder has its star.
     private var raises: Bool { !(choice.tty ?? "").isEmpty }
+    /// **The hand is on the 🤲, not on the line** (2026-12-05, Victor: *"cele două
+    /// mânuțe să aibă o evidență mai puternică când le-am făcut hover … pare că
+    /// dau click tot pe sesiune, nu pe mânuțe"*): the line drops its highlight and
+    /// the 🤲 wears it instead, so the blue says which of the two clicks is next.
+    private var raiseHot = false { didSet { if raiseHot != oldValue { needsDisplay = true } } }
     /// The pointer arriving on this row — the menu's cue that the hand has left
     /// *Active Terminals* for another row.
     var onEnter: (() -> Void)?
@@ -1510,10 +1621,18 @@ final class FolderRow: NSView {
         // **A terminal row has nothing to pin — it is not a folder; it has a 🤲
         // in the star's place instead** (2026-11-20), bringing it to the front.
         if raises {
-            let button = RaiseButton(frame: box)
+            // A target wider than the glyph (2026-12-05): the pill drawn under the
+            // hand is the area that answers, and a 16 pt square was easy to miss
+            // into the row.
+            let button = RaiseButton(frame: NSRect(x: box.minX - 5, y: 1,
+                                                   width: box.width + 10, height: frame.height - 2))
             button.onClick = { [weak self] in
                 guard let self else { return }
                 self.onRaise?(self.choice)
+            }
+            button.onHover = { [weak self] on in
+                guard let self else { return }
+                self.raiseHot = on
             }
             addSubview(button)
         }
@@ -1529,9 +1648,13 @@ final class FolderRow: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func draw(_ dirtyRect: NSRect) {
-        let lit = enabled && (hot || open)
+        let lit = enabled && (hot || open) && !raiseHot
         if lit {
             NSColor.selectedContentBackgroundColor.withAlphaComponent(0.9).setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 6, yRadius: 6).fill()
+        } else if raiseHot {
+            // Faintly, so the line still reads as the one the 🤲 belongs to.
+            NSColor.labelColor.withAlphaComponent(0.08).setFill()
             NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 6, yRadius: 6).fill()
         }
         // White on the selection fill wins in either appearance, the way the ✕
@@ -1610,6 +1733,8 @@ final class FolderRow: NSView {
         hot = true; setStarHot(true); needsDisplay = true
     }
     override func mouseExited(with event: NSEvent) { hot = false; setStarHot(false); needsDisplay = true }
+    /// For `WT_SHOOT_*`: the hand on the line.
+    func showHot() { hot = true; setStarHot(true); needsDisplay = true }
 
     private func setStarHot(_ on: Bool) {
         for v in subviews { (v as? StarButton)?.rowHot = on; (v as? RaiseButton)?.rowHot = on }
@@ -1701,6 +1826,79 @@ final class ActiveRow: NSView {
     // except on *✨ Workspace*, where it opens a session.
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) { if let onClick { onClick() } else { onEnter?() } }
+}
+
+// MARK: - Recently closed
+
+/// **A session whose window is gone** (2026-12-05): Terminal's icon, the title
+/// it wore on the first line (☠️ when it killed itself), `folder · closed 12 min
+/// ago` dimmer under it. Lit under the hand like every row; a click resumes it.
+final class ClosedRow: NSView {
+    static let height: CGFloat = 40
+    static let detailFont = NSFont.systemFont(ofSize: 12)
+    private let session: RecentlyClosed.Session
+    private let now: Date
+    private var hot = false
+    var onClick: ((RecentlyClosed.Session) -> Void)?
+
+    init(frame: NSRect, session: RecentlyClosed.Session, now: Date) {
+        self.session = session
+        self.now = now
+        super.init(frame: frame)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if hot {
+            NSColor.selectedContentBackgroundColor.withAlphaComponent(0.9).setFill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 6, yRadius: 6).fill()
+        }
+        let ink = hot ? NSColor.white : NSColor.labelColor
+        let dim = hot ? NSColor.white.withAlphaComponent(0.8) : NSColor.secondaryLabelColor
+        var x = SpawnFolderMenu.rowInset
+        let s = SpawnFolderMenu.iconSize
+        if let icon = Self.terminalIcon {
+            icon.draw(in: NSRect(x: x, y: (bounds.height - s) / 2, width: s, height: s))
+        }
+        x += s + SpawnFolderMenu.iconGap
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        let width = bounds.width - x - SpawnFolderMenu.rowInset
+        let title = NSAttributedString(string: RecentlyClosed.headline(session),
+                                       attributes: [.font: NSFont.systemFont(ofSize: 15), .foregroundColor: ink,
+                                                    .paragraphStyle: style])
+        let detail = NSAttributedString(string: RecentlyClosed.detail(session, now: now),
+                                        attributes: [.font: Self.detailFont, .foregroundColor: dim,
+                                                     .paragraphStyle: style])
+        let th = title.size().height, dh = detail.size().height
+        let gap: CGFloat = 1
+        let base = (bounds.height - th - dh - gap) / 2
+        detail.draw(with: NSRect(x: x, y: base, width: width, height: dh),
+                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        title.draw(with: NSRect(x: x, y: base + dh + gap, width: width, height: th),
+                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    private static let terminalIcon: NSImage? = {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
+        else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }()
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: bounds,
+                                       options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { hot = true; needsDisplay = true }
+    override func mouseExited(with event: NSEvent) { hot = false; needsDisplay = true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {}
+    override func mouseUp(with event: NSEvent) { onClick?(session) }
 }
 
 // MARK: - The ghost
@@ -1830,26 +2028,45 @@ private final class StarButton: NSView {
 /// the hand.
 final class RaiseButton: NSView {
     var onClick: (() -> Void)?
+    /// The hand arriving on / leaving the 🤲 — its line hands the highlight over.
+    var onHover: ((Bool) -> Void)?
     var rowHot = false { didSet { if rowHot != oldValue { needsDisplay = true } } }
-    private var hot = false
+    private(set) var hot = false
 
     /// **🤲, not a drawn ▢** (same day, Victor: *"instead of the box, put a hand
     /// offering"*) — the session held out to him. An emoji keeps its own colours,
     /// so the dim-until-hovered of the star is an alpha, not an ink.
     static let glyph = "🤲"
 
+    /// **Hovered, it wears the menu's highlight and grows** (2026-12-05): the blue
+    /// pill the line gives up (`FolderRow.raiseHot`), the glyph a third larger —
+    /// the click about to happen is unmistakably this one, not the session's.
+    /// **Grey until the hand is on it, the line's hover included** (2026-12-06,
+    /// Victor: *"să rămână mâinile gri când e selectat rândul. Să devină colorate
+    /// și mai opace când mouse-ul e pe ele"*): its colours are the hover's.
     override func draw(_ dirtyRect: NSRect) {
-        let side = min(bounds.width, bounds.height)
-        let text = NSAttributedString(string: Self.glyph,
-                                      attributes: [.font: NSFont.systemFont(ofSize: side * 0.78)])
-        let size = text.size()
-        let origin = NSPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2)
-        guard let cg = NSGraphicsContext.current?.cgContext else { return }
-        cg.saveGState()
-        cg.setAlpha(hot || rowHot ? 1 : 0.55)
-        text.draw(at: origin)
-        cg.restoreGState()
+        let glyphSide = min(SpawnFolderMenu.starSize, bounds.height)
+        if hot {
+            NSColor.selectedContentBackgroundColor.setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2.4, yRadius: bounds.height / 2.4).fill()
+        }
+        let side = glyphSide * (hot ? 1.45 : 1.2)
+        let box = NSRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
+        let image = hot ? Self.colour : Self.grey
+        image.draw(in: box, from: .zero, operation: .sourceOver, fraction: hot ? 1 : (rowHot ? 0.75 : 0.5))
     }
+
+    /// The 🤲 drawn once into an image, and its greys (`ProjectIcons.grey`).
+    private static let colour: NSImage = {
+        let side: CGFloat = 64
+        return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            let text = NSAttributedString(string: glyph, attributes: [.font: NSFont.systemFont(ofSize: side * 0.78)])
+            let size = text.size()
+            text.draw(at: NSPoint(x: (rect.width - size.width) / 2, y: (rect.height - size.height) / 2))
+            return true
+        }
+    }()
+    private static let grey: NSImage = ProjectIcons.grey(colour)
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -1858,11 +2075,14 @@ final class RaiseButton: NSView {
                                        options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
                                        owner: self))
     }
-    override func mouseEntered(with event: NSEvent) { hot = true; needsDisplay = true }
-    override func mouseExited(with event: NSEvent) { hot = false; needsDisplay = true }
+    override func mouseEntered(with event: NSEvent) { hot = true; needsDisplay = true; onHover?(true) }
+    override func mouseExited(with event: NSEvent) { hot = false; needsDisplay = true; onHover?(false) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {}
     override func mouseUp(with event: NSEvent) { onClick?() }
+
+    /// For `WT_SHOOT_RAISE_HOT`: the state the hand on it draws.
+    func showHot() { hot = true; needsDisplay = true; onHover?(true) }
 }
 
 // MARK: - Looking at it
@@ -1895,12 +2115,20 @@ extension SpawnFolderMenu {
         // the picture is of the menu once they have landed.
         boundTTY = ProcessInfo.processInfo.environment["WT_SHOOT_BOUND"]
         allSessions = TerminalBinding.activeAgentSessions()
+        closed = RecentlyClosed.scan()
         regroup()
         let list = build(size: measure())
         var submenu: NSView?
         // `WT_SHOOT_GHOST=1`: the menu as it opens, before the sessions land.
         let showGhost = ProcessInfo.processInfo.environment["WT_SHOOT_GHOST"] == "1"
         if showGhost { ghost(list) }
+        // `WT_SHOOT_RAISE_HOT=1`: the hand on the first session line's 🤲 (2026-12-05).
+        if ProcessInfo.processInfo.environment["WT_SHOOT_RAISE_HOT"] == "1",
+           let line = list.subviews.compactMap({ $0 as? FolderRow }).last(where: { row in row.subviews.contains { $0 is RaiseButton } }),
+           let button = line.subviews.compactMap({ $0 as? RaiseButton }).first {
+            line.showHot()
+            button.showHot()
+        }
         // `WT_SHOOT_MAX_HEIGHT=<pt>`: a screen that short — the rows scrolled,
         // the ▼ drawn (2026-11-20).
         let maxHeight = ProcessInfo.processInfo.environment["WT_SHOOT_MAX_HEIGHT"]
@@ -1911,10 +2139,15 @@ extension SpawnFolderMenu {
         // The sessions are lines of the menu itself (*Active terminals* is
         // gone, 2026-11-20); `WT_SHOOT_WORKSPACE=1` draws *Workspace ›* open.
         let showWorkspace = ProcessInfo.processInfo.environment["WT_SHOOT_WORKSPACE"] == "1"
-        let owner: NSView? = showGhost || !showWorkspace ? nil : workspaceRow
+        // `WT_SHOOT_CLOSED=1` draws *💀 Recently closed ›* open (2026-12-05).
+        let showClosed = ProcessInfo.processInfo.environment["WT_SHOOT_CLOSED"] == "1"
+        let owner: NSView? = showGhost ? nil : showClosed ? closedRow : showWorkspace ? workspaceRow : nil
         if let row = owner {
             setOpen(row, true)
-            let sub = buildWorkspaceSubmenu(workspace, maxHeight: NSScreen.main?.visibleFrame.height ?? 1000)
+            let screenHeight = NSScreen.main?.visibleFrame.height ?? 1000
+            let sub = row === closedRow
+                ? buildClosedSubmenu(closed, maxHeight: screenHeight)
+                : buildWorkspaceSubmenu(workspace, maxHeight: screenHeight)
             // Right of the menu, its first row level with *Active Terminals* —
             // `openSubmenu`'s geometry, in the menu's own coordinates.
             let top = row.convert(row.bounds, to: menu).maxY + pad

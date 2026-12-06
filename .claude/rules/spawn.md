@@ -170,6 +170,16 @@ have stars, *"un pătrat cu colțuri rotunjite, care să mi-l aducă în față 
   focusată"* — raised where it was, it came up on another display and looked like nothing happened):
   `TerminalBinding.presentAtPointer`, the reply pop-up's click; not a Terminal.app tab →
   `SpawnFolderMenu.onRaise` → `resolve(tty:)` → `bringToFront` where it is. Binds nothing, leaves the menu up. The line's own click still binds without raising.
+- **Hovered, the 🤲 takes the line's highlight** (2026-12-05, Victor: *"cele două mânuțe să aibă o
+  evidență mai puternică când le-am făcut hover … pare că dau click tot pe sesiune, nu pe mânuțe"*):
+  the line drops its blue (`FolderRow.raiseHot`, a faint 8 % ground left so it still reads as the
+  🤲's line), the 🤲 sits on a pill in the selection colour and grows 0.78 → 1.05 of the star size.
+  Its target is the star column + 5 pt each side, the line's full height. `WT_SHOOT_RAISE_HOT=1`
+  with `WT_SHOOT_MENU` draws it.
+- **The 🤲 is grey until the hand is on it — the line's hover too** (2026-12-06, Victor: *"să rămână
+  mâinile gri când e selectat rândul. Să devină colorate și mai opace când mouse-ul e pe ele"*):
+  `RaiseButton.grey` (`ProjectIcons.grey` of the glyph) at 0.5, 0.75 on a lit line; its colours at
+  full opacity only on its own hover, on the pill.
 
 ## Active terminals — the last row (the first until 2026-11-03) (2026-09-23 → 2026-11-20, removed)
 
@@ -213,6 +223,28 @@ recently bound terminals under the folders, `RebindHistory.openTerminals` — de
   (`hoveredMain || hoveredSub`); another row entered closes it after `submenuGrace` = 0.3 s unless
   the hand reaches it. It fades and hides with the menu.
 - **`WT_SHOOT_MENU` draws it open** with the real sessions; `WT_SHOOT_BOUND=ttysNNN` ticks one.
+
+## 💀 Recently closed › — take a closed session back (2026-12-05)
+
+Victor: *"sesiunile abia închise … cu kamikaze, și ideal și fără … când am închis, acum cât timp în
+urmă și ce titlu avea … la click … să faci resume … sub mouse. Dictarea rămâne pornită"*; an hour
+later: *"pune intrarea ta ultima, pune-i în față un cap de mort, în loc de ceas și nu mai afișa data
+efectivă … doar acum cât timp în urmă"*. → journal: *🕘 Recently closed: a session taken back from the spawn menu*
+
+- **The last row, under *✨ Workspace* and its session lines** (`addClosedRow`, an `ActiveRow`,
+  added first by `build`; the first row under the header for its first hour), labelled
+  `💀 Recently closed` (🕘 for that hour). It opens a submenu of `ClosedRow`s: title (☠️ if it killed
+  itself), then `folder · closed 12 min ago` — **never the clock** (`RecentlyClosed.ago`: `just now`,
+  `N min ago`, `1 hour ago`, `N hours ago`, `yesterday`). `— none`, dimmed, never hidden.
+- **`RecentlyClosed.scan`** at every opening, off main (`fillClosed`): transcripts written in the last
+  24 h, not live (`~/.claude/sessions/<pid>.json` + `kill 0`), `entrypoint` `cli` only (never a
+  `claude -p`), folder still on disk; ≤ 15. **mtime = the close** (Claude Code writes `cost-state` as
+  it exits). Title: last `<context>title:` › `customTitle` › `aiTitle`, placeholders skipped.
+- **A click resumes at once and the sentence goes there**: `resumeIntoSpawn` → `resumeClaude` →
+  `presentAtPointer` → `waitForSession` (≤ 30 s) → bind → parked words sent. **`spawnPickInFlight`
+  stays up until Claude has registered** — never deliver into the resumed tab before that: the
+  launcher's shell is in front and the sentence would be refused and kept undelivered.
+- `WT_SHOOT_CLOSED=1` with `WT_SHOOT_MENU` draws it open.
 
 ## A project's own mark, and the 💀 (2026-11-19)
 
@@ -508,6 +540,8 @@ star to get them onto the main list"*.
   the send flight to an existing terminal.
 - Do not scan `~/workspace` at the gesture or on the main thread, and do not put the recent half back.
 - Do not bring *Active terminals* back (2026-11-20), hide *✨ Workspace* when it is empty, move it
-  off the last row, or let a session pick's words out before its bind lands.
+  off the last folder row (only *💀 Recently closed* goes under it), or let a session pick's words out before its bind lands.
 - Do not make a folder row's click do anything but start a new session, and do not put the folder submenus back.
 - Do not hide a session that was sent `kamikaze` — it is offered with a 💀 (below).
+- Do not deliver to a session resumed from *💀 Recently closed* before `waitForSession` answers, and
+  do not list `claude -p` transcripts (`sdk-cli`) there.
