@@ -1,18 +1,36 @@
 # 📻 Walkie Talkie
 
-**Talk to your coding agent while you look at something else.**
+[⚠️ Vibe-coded]
 
-A macOS overlay. You speak, it transcribes, and the prompt lands in your
-Claude Code terminal, along with the screenshots, highlighted text and web
-elements you pointed at while talking.
+1. **Dictate** at caret + redactor auto-learning from 🎙️ prompted sessions
+2. **Ask**: 🤖 answer from training, then internet research + quotes
+3. **Prompt**:
+   (a) at caret, or<br>
+   (b) to a background agent session in terminal or VS Code / IntelliJ chat/terminal<br>
+   (c) to a new [of a common project menu], running or exited agent session
+
+- Voice is transcribed on **local model**\*, **Wispr Flow** or **ElevenLabs**
+- … and **inserted at correct position** with what you **did while talking**:
+  - **Screenshot** with **mouse location** – enough for >50% of my prompts ⭐
+  - **Cropped** screen area ("look here") ± **moved** to a new location
+  - **Screen recording** – to capture animation glitches (token eval-ed 🔽)
+  - **Anything you select** or **copy to clipboard**, including images
+  - Option to **type a few characters** – to enter new names, emojis, …
+- All triggered via **mouse gestures** ± pressed keys
+
+<!-- -->
+
+- **Screen effects** to encourage creativity
+- **Sounds** on start/stop/cancel – easier signals
+- Get **agent replies at mouse** + see completed turn token cost 💰
+- **Read face** (fatigue 😩 / happiness 😊) and **voice** (anger 😡 / hesitation 🤷)
+- **Wake word** for handsfree question/action
+
+<sub>\* I use a pipeline on a whisper-large-v3-turbo after **LoRA** on my voice: rented a $0.5M H100 for 2h, for $3, to train on 40h of .wav + transcription.txt</sub>
 
 https://github.com/user-attachments/assets/0c92b580-6b19-4906-86f9-3ec6c715b043
 
 <sub>84 s teaser, with sound. Music: "Brain Dance" by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</sub>
-
-<p align="center">
-  <img src="docs/readme/overview-slide.png" width="603" alt="Walkie Talkie on one slide: dictate, ask, prompt; what rides along with your voice (screenshot, crop, recording, selection, clipboard, typed characters); effects, sounds, replies at the mouse, wake word">
-</p>
 
 <p align="center">
   <img src="docs/readme/hero.png" width="1057" alt="Dictating with three screenshots, a highlight and a Chrome element → the prompt held behind Send and Cancel → sent">
