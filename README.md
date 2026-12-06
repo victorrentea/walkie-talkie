@@ -1,8 +1,6 @@
 # 📻 Walkie Talkie
 
-[⚠️ Vibe-coded]
-
-1. **Dictate** at caret + redactor auto-learning from 🎙️ prompted sessions
+1. **Dictate** at caret + **redactor** auto-learns from 🎙️ prompted sessions
 2. **Ask**: 🤖 answer from training, then internet research + quotes
 3. **Prompt**:
    (a) at caret, or<br>
