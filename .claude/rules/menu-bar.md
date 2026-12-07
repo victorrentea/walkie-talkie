@@ -777,8 +777,10 @@ alone read a 🔽 → sentence as bound).
   (150 ms lead silence, 1700 → 1250 Hz, its own silence at the cut — no fade), the mirror of `roger-beep.wav`.
   `chat-voice-off.wav` stays bundled for `VoiceDialog`. Victor Net maps it to `close`; the phone's
   `squelch_close.wav` is the same file since that day.
-- **The close beeps longer, not louder, same day** (Victor: *"nu vreau neapărat mai tare, dar să aibă timp
-  să se audă… uneori se aude un singur ton"*): the cut had tones of ~70/90 ms and ended mid-tone at 0.31 s.
-  `roger-beep-off.wav` is now synthesized (the originals are pure sines, peak 450 ≈ −37 dBFS, kept): 150 ms
-  silence, 1700 Hz 160 ms, 25 ms gap, 1250 Hz 200 ms, 6 ms ramps, 50 ms tail — 0.585 s. A +14 dB try was
-  reverted the same hour.
+- **The close = the opening's two tones, swapped, same day** (Victor: *"durata tonurilor trebuie să fie aceeași
+  și la început și la final… eventual un pic de spațiu în fața tonurilor… să activezi boxa Bluetooth"*):
+  `roger-beep-off.wav` is `roger-beep.wav` cut at its quiet point between the tones (0.2274 s, sample 0) and the
+  halves swapped — 1700 Hz (81 ms at half amplitude) then 1250 Hz (61 ms), each with its own fades, identical to the
+  opening's. **400 ms of lead silence** (the opening has 150 ms, but its squelch covers a waking Bluetooth speaker;
+  the old 150 ms cut sometimes lost the first tone), 30 ms tail. Earlier that day: a +14 dB try and a longer
+  synthesized pair, both reverted — the tones must match the opening's, only the lead may differ.
