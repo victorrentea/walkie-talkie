@@ -72,9 +72,9 @@ import AppKit
 /// la finalul dictării, trebuie să fie fără radio scroll și doar două bipuri inversate decât cele
 /// de la început"*): `roger-beep-off.wav` is `chat-voice-off.wav` cut at 0.31 s — the 150 ms lead
 /// silence, then 1700 → 1250 Hz, ending in its own silence, so no fade — the mirror of
-/// `roger-beep.wav`. `chat-voice-off.wav` stays in the bundle for `VoiceDialog`. **Raised 14 dB the
-/// same day** (*"nu aud clar cele două tonuri"*): the tones sit 16 dB under the squelch, so alone
-/// they were lost; the file now peaks at −23 dBFS.
+/// `roger-beep.wav`. `chat-voice-off.wav` stays in the bundle for `VoiceDialog`. **Longer, not louder, the same day** (*"să aibă timp
+/// să se audă… uneori se aude un singur ton"*): synthesized at the same level — 1700 Hz 160 ms,
+/// 25 ms gap, 1250 Hz 200 ms, ramped ends, 0.585 s in all.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
