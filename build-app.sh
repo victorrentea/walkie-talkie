@@ -206,6 +206,7 @@ cp "$DIR/assets/roger-beep.wav" "$CONTENTS/Resources/roger-beep.wav"
 cp "$DIR/assets/stop-sparkle.wav" "$CONTENTS/Resources/stop-sparkle.wav"
 cp "$DIR/assets/cancel-error.wav" "$CONTENTS/Resources/cancel-error.wav"
 cp "$DIR/assets/chat-voice-off.wav" "$CONTENTS/Resources/chat-voice-off.wav"
+cp "$DIR/assets/roger-beep-off.wav" "$CONTENTS/Resources/roger-beep-off.wav"
 # The voice-halo page, which the halo runs whole in a web view (`HaloPage`):
 # vendored from a pinned tag of the sibling repo by `tools/vendor-voice-halo.sh`
 # (a no-op without the sibling — the committed copy is what ships), then copied

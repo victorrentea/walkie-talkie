@@ -772,3 +772,8 @@ alone read a 🔽 → sentence as bound).
   metafora e că deja sunt conectat și atunci direct vorbesc cu el"*): `roger-beep.wav` = `chat-voice-on.wav`
   from 0.35 s (tones only), 150 ms lead silence. Every other opening keeps the squelch; closes unchanged.
   Phone kind `beep`.
+- **Every close is the two beeps alone, falling, since 2026-12-07** (Victor: *"fără radio scroll și doar două
+  bipuri inversate decât cele de la început"*): `roger-beep-off.wav` = `chat-voice-off.wav` cut at 0.31 s
+  (150 ms lead silence, 1700 → 1250 Hz, its own silence at the cut — no fade), the mirror of `roger-beep.wav`.
+  `chat-voice-off.wav` stays bundled for `VoiceDialog`. Victor Net maps it to `close`; the phone's
+  `squelch_close.wav` is the same file since that day.

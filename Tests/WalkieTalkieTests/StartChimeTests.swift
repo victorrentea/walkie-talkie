@@ -13,9 +13,10 @@ final class StartChimeTests: XCTestCase {
         XCTAssertEqual(StartChime.file(bound: true), "roger-beep.wav")
     }
 
-    func testEveryCloseIsTheFallingRoger() {
-        XCTAssertEqual(StartChime.file(bound: false, closing: true), "chat-voice-off.wav")
-        XCTAssertEqual(StartChime.file(bound: true, closing: true), "chat-voice-off.wav")
+    /// The opening's beeps reversed, no squelch (2026-12-07).
+    func testEveryCloseIsTheTwoBeepsFalling() {
+        XCTAssertEqual(StartChime.file(bound: false, closing: true), "roger-beep-off.wav")
+        XCTAssertEqual(StartChime.file(bound: true, closing: true), "roger-beep-off.wav")
     }
 
     func testACancelIsTheErrorBeep() {

@@ -67,6 +67,12 @@ import AppKit
 /// că metafora e că deja sunt conectat și atunci direct vorbesc cu el"*): `roger-beep.wav` is
 /// `chat-voice-on.wav` from 0.35 s (the two tones, low → high, no squelch), led by the same
 /// 150 ms of silence. Every other sentence keeps squelch + beeps; every close is unchanged.
+///
+/// **Every close is the two beeps alone, falling, since 2026-12-07** (Victor: *"sunetul de final,
+/// la finalul dictării, trebuie să fie fără radio scroll și doar două bipuri inversate decât cele
+/// de la început"*): `roger-beep-off.wav` is `chat-voice-off.wav` cut at 0.31 s — the 150 ms lead
+/// silence, then 1700 → 1250 Hz, ending in its own silence, so no fade — the mirror of
+/// `roger-beep.wav`. `chat-voice-off.wav` stays in the bundle for `VoiceDialog`.
 enum StartChime {
 
     /// `UserDefaults` beside `autosend`: a preference, not data. Absent = off.
@@ -87,7 +93,7 @@ enum StartChime {
     /// Read by Victor Net, which hands the squelch to the phone.
     static let phoneNote = Notification.Name("ro.victorrentea.walkie.squelch")
 
-    static let closeFile = "chat-voice-off.wav"
+    static let closeFile = "roger-beep-off.wav"
     static let cancelFile = "cancel-error.wav"
 
     private static let sounds: [String: NSSound] = {
@@ -101,7 +107,7 @@ enum StartChime {
         cancelled ? cancelFile : closing ? closeFile : (bound ? boundFile : openFile)
     }
 
-    /// `closing`: the microphone closing — the falling roger, for every sentence.
+    /// `closing`: the microphone closing — the two beeps falling, no squelch, for every sentence.
     /// `cancelled`: the sentence was cancelled — the error beep, whatever it was.
     static func play(bound: Bool = false, closing: Bool = false, cancelled: Bool = false) {
         guard isOn else { return }
