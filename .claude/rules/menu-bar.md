@@ -777,3 +777,6 @@ alone read a 🔽 → sentence as bound).
   (150 ms lead silence, 1700 → 1250 Hz, its own silence at the cut — no fade), the mirror of `roger-beep.wav`.
   `chat-voice-off.wav` stays bundled for `VoiceDialog`. Victor Net maps it to `close`; the phone's
   `squelch_close.wav` is the same file since that day.
+- **The close beeps +14 dB, same day** (Victor: *"nu aud clar cele două tonuri inverse"*): the tones sit at
+  −37 dBFS in both chat-voice files, 16 dB under the squelch (−20.5) — after the squelch they carry, alone they
+  vanish. `roger-beep-off.wav` now peaks at −23 dBFS. `roger-beep.wav` (bound open) left as is.
