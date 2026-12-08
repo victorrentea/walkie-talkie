@@ -234,6 +234,14 @@ over a question still does nothing.
   questions — continue from them:` then `Qn:` (the question's envelope), `  📸 <path>` per picture, `An:` (the
   best answer it got, `ReplyPanel.plain`). A first question carries nothing. Log `⚡ N earlier question(s) go
   with it`. Tests `QuickAskCarriedTests`. **Not seen on a live spawn.**
+- **A prompt started *after* the answer takes the thread too** (2026-12-08, Victor: *"când trec din modul
+  de întrebare în modul de acțiune, vreau să pasezi tot … răspunsul și întrebarea, tot"*). The log of
+  15:39:55 showed a 🔼 ↑ at rest a second after a follow-up's answer: a fresh spawn, nothing carried,
+  since only the conversion above carried it. Now `dictationBegan`: any prompt (new session, bound,
+  caret — not a ⚡ question, not a plain dictation) opening while the ⚡ pop-up is on screen
+  (`ReplyPanel.quickShown`) takes `quickThread` (≤ `turnsKept`, every question and its best answer) into
+  `carriedQuestions`. Log `⚡ the pop-up is still up — N earlier question(s) go with this prompt`.
+  ✕ the pop-up first to start clean. **Not seen on a live spawn.**
 - The bar's 🔼 ↑ over a question is `✨ new` again (`GestureHintBar.crosses`, the README's `⚡ Question` column).
 - Tests: `HotkeyTapGestureTests.testAQuestionIgnoresTheTerminalButNotTheNewSession`, `GestureHintBarTests
   .testAQuickQuestionAsks`; spec row *🔼 forward · drag up over a ⚡ question*. **Not made by hand on the mouse.**

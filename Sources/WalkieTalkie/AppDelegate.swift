@@ -4444,6 +4444,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         modelPick = nil
         interrupt = false
         carriedQuestions = []
+        // **A prompt that opens while the ⚡ conversation is still on screen takes it
+        // along** (2026-12-08, Victor: *"când trec din modul de întrebare în modul de
+        // acțiune, vreau să pasezi tot ce s-a vorbit în mai multe tururi, răspunsul și
+        // întrebarea, tot"*): 🔼 ↑ at rest after an answer made a new session that knew
+        // nothing — `dropQuestion` only carries a question converted *while recorded*.
+        // Not a question itself, not a plain dictation.
+        if !quickAsk, !cleanSentence, ReplyPanel.quickShown, !quickThread.isEmpty {
+            carriedQuestions = Array(quickThread.suffix(QuickAsk.turnsKept))
+            Log.info("⚡ the pop-up is still up — \(carriedQuestions.count) earlier question(s) go with this prompt")
+        }
         speculative = false
         transcriptDisowned = false
         caretLanding = 0
