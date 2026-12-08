@@ -51,7 +51,9 @@ import AppKit
 /// de cancel să fie asta, trimuind liniștea din laterale"*): `cancel-error.wav` — the 0.33 s of
 /// sound in his 1.95 s mp3 (0.64 → 0.97 s), mono, −10 dB (peak −31 dBFS, RMS −40 dB like the
 /// tear: beeps are dense, so a matching peak would have been 11 dB louder), the same 150 ms lead
-/// silence. `cancel-tear.wav` stays in `assets/`, unplayed.
+/// silence. `cancel-tear.wav` stays in `assets/`, unplayed. **One buzz, not two, since 2026-12-08**
+/// (Victor: *"lasă un singur buzz dacă dau cancel"*): its first 80 ms buzz and the 20 ms gap after it
+/// are cut out (samples 7056–11466), the 200 ms one stays — 0.39 s, the lead silence kept.
 ///
 /// **One radio for every sentence since 2026-12-05** (Victor: *"tonul de final pentru absolut
 /// toate dictările să fie cele două sunete de sfârșit, dar inversate, iar tonul de început pentru

@@ -768,6 +768,9 @@ alone read a 🔽 → sentence as bound).
   să fie asta, trimuind liniștea din laterale"*): `cancel-error.wav`, 0.33 s of sound from his 1.95 s mp3,
   mono, −10 dB (RMS −40 dB like the tear, peak −31 dBFS), 150 ms lead silence; `cancel-tear.wav` stays in
   `assets/`, unplayed. Victor Net maps both names to `cancel`; the phone plays `cancel_error`.
+- **The cancel is one buzz since 2026-12-08** (Victor: *"lasă un singur buzz dacă dau cancel"*): the error
+  beep's first 80 ms buzz and the 20 ms gap after it are cut (samples 7056–11466); the 200 ms buzz stays,
+  0.39 s in all. The phone's `cancel_error.wav` (victor-phone-addons) is still the two-buzz cut.
 - **The bound terminal opens on the beeps alone** (same day, Victor: *"să nu mai facă hârâitul de început …
   metafora e că deja sunt conectat și atunci direct vorbesc cu el"*): `roger-beep.wav` = `chat-voice-on.wav`
   from 0.35 s (tones only), 150 ms lead silence. Every other opening keeps the squelch; closes unchanged.
