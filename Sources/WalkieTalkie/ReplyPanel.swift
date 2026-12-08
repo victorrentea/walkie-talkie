@@ -1014,6 +1014,12 @@ enum ReplyPanel {
     /// there in `glideSeconds` (`flyHome`). False = not now, ask again at the next step: the
     /// button is down on its words, or he is typing in its field. True also when there is nothing to move — another
     /// question's pop-up, already there, or zoomed by the wheel (he is reading it large).
+    ///
+    /// **Not from under the pointer** (2026-12-08, Victor: *"dialogul să fugă în colț când
+    /// face Google Search, doar în cazul în care mut mouse-ul de pe el, când mouse-ul nu e pe
+    /// el"*): the pointer on the pop-up when the search starts → it stays, and glides the
+    /// moment the pointer leaves it (`awaitPointerLeaving`) — while the answer is still being
+    /// written; once it is done (or ⏹), it stays where it is.
     static let glideSeconds = 0.45
     @discardableResult
     static func glideToCorner(question token: Int) -> Bool {
@@ -1021,6 +1027,10 @@ enum ReplyPanel {
               openLabel?.hasPrefix(quickMark) == true else { return true }
         if selecting || (ReplyTypeBox.isOpen && ReplyTypeBox.text?.isEmpty == false) { return false }
         if let w = wheel, scale > w.scale + 0.001 { return true }
+        if quickUnderPointer {
+            awaitPointerLeaving(question: token)
+            return true
+        }
         let from = p.frame
         let to = NSRect(origin: corner(for: from.size, at: NSPoint(x: from.midX, y: from.midY)), size: from.size)
         guard abs(from.minX - to.minX) > 1 || abs(from.maxY - to.maxY) > 1 else { return true }
@@ -1032,6 +1042,22 @@ enum ReplyPanel {
         guard let picture, ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil else { return true }
         flyHome(picture.cg, from: from, to: to, panel: p, seconds: glideSeconds)
         return true
+    }
+    /// The glide held back by the pointer on the pop-up: polled every 0.15 s, it glides
+    /// when the pointer has left (and no selection or typing holds it), and gives up when
+    /// the answer is finished, stopped, closed or replaced by another question.
+    private static var leaveWatch: Timer?
+    private static func awaitPointerLeaving(question token: Int) {
+        guard leaveWatch == nil else { return }
+        Log.info("💬 ⚡ the web is searched, the pointer is on the pop-up — it glides when the pointer leaves")
+        leaveWatch = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { t in
+            guard panel != nil, liveOpen, liveToken == token, token != dismissedLive else {
+                t.invalidate(); leaveWatch = nil; return
+            }
+            if quickUnderPointer || selecting || (ReplyTypeBox.isOpen && ReplyTypeBox.text?.isEmpty == false) { return }
+            t.invalidate(); leaveWatch = nil
+            glideToCorner(question: token)
+        }
     }
     /// One ⚡ pop-up may open at the corner instead of under the pointer: the one a restart
     /// puts back (`AppDelegate.restoreQuickThread`) — nobody asked just now, the pointer is busy.
