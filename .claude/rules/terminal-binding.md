@@ -18,6 +18,7 @@ Rules for pointing the relay at a terminal, delivering into it, and keeping that
 ## What can be bound, and what the handle is
 
 - **Only Terminal.app tabs, tmux panes and editors `IDEBridge` recognises get bound; refuse everything else outright.** `bind` used to send every non-Terminal app down the paste path, so ⌘⌃B while looking at Chrome bound Chrome and typed the next dictation into whatever field held the caret — proven, with the screen locked, by binding `loginwindow`. → journal: *Only terminals get bound*
+- **Claude Desktop is the one app bound by paste** (2026-12-09, Victor: *"să mă leg la Claude Desktop. Pentru ideea de a putea lansa sesiuni în Cloud-ul lor"*): bundle `com.anthropic.claudefordesktop` (`TerminalBinding.claudeDesktop`) → `.keystroke`, label `Claude Desktop`; a sentence activates it, ⌘V into the composer that holds the caret, Return, back to the app he was in. No tty, so no read-back, no ⌃X ⌃S, no 🧠 switch, no dialog gate; a cloud session cannot open the 📁 pictures the envelope names. **Not yet tried on his screen.**
 - **The handle is never a window.** A window reference is stale by the second dictation (tabs get dragged between windows, Spaces move, order changes); all three cases are things the terminal can re-resolve:
 
   | case | address | how it delivers | guarded? |

@@ -361,6 +361,19 @@ final class TerminalBinding {
                                folder: nil, title: window.title,
                                sourceFrame: window.frame, boundAt: Date())
             }
+        } else if bundleID == Self.claudeDesktop {
+            // **Claude Desktop binds too** (2026-12-09, Victor: *"să poți să te binduiești la Claude
+            // Code Desktop … să mă leg la Claude Desktop. Pentru ideea de a putea lansa sesiuni în
+            // Cloud-ul lor"*): its Code tab's composer holds the caret when the app comes forward, so
+            // the sentence is pasted there with its Return (`paste(_:into:)`). No tty: no read-back,
+            // no ⌃X ⌃S, no model switch — and a cloud session cannot open the 📁 pictures.
+            let window = Self.focusedWindow(pid: app.processIdentifier)
+            Log.info("bind: Claude Desktop «\(window.title ?? "")» — pasted into its composer")
+            bound = Target(handle: .keystroke(pid: app.processIdentifier, app: name),
+                           label: "Claude Desktop", address: "Claude Desktop",
+                           appName: "Claude Desktop", bundleID: bundleID,
+                           folder: nil, title: window.title,
+                           sourceFrame: window.frame, boundAt: Date())
         } else {
             // **Not a terminal, and no longer bound as if it were.** Every
             // non-Terminal app used to fall through to the paste path, so ⌘⌃B
@@ -2602,6 +2615,9 @@ final class TerminalBinding {
     ///
     /// The clipboard is restored, because the relay must not cost Victor
     /// whatever he was carrying on it.
+    /// The Claude desktop app (its Code tab) — bound by paste (2026-12-09).
+    static let claudeDesktop = "com.anthropic.claudefordesktop"
+
     private static func paste(_ text: String, into app: NSRunningApplication) -> Bool {
         let saved = Clipboard.with { $0.string(forType: .string) }
 
