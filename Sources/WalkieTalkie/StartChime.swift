@@ -91,7 +91,8 @@ enum StartChime {
     /// The menu row's title.
     /// `Start/Stop Sounds` since 2026-12-04 (Victor: *"Start/Stop Sounds (în loc de Radio
     /// squelch)"*): the row is both ends now, and the close is a sparkle, not radio.
-    static let menuTitle = "Start/Stop Sounds"
+    /// 2026-12-09, Victor: *"play start stop sounds … și pune un emoji de sunet după el"*.
+    static let menuTitle = "Play Start/Stop Sounds 🔊"
 
     static let openFile = "chat-voice-on.wav"
     static let boundFile = "roger-beep.wav"
