@@ -11070,8 +11070,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 if m.interrupt, case .delivered = outcome,
                    let said = InterruptGate.receipt(sentNow: sentNow, readsBack: target.handle.readsBack || !m.interruptAsked) {
+                    // **Logged, never flashed** (2026-12-09 evening, Victor: *"nu mai vreau să văd
+                    // interrupt din tooltip … am văzut ceva cu interrupt sent now … N-are sens. Tot
+                    // timpul face interrupt"*): the menu's tick says it once; the chip says nothing.
                     Log.info("🛑 interrupt — \(said)")
-                    self.overlay.flash(said, duration: sentNow ? 1.5 : 3)
                 }
                 self.deliveriesInFlight -= 1
                 var delivered = false

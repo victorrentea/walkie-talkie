@@ -410,6 +410,10 @@ enum ReplyPanel {
         watchTimer = Timer.scheduledTimer(withTimeInterval: watchEvery, repeats: true) { _ in check() }
     }
 
+    /// Answers shown or queued lately, for the repeat check in `show`. Main thread.
+    private static var recent: [(key: String, at: Date)] = []
+    static let repeatWindow: TimeInterval = 300
+
     static func show(_ raw: String, from label: String?, tty: String? = nil, images: [URL] = []) {
         guard Thread.isMainThread else {
             DispatchQueue.main.async { show(raw, from: label, tty: tty, images: images) }
@@ -418,6 +422,16 @@ enum ReplyPanel {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.count > maxChars { text = String(text.prefix(maxChars)) + "…" }
         guard !text.isEmpty || !images.isEmpty else { return }
+        // **The same answer twice is shown once** (2026-12-09, Victor: *"am putea implementa ceva
+        // gen de deduplicare a mesajelor, să nu vină dubluri"*): an agent told "did not answer"
+        // sends again, and both used to arrive. Same sender, same words, inside `repeatWindow`.
+        let key = (tty ?? label ?? "") + "\n" + text + "\n\(images.count)"   // kept copies are stamped: count, not names
+        recent = recent.filter { Date().timeIntervalSince($0.at) < repeatWindow }
+        if recent.contains(where: { $0.key == key }) {
+            Log.info("💬 answer from \(label ?? "agent") dropped — the same words came \(Int(repeatWindow)) s ago or less")
+            return
+        }
+        recent.append((key, Date()))
         if panel != nil {
             queue.append((text, label, tty, images))
             Log.info("💬 answer from \(label ?? "agent") queued behind the open one — \(queue.count) waiting")

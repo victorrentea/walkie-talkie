@@ -390,6 +390,9 @@ me to dismiss it explicitly"*.
   the rest (`thumbLayout`). A click opens it in Preview — the `+N` one opens itself and every
   hidden one; the pop-up stays; a press that moves drags it. `questionHint` mentions
   `[--image <path> when a small picture says it better]`.
+- **A repeat is dropped, a slow confirm is not a failure** (2026-12-09): `ReplyPanel.show` drops the same
+  words from the same sender within `repeatWindow` (300 s); `walkie-reply` waits 10 s and, timed out after
+  sending, prints `sent — … do not send it again` and exits 0 — the 2 s wait had made an agent resend.
 - **`helpers/walkie-reply`** (linked into `~/.local/bin`, which is on the sessions' PATH; `~/bin` is
   not) posts `{token, text, from: <git toplevel basename>}` to `POST /reply` on 8917–8919. The token is
   `~/.walkie-talkie/reply-token` (0600, made at launch): the port answers any web page (CORS `*`) and

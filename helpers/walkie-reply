@@ -110,17 +110,31 @@ def reply_ports():
     return (port,) if port in (8917, 8918, 8919) else ()
 
 
+# **A slow answer is not a lost one** (2026-12-09, Victor saw the same pop-up twice): the app
+# reads the tab titles over AppleScript before it shows the answer, and while he dictates that
+# took longer than the 2 s this waited — it said "did not answer", the agent sent again, and
+# both arrived. The wait is 10 s now, and a request that went out but timed out is reported as
+# sent (exit 0), telling the caller not to resend; only a port that refuses is a failure.
+import socket
 for port in reply_ports():
     try:
         req = urllib.request.Request(f"http://127.0.0.1:{port}/reply", data=body,
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=2) as r:
+        with urllib.request.urlopen(req, timeout=10) as r:
             if r.status == 200:
                 # Not shown when its terminal is the one in front (2026-10-13):
                 # the answer is already on screen there.
                 answer = json.loads(r.read() or b"{}")
                 print("shown" if answer.get("shown", True) else "not shown — your terminal is in front")
                 sys.exit(0)
+    except (socket.timeout, TimeoutError):
+        print("sent — Walkie Talkie was slow to confirm; it is most likely shown, do not send it again")
+        sys.exit(0)
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, (socket.timeout, TimeoutError)):
+            print("sent — Walkie Talkie was slow to confirm; it is most likely shown, do not send it again")
+            sys.exit(0)
+        continue
     except Exception:
         continue
 sys.exit("walkie-reply: Walkie Talkie did not answer on its port (~/.walkie-talkie/test-port)")

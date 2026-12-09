@@ -17787,3 +17787,13 @@ să-l întrerup sau vreau să-l las să termine tura … nu mai apare niciun sim
 `/test/gesture back-left` direct route), the chip's `🛑 Interrupt` row (`RelayWindow.interruptRow`, `setInterrupt`,
 `setInterruptible`, shot `listening-interrupt`), the hint bar's 🔽 ← label. 🔽 ← does nothing in any state. The
 delivery (⌃X ⌃S once Claude Code shows the sentence queued) is unchanged.
+
+## 2026-12-09 — 💬 A slow `/reply` no longer becomes a second pop-up; no interrupt flash
+
+Victor saw the same answer twice. `walkie-reply` waited 2 s; the app took longer to confirm while he
+dictated, so it printed *did not answer*, the agent sent again, and both arrived (relay.log 18:28:36 and
+18:29:21, the same 214 chars). Three changes: the CLI waits 10 s and reports a timeout after sending as
+`sent — … do not send it again` (exit 0; a refused port still fails); `ReplyPanel.show` drops the same
+words from the same sender within 300 s (`repeatWindow`, log `💬 answer … dropped`); and the
+`🛑 Interrupt — sent now` flash is logged only (Victor: *"N-are sens. Tot timpul face interrupt"*). Why the
+app was slow: investigated separately.
