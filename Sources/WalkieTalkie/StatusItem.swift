@@ -874,6 +874,9 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let voiceRow = NSMenuItem(title: VoiceAffect.menuTitle, action: nil, keyEquivalent: "")
     /// **💸 Turn cost** (2026-11-20): the cost float when a prompted turn ends (`TurnCost.enabled`).
     private let turnCostRow = NSMenuItem(title: "Display cost at turn end", action: nil, keyEquivalent: "")
+    /// **Interrupt the running turn** (2026-12-09 evening): the one control of the interrupt
+    /// (`InterruptGate.byDefault`) — no chip row, no gesture.
+    private let interruptRow = NSMenuItem(title: "Interrupt the running turn", action: nil, keyEquivalent: "")
     /// **🐋 Orca (experimental)** (2026-11-19): new sessions open as Orca tabs,
     /// ⌘⌃B binds Orca's front pane, the spawn menu lists Orca's sessions.
     private let orcaRow = NSMenuItem(title: OrcaBridge.menuTitle, action: nil, keyEquivalent: "")
@@ -1071,8 +1074,8 @@ final class StatusItem: NSObject, NSMenuDelegate {
         // a prompt takes in — the clipboard, the highlight, the screen, the face, the
         // voice. The engine switches came out of `Engine` on 2026-11-12, ticks like
         // Autosend, re-read at every open (`applySwitchRows`).
-        for row in [liveRow, wakeRow, faceRow, voiceRow, orcaRow, turnCostRow] { row.target = self }
-        for row in [autosend, liveRow, squelch, wakeRow, turnCostRow, orcaRow] { menu.addItem(row) }
+        for row in [liveRow, wakeRow, faceRow, voiceRow, orcaRow, turnCostRow, interruptRow] { row.target = self }
+        for row in [autosend, interruptRow, liveRow, squelch, wakeRow, turnCostRow, orcaRow] { menu.addItem(row) }
         menu.addItem(.separator())
         // **📎 What a prompt picks up by itself** (2026-10-15) — top level since
         // 2026-12-04 (the `Auto-attach ›` arrow is gone).
@@ -1089,6 +1092,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         voiceRow.action = #selector(voiceClicked)
         orcaRow.action = #selector(orcaClicked)
         turnCostRow.action = #selector(turnCostClicked)
+        interruptRow.action = #selector(interruptClicked)
         applySwitchRows()
 
         menu.addItem(.separator())
@@ -1412,6 +1416,10 @@ final class StatusItem: NSObject, NSMenuDelegate {
             + "a window still decoding when you stop is killed."
         editorRow.image = Self.tick(DictationEditor.enabled)
         turnCostRow.image = Self.tick(TurnCost.enabled)
+        interruptRow.image = Self.tick(InterruptGate.byDefault)
+        interruptRow.toolTip = "On: a prompt sent to the bound Claude Code while it is working cuts in at once "
+            + "(⌃X ⌃S, send now) — the reply being written is dropped and rewritten with your words.\n"
+            + "Off: it waits in Claude Code's queue and goes in at the agent's next step, nothing cut."
         turnCostRow.toolTip = "When a prompt you sent ends its turn in Claude Code, what that turn would cost "
             + "at API prices shows by the pointer for a few seconds: amount, model, project."
         editorRow.toolTip = "A plain dictation from ElevenLabs or a local model is read once more by Sonnet "
@@ -1486,6 +1494,12 @@ final class StatusItem: NSObject, NSMenuDelegate {
         VoiceAffect.setEnabled(!VoiceAffect.isEnabled)
         applySwitchRows()
         Log.info("😡 voice reading \(VoiceAffect.isEnabled ? "on" : "off") from the menu")
+    }
+
+    @objc private func interruptClicked() {
+        InterruptGate.setByDefault(!InterruptGate.byDefault)
+        applySwitchRows()
+        Log.info("🛑 interrupt the running turn \(InterruptGate.byDefault ? "on" : "off") from the menu")
     }
 
     @objc private func turnCostClicked() {

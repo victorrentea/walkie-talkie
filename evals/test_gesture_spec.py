@@ -567,9 +567,9 @@ def spec(src: dict):
             # rest it was ChatGPT's voice conversation; the Return is gone.
             # 2026-12-04: "scoate și scurtătura către ChatGPT" — at rest: nothing, swallowed.
             # 2026-11-21: "curăță butonul de Back cu swipe stânga … fac mereu cancel cu forward swipe stânga".
-            # 2026-11-22: "la gestul de back cu swipe stânga în timpul dictării, dacă e dictare
-            # bound, doar dacă e bound dictarea, să însemne interrupt".
-            "does": "a sentence bound for the terminal open: 🛑 INTERRUPT (again = off); any other microphone open: NOTHING (🔼 ← is the cancel); at rest: NOTHING — never a Return, no ChatGPT",
+            # 2026-11-22: "la gestul de back cu swipe stânga … să însemne interrupt" — removed
+            # 2026-12-09 evening: "doar un check în meniu … nu mai apare niciun simbol de stop".
+            "does": "NOTHING, any moment — swallowed: the interrupt is the menu's tick (2026-12-09); 🔼 ← is the cancel; never a Return, no ChatGPT",
             "checks": [
                 ("F3 at rest does nothing and is swallowed", "HotkeyTap `case VK_F3`",
                  lambda: has(gesture_case(src, "VK_F3"), r"flicked left at rest — nothing\"\)\s*return swallow\(gesture, type, event\)\s*$")
@@ -580,16 +580,8 @@ def spec(src: dict):
                  lambda: before(gesture_case(src, "VK_F3"),
                                 r"if relayPromptOpen \|\| relayPlainOpen \|\| ownMicOpen \|\| backStopsWispr\s*\|\| wisprMicIsOpen\?\(\) == true \{.*?return swallow",
                                 r"flicked left at rest — nothing") and not has(gesture_case(src, "VK_F3"), r"onBackCancel")),
-                ("…except over a sentence bound for the terminal: 🛑 interrupt, inside the microphone-open branch", "HotkeyTap `case VK_F3`",
-                 lambda: before(gesture_case(src, "VK_F3"),
-                                r"if relayPromptOpen \|\| relayPlainOpen \|\| ownMicOpen \|\| backStopsWispr",
-                                r"InterruptGate\.flick\(boundOpen: relayBoundOpen, ownDictation: ownDictation,\s*quick: relayQuickOpen\) == \.interrupt \{.*?onInterruptToggle\?\(\) \}\s*return swallow")
-                         and before(gesture_case(src, "VK_F3"), r"onInterruptToggle\?\(\)", r"nothing \(🔼 ← cancels\)")),
-                ("only a bound sentence is one: not a ⚡ question, a new session, the caret, a plain dictation", "InterruptGate `bound`",
-                 lambda: has(src["InterruptGate.swift"],
-                             r"listening && isBound && !quick && !spawn && !caret && !plainAtCaret")),
-                ("the tap is told by the app, which drops the mark when the sentence leaves the terminal", "AppDelegate `syncBorrowedGestures`",
-                 lambda: has(src["AppDelegate.swift"], r"hotkeys\.relayBoundOpen = boundSentenceOpen") and has(src["AppDelegate.swift"], r"if listening, interrupt, !boundSentenceOpen \{\s*interrupt = false")),
+                ("…and no 🛑 interrupt flick in it any more (the menu's tick decides)", "HotkeyTap `case VK_F3`",
+                 lambda: not has(gesture_case(src, "VK_F3"), r"onInterruptToggle|InterruptGate\.flick")),
                 ("…not 🔼 ←'s, which asks a ⚡ question at rest", "HotkeyTap `case VK_F3`",
                  lambda: not has(gesture_case(src, "VK_F3"), r"onLocalCancel")),
                 ("the back cancel cancels, else nothing — never a question, a Return or ChatGPT", "AppDelegate `onBackCancel`",

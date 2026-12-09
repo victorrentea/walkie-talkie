@@ -1037,18 +1037,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var kamikaze = false {
         didSet { if kamikaze != oldValue { overlay.setKamikaze(kamikaze) } }
     }
-    /// **🛑 This sentence is an interrupt** (🔽 ← while a bound prompt records, 2026-11-22;
-    /// again = taken back). Victor: *"la gestul de back cu swipe stânga în timpul dictării,
-    /// dacă e dictare bound, doar dacă e bound dictarea, să însemne interrupt. Și să apară
-    /// un tag nou în tooltip și să se manifeste ca și cum ți-aș da Control X, Control S în
-    /// Claude. Adică să-ți injecteze repede ceea ce am spus eu, să nu stea în coadă."* At
-    /// delivery the bound Claude Code gets ⌃X ⌃S on the queue (`TerminalBinding.sendsNow`).
-    /// Not in the envelope: the agent is told nothing.
-    private var interrupt = false {
-        didSet { if interrupt != oldValue { overlay.setInterrupt(interrupt) } }
-    }
-    /// 🛑 **He flicked 🔽 ← in this sentence** — the default (`InterruptGate.byDefault`, on since
-    /// 2026-12-09) is then his to undo, and only his choice earns the *works only in Terminal* flash.
+    /// **🛑 This sentence is an interrupt**: at delivery the bound Claude Code gets ⌃X ⌃S on its
+    /// queue (`TerminalBinding.sendsNow`). Set as a bound sentence opens, from the menu's
+    /// `Interrupt the running turn` tick (`InterruptGate.byDefault`) — no chip row, no flick since
+    /// 2026-12-09 evening. Not in the envelope: the agent is told nothing.
+    private var interrupt = false
+    /// 🛑 Never set since the 🔽 ← flick went (2026-12-09 evening); kept in the `Envelope` so the
+    /// *works only in Terminal* flash stays for a mark asked by hand, should one come back.
     private var interruptTouched = false
     /// The open sentence goes to the bound terminal — the only one 🔽 ← can mark.
     private var boundSentenceOpen: Bool {
@@ -3264,7 +3259,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `quickGoogle`. The stop is 🔼's (`endDictation`); only where the words
         // go changes.
         hotkeys.onModelToggle = { [weak self] in self?.toggleModelPick() }
-        hotkeys.onInterruptToggle = { [weak self] in self?.toggleInterrupt() }
         hotkeys.onQuickGoogle = { [weak self] in
             DispatchQueue.main.async {
                 guard let self, self.quickAsk, self.listening || self.source.isRecording else { return }
@@ -3566,10 +3560,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 case "forward-up" where self.listening:
                     self.convertDictationToSpawn()
                     out = ["direct": "convertDictationToSpawn"]
-                // 🛑 / 🧠 The two marks of a recording prompt (2026-11-22), with what they left.
-                case "back-left" where self.listening:
-                    self.toggleInterrupt()
-                    out = ["direct": "toggleInterrupt", "interrupt": self.interrupt]
+                // 🧠 The model mark of a recording prompt (2026-11-22), with what it left.
                 case "back-right" where self.listening:
                     self.toggleModelPick()
                     out = ["direct": "toggleModelPick", "model": self.modelPick?.label ?? ""]
@@ -9449,8 +9440,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeys.relayQuickOpen = listening && quickAsk
         // 🛑 🔽 ← marks only a sentence bound for the terminal (2026-11-22); one turned
         // to the caret or a new session mid-way loses the mark.
-        hotkeys.relayBoundOpen = boundSentenceOpen
-        overlay.setInterruptible(boundSentenceOpen)
         if listening, interrupt, !boundSentenceOpen {
             interrupt = false
             Log.info("🛑 interrupt dropped — the sentence no longer goes to the bound terminal")
@@ -11912,19 +11901,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         modelPick = pick
         showModelRow(from: from)
         Log.info("🧠 this prompt switches \(spawnPending ? "the new session" : tty ?? "its session") to \(pick.label)")
-    }
-
-    /// **🔽 ← while a bound prompt records** (2026-11-22): 🛑 the sentence is an interrupt;
-    /// again = taken back. The row on the chip is the receipt, as kamikaze's.
-    private func toggleInterrupt() {
-        guard boundSentenceOpen else {
-            Log.info("🛑 no interrupt — the open sentence does not go to the bound terminal")
-            return
-        }
-        interrupt.toggle()
-        interruptTouched = true
-        Log.info(interrupt ? "🛑 this sentence is an interrupt — ⌃X ⌃S after its words, if Claude Code queues it"
-                           : "🛑 interrupt taken back")
     }
 
     private func sendKamikaze(to target: TerminalBinding.Target) {

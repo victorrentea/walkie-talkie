@@ -29,15 +29,9 @@ func testTheHiddenSwitchIsOffUnlessSet() {
         ])
     }
 
-    func testABoundPromptOffersTheInterruptAndCrossesItOutOnceOn() {
-        let on = GestureHintBar.crosses(for: .init(listening: true, prompting: true, interruptible: true))
-        XCTAssertEqual(on[1].left, "🛑 interrupt")
-        let marked = GestureHintBar.crosses(for: .init(listening: true, prompting: true,
-                                                       interruptible: true, interrupt: true))
-        XCTAssertEqual(marked[1].left, GestureHintBar.struck + "🛑")
-        let question = GestureHintBar.crosses(for: .init(listening: true, prompting: true,
-                                                         interruptible: true, quick: true))
-        XCTAssertEqual(question[1].left, "")
+    /// 2026-12-09 evening: the interrupt is the menu's alone — 🔽 ← offers nothing over any sentence.
+    func testTheBackLeftOffersNothing() {
+        XCTAssertEqual(GestureHintBar.crosses(for: .init(listening: true, prompting: true))[1].left, "")
     }
 
     func testTheFilmKamikazeAndSpawnFollowTheirState() {
@@ -59,7 +53,7 @@ func testTheHiddenSwitchIsOffUnlessSet() {
             Cross(click: "⏹️ + ⏎ ⌘⌘", up: "", down: "", left: "", right: ""),
         ]
         XCTAssertEqual(GestureHintBar.crosses(for: .init(listening: true, prompting: false)), plain)
-        XCTAssertEqual(GestureHintBar.crosses(for: .init(listening: true, prompting: false, interruptible: true)), plain)
+        XCTAssertEqual(GestureHintBar.crosses(for: .init(listening: true, prompting: false)), plain)
     }
 
     /// 2026-10-09: a quick question's stop asks — no ⏎ promised. 2026-10-15:

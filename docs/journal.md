@@ -17769,3 +17769,19 @@ letter (the `🎙️ · 💻` footer) and `[…]` tokens are dropped first. Meas
 queued prompts: $2.19 became $0.89 + $0.11 + $1.19, labelled `/victor-private:call-summary`, `Upload last hour
 recording to Transfer and attach to Gmail draft`, `Auto-detect Zoom recording and attach to draft email`.
 `POST /test/turn-cost {"transcript", "show": true}` now floats the per-request bubbles and answers `requests`.
+
+## 2026-12-09 — 🛑 The interrupt is a menu tick, and nothing else
+
+Victor, the same evening, first: *"Nu mai vreau să văd în tooltip interrupt-ul … E un pic deranjant"*, and asked
+what he would gain by not interrupting. Not money — an interrupt costs one more cached read of the context, cents
+— but the step in progress is not cut: the reply being written is lost and rewritten, a running command goes to
+the background; everything already done stays in the context and the agent goes on from there. A 🕊️ row for the
+taken-back sentence was built and installed for a few minutes; then: *"lasă să facă interrupt de fiecare dată și
+… nu mai îmi pune nici măcar Emoji sau nici mod de a-l controla … doar un check în meniu de Walkie Talkie dacă vreau
+să-l întrerup sau vreau să-l las să termine tura … nu mai apare niciun simbol de stop"*. So: `StatusItem`'s
+`Interrupt the running turn` tick (on by default, under Autosend; the `interruptByDefault` default,
+`WT_INTERRUPT_DEFAULT` still wins), read as each bound sentence opens. Gone: the 🔽 ← flick
+(`InterruptGate.flick`, `HotkeyTap.onInterruptToggle`, `relayBoundOpen`, `AppDelegate.toggleInterrupt`, the
+`/test/gesture back-left` direct route), the chip's `🛑 Interrupt` row (`RelayWindow.interruptRow`, `setInterrupt`,
+`setInterruptible`, shot `listening-interrupt`), the hint bar's 🔽 ← label. 🔽 ← does nothing in any state. The
+delivery (⌃X ⌃S once Claude Code shows the sentence queued) is unchanged.

@@ -89,7 +89,7 @@ enum CustomGestureAction: String, CaseIterable {
         case .backClick: return "Plain dictation, start / stop. In a prompt: one screenshot."
         case .backRight: return "In a prompt: the session's model. Over ⚡: Google it."
         case .backDown: return "In a prompt: a box to type into. At rest: unbind the terminal."
-        case .backLeft: return "Bound prompt: 🛑 interrupt. At rest: talk to Codex."
+        case .backLeft: return "Bound prompt: 🕊️ wait its turn, no interrupt. At rest: nothing."
         case .backUp: return "In a prompt: start or stop a screen recording."
         }
     }

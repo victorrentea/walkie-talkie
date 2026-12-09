@@ -17,19 +17,6 @@ import Foundation
 /// on the queue itself (`TerminalBinding.sendsNow`).
 enum InterruptGate {
 
-    /// What 🔽 ← does while a microphone is open (`HotkeyTap`, ⌃⌥⌘F3).
-    enum Flick: Equatable {
-        /// The open sentence goes to the bound terminal: mark it / take the mark back.
-        case interrupt
-        /// Anything else — a caret prompt, a new session, a ⚡ question, a plain
-        /// dictation, Wispr's own sentence: swallowed, nothing (🔼 ← cancels).
-        case nothing
-    }
-
-    static func flick(boundOpen: Bool, ownDictation: Bool, quick: Bool) -> Flick {
-        boundOpen && ownDictation && !quick ? .interrupt : .nothing
-    }
-
     /// Whether the open sentence goes to the bound terminal. `caret` = the 🔼 caret
     /// prompt or one flipped there by 🔼 →; `plainAtCaret` = a plain dictation that
     /// nothing redirected (the auto-bind over a Claude Code tab did redirect it).
@@ -59,10 +46,16 @@ enum InterruptGate {
         return UserDefaults.standard.object(forKey: "interruptByDefault") as? Bool ?? true
     }
 
+    /// **The menu's `Interrupt the running turn` tick is the only control** (2026-12-09 evening,
+    /// Victor: *"Interrupt să fie by default … doar un check în meniu de Walkie Talkie dacă vreau
+    /// să-l întrerup sau vreau să-l las să termine tura … nu mai apare niciun simbol de stop"*).
+    /// No chip row, no hint, no 🔽 ← flick: off, a bound sentence waits for the turn as before.
+    static func setByDefault(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: "interruptByDefault")
+    }
+
     static let sent = "🛑 Interrupt — sent now"
     static let unsupported = "🛑 Interrupt works only in Claude Code in Terminal — sent as usual"
-    /// The chip's row.
-    static let row = "Interrupt"
 }
 
 extension TerminalBinding.Handle {

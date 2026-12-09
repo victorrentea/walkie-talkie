@@ -51,10 +51,6 @@ final class GestureHintBar {
         var prompting = false
         var filming = false
         var kamikaze = false
-        /// The sentence goes to the bound terminal: 🔽 ← marks it 🛑 interrupt
-        /// (2026-11-22, `InterruptGate`); `interrupt` = already marked.
-        var interruptible = false
-        var interrupt = false
         /// The sentence already opens a new session — 🔼 ↑ has nothing left to do.
         var spawn = false
         /// Right ⌘⌥ is held for it: his hand is on the keyboard, not the mouse,
@@ -144,9 +140,9 @@ final class GestureHintBar {
         // open microphone (2026-10-21) and 🔼 ↑ makes any sentence a new-session
         // prompt — neither was drawn outside a prompt, 🔽 ← nowhere.
         // 🔽 ← does nothing mid-sentence since 2026-11-21 — 🔼 ← is the cancel.
-        // …except over a sentence bound for the terminal: 🛑 interrupt (2026-11-22),
-        // crossed out once it is on, as kamikaze.
-        back.left = s.interruptible && !s.quick ? (s.interrupt ? Self.struck + "🛑" : "🛑 interrupt") : ""
+        // 🔽 ← mid-sentence does nothing at all since 2026-12-09 evening: the interrupt is the
+        // menu's setting, never a per-sentence flick (`InterruptGate.byDefault`).
+        back.left = ""
         front.up = s.spawn ? "📂 folder" : "✨ new"
         if s.prompting {
             front.click = "🏁 end"
@@ -349,7 +345,6 @@ final class GestureHintBar {
             // the button … Put command command next to the flag"*).
             c = crosses(for: Stage(listening: true, prompting: s.prompting, filming: s.filming,
                                    kamikaze: s.kamikaze,
-                                   interruptible: s.interruptible, interrupt: s.interrupt,
                                    spawn: s.spawn, quick: s.quick))
         } else {
             c = [Cross(click: "💬 prompt", up: "✨ new", down: "☠️", left: "⚡ ask", right: Self.terminal + " terminal"),

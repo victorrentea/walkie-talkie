@@ -85,7 +85,9 @@ yields to `--label`).
 
 ## Rows: order, tally, geometry
 
-- **`🛑 Interrupt` is a row of its own, under `🧠`** (2026-11-22, Victor: *"să apară un tag nou în tooltip"*):
+- **No interrupt row since 2026-12-09 evening** — the interrupt is the menu's `Interrupt the running turn`
+  tick alone; `interruptRow` and its shot are gone (`mouse-gestures.md`). The bullet below is history.
+- ~~**`🛑 Interrupt` is a row of its own, under `🧠`**~~ (2026-11-22, Victor: *"să apară un tag nou în tooltip"*):
   `RelayWindow.interruptRow` / `setInterrupt`, built by `installEmojiRow` like kamikaze's (width in the
   emoji-rows measure, both halo branches), on the chip and on the prompt panel; 🔽 ← over a sentence
   bound for the terminal puts it up, again takes it down. `setInterruptible` only feeds the corner

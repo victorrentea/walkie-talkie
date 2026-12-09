@@ -1,17 +1,8 @@
 import XCTest
 @testable import WalkieTalkie
 
-/// 🛑 Interrupt (2026-11-22): 🔽 ← over a bound sentence, ⌃X ⌃S on Claude Code's queue.
+/// 🛑 Interrupt (2026-11-22; the menu's tick alone since 2026-12-09): ⌃X ⌃S on Claude Code's queue.
 final class InterruptGateTests: XCTestCase {
-
-    // MARK: The flick
-
-    func testOnlyASentenceBoundForTheTerminalIsMarked() {
-        XCTAssertEqual(InterruptGate.flick(boundOpen: true, ownDictation: true, quick: false), .interrupt)
-        XCTAssertEqual(InterruptGate.flick(boundOpen: false, ownDictation: true, quick: false), .nothing)
-        XCTAssertEqual(InterruptGate.flick(boundOpen: true, ownDictation: true, quick: true), .nothing)
-        XCTAssertEqual(InterruptGate.flick(boundOpen: true, ownDictation: false, quick: false), .nothing)
-    }
 
     func testBoundMeansTheTerminalAndNothingElse() {
         func bound(isBound: Bool = true, quick: Bool = false, spawn: Bool = false,

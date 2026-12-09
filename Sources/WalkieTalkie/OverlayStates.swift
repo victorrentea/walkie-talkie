@@ -141,16 +141,6 @@ enum OverlayStates {
                 o.setModelSwitch("Fable/med")
             },
 
-            Shot(slug: "listening-interrupt", group: "Dictating", title: "🛑 Interrupt — the sentence does not wait in the agent's queue",
-                 when: "🔽 ← while a sentence bound for the terminal records (2026-11-22). Again takes it back.",
-                 note: "**A row under the others**, like kamikaze's (Victor: *\"să apară un tag nou în tooltip și să se manifeste ca și cum ți-aș da Control X, Control S în Claude … să nu stea în coadă\"*). At delivery the words go as ever — the chunk, then Return — and once Claude Code shows them queued behind its running turn (`Press up to edit queued messages`, or its own `ctrl+x ctrl+s to send now`) the app presses ⌃X ⌃S, `chat:sendNow`. An idle session gets nothing extra. Only a bound sentence: at the caret, for a new session, a ⚡ question or a plain dictation the flick does nothing.",
-                 shape: "chip", alpha: 0.80) { o in
-                o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
-                o.setListening(true)
-                o.pinListenWarmth(1)
-                o.setInterrupt(true)
-            },
-
             Shot(slug: "bound-wispr-hearing", group: "At rest", title: "Wispr Flow is listening — not us",
                  when: "Bound, with a microphone open that this app is not running: he started Wispr with its own chord, or with 🔽 →, while the Engine is the local model or ElevenLabs.",
                  note: "**A yellow ring where our own sentence wears an orange one.** Since the engines became mutually exclusive there is a third thing this glyph has to be able to say, and it is not *recording* — nothing he says now will be routed, booked or filed here. Same disc, same geometry, one colour changed, so the two read as the same object in two states rather than as two icons. The device is drawn onto a filled circle rather than the orange artwork being tinted, which would yellow the screen and the button with it.",
@@ -1009,7 +999,6 @@ enum OverlayStates {
         o.setWisprHearing(false)
         o.setKamikaze(false)
         o.setModelSwitch(nil)
-        o.setInterrupt(false)
         o.setLocalNow(false)
         o.setPasteHint(false)
         o.setReadyForNext(false)
