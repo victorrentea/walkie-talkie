@@ -39,7 +39,7 @@ import AppKit
 /// attachment) or interrupts it (🛑, no `turn_duration` in between), so one turn can hold several
 /// requests. The turn is cut at every human prompt (`Turn.requests`); a response belongs to the
 /// last prompt before it, a subagent's to the last prompt stamped before it. Each request with a
-/// response floats `💰 $0.40 · Opus 5.5 in walkie-talkie — <what was asked>`, the label a Haiku
+/// response floats `💰 $0.40 · <what was asked> · Opus 5.5 · walkie-talkie`, the label a Haiku
 /// one-liner (`RequestLabel`), the prompt's first words when Haiku does not answer; the floats
 /// stack downwards in the order asked.
 enum TurnCost {
@@ -558,13 +558,15 @@ enum TurnCost {
         return String(format: "$%.2f", usd)
     }
 
-    /// One request's float: its own cost and model, the folder, and what was asked.
+    /// One request's float: its cost, then **what was asked first**, then the model, then the folder
+    /// (2026-12-09 evening, Victor: *"să apară ca și label întâi ce am cerut … după aia modelul și
+    /// încă un punct și folderul"*).
     static func text(_ r: Turn.Request, folder: String?, label: String) -> (amount: String, rest: String) {
-        var rest = ""
-        if let m = r.model { rest += " · " + QuickAsk.displayName(m) }
-        if let folder, !folder.isEmpty { rest += " in " + folder }
-        if !label.isEmpty { rest += " — " + label }
-        return (money(r.usd), rest)
+        var parts: [String] = []
+        if !label.isEmpty { parts.append(label) }
+        if let m = r.model { parts.append(QuickAsk.displayName(m)) }
+        if let folder, !folder.isEmpty { parts.append(folder) }
+        return (money(r.usd), parts.map { " · " + $0 }.joined())
     }
 
     static func text(_ turn: Turn, place: String?) -> (amount: String, rest: String) {

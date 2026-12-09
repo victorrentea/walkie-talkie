@@ -743,7 +743,8 @@ percent of the height of the screen"*.
   prompt: a typed `user` line, or a prompt folded into the running turn (`attachment` `queued_command`,
   `commandMode: prompt`, `origin.kind` `human` or absent); a 🛑 interrupt leaves no `turn_duration`, so its two
   prompts land in one turn and are cut the same way. A response belongs to the last prompt before it, a
-  subagent's to the last prompt stamped before it. Float: `💰 $x · <model> in <folder> — <label>`, one per request
+  subagent's to the last prompt stamped before it. Float: `💰 $x · <label> · <model> · <folder>` (the ask first —
+  same evening, *"să apară ca și label întâi ce am cerut … după aia modelul … și folderul"*), one per request
   that got a response, stacked under one pointer position in the order asked. Label (`RequestLabel`): the prompt
   itself up to 50 chars, else one Haiku `claude -p` for the turn's long ones (QuickAsk's flags, 25 s, English
   forced), else the first words; `[…]` tokens and letterless lines (the `🎙️ · 💻` footer) dropped first. A turn

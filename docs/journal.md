@@ -17769,6 +17769,8 @@ letter (the `🎙️ · 💻` footer) and `[…]` tokens are dropped first. Meas
 queued prompts: $2.19 became $0.89 + $0.11 + $1.19, labelled `/victor-private:call-summary`, `Upload last hour
 recording to Transfer and attach to Gmail draft`, `Auto-detect Zoom recording and attach to draft email`.
 `POST /test/turn-cost {"transcript", "show": true}` now floats the per-request bubbles and answers `requests`.
+The same evening the order changed to the ask first: `💰 $x · <label> · <model> · <folder>` (Victor: *"să apară
+ca și label întâi ce am cerut … după aia modelul și încă un punct și folderul"*).
 
 ## 2026-12-09 — 🛑 The interrupt is a menu tick, and nothing else
 
