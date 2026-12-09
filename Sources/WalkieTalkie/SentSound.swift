@@ -36,6 +36,7 @@ enum SentSound {
     /// `to`: the landing's label, only for the log.
     static func play(to: String) {
         guard isOn, ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil else { return }
+        guard !ClaudeVoice.silencing else { return }   // ☎️ a Claude Desktop voice call is on (2026-12-09)
         guard let sound else { Log.error("📨 sent whoosh: \(path) did not load — silent"); return }
         DispatchQueue.main.async {
             if sound.isPlaying { sound.stop() }

@@ -117,6 +117,8 @@ enum StartChime {
     /// `cancelled`: the sentence was cancelled — the error beep, whatever it was.
     static func play(bound: Bool = false, closing: Bool = false, cancelled: Bool = false) {
         guard isOn else { return }
+        // ☎️ A Claude Desktop voice call is on (2026-12-09): its microphone hears this too.
+        guard !ClaudeVoice.silencing else { Log.info("📻 squelch silent — a Claude Desktop voice call is on"); return }
         let name = file(bound: bound, closing: closing, cancelled: cancelled)
         // **And in the phone's headphones** (2026-11-27): Victor Net forwards this to the
         // phone, which plays the same radio only while its music plays — the sign he is

@@ -870,6 +870,9 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// engine înăuntru"*) — it was the top-level tick `✍️ Edit plain dictation (Haiku)`; Haiku is on the tooltip.
     private let editorRow = NSMenuItem(title: "✍️ Redactor", action: nil, keyEquivalent: "")
     private let wakeRow = NSMenuItem(title: WakeWord.menuTitle, action: nil, keyEquivalent: "")
+    /// **☎️ The wake word opens Claude Desktop's voice mode** (2026-12-09, `ClaudeVoice`), right
+    /// under the wake row; off = a new Claude Code session, as before.
+    private let claudeVoiceRow = NSMenuItem(title: ClaudeVoice.menuTitle, action: nil, keyEquivalent: "")
     private let faceRow = NSMenuItem(title: FaceRead.menuTitle, action: nil, keyEquivalent: "")
     private let voiceRow = NSMenuItem(title: VoiceAffect.menuTitle, action: nil, keyEquivalent: "")
     /// **💸 Turn cost** (2026-11-20): the cost float when a prompted turn ends (`TurnCost.enabled`).
@@ -1074,8 +1077,8 @@ final class StatusItem: NSObject, NSMenuDelegate {
         // a prompt takes in — the clipboard, the highlight, the screen, the face, the
         // voice. The engine switches came out of `Engine` on 2026-11-12, ticks like
         // Autosend, re-read at every open (`applySwitchRows`).
-        for row in [liveRow, wakeRow, faceRow, voiceRow, orcaRow, turnCostRow, interruptRow] { row.target = self }
-        for row in [autosend, interruptRow, liveRow, squelch, wakeRow, turnCostRow, orcaRow] { menu.addItem(row) }
+        for row in [liveRow, wakeRow, claudeVoiceRow, faceRow, voiceRow, orcaRow, turnCostRow, interruptRow] { row.target = self }
+        for row in [autosend, interruptRow, liveRow, squelch, wakeRow, claudeVoiceRow, turnCostRow, orcaRow] { menu.addItem(row) }
         menu.addItem(.separator())
         // **📎 What a prompt picks up by itself** (2026-10-15) — top level since
         // 2026-12-04 (the `Auto-attach ›` arrow is gone).
@@ -1088,6 +1091,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
         liveRow.action = #selector(localLiveClicked)
         editorRow.action = #selector(editorClicked)
         wakeRow.action = #selector(wakeClicked)
+        claudeVoiceRow.action = #selector(claudeVoiceClicked)
         faceRow.action = #selector(faceClicked)
         voiceRow.action = #selector(voiceClicked)
         orcaRow.action = #selector(orcaClicked)
@@ -1437,6 +1441,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
             + "Open with \"I have a question\" and it is a ⚡ quick question instead, answered in the pop-up. "
             + "The sentence ends when you stop talking.\n"
             + "A small model listens all the time on this Mac (nothing leaves it); macOS shows the microphone as in use."
+        claudeVoiceRow.image = Self.tick(ClaudeVoice.enabled)
+        claudeVoiceRow.toolTip = "On: \"Hey Claude\" (or \"Hey Santa\") brings Claude Desktop up full screen on a new chat "
+            + "with its voice mode running — talk to it, read what it writes. Walkie's wake word, sounds and dictations "
+            + "wait until that call's microphone closes.\n"
+            + "Off: the wake word opens a sentence for a new Claude Code session, as before."
         faceRow.image = Self.tick(FaceRead.enabled)
         faceRow.toolTip = "While a prompt records, the camera takes two frames a second, read on this Mac and thrown away. "
             + "The prompt gets a tag only for what the words lose: you smiled, you look tired, or you were away from the screen.\n"
@@ -1482,6 +1491,14 @@ final class StatusItem: NSObject, NSMenuDelegate {
     @objc private func wakeClicked() {
         if wakeHeldByBattery { onOverrideWakeOnBattery?(); applySwitchRows(); return }
         onToggleWakeWord?(!WakeWord.enabled)
+    }
+
+    /// The `Hey Claude opens Claude Desktop voice` row's new value.
+    var onToggleClaudeVoice: ((Bool) -> Void)?
+
+    @objc private func claudeVoiceClicked() {
+        onToggleClaudeVoice?(!ClaudeVoice.enabled)
+        applySwitchRows()
     }
 
     @objc private func faceClicked() {

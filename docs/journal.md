@@ -17803,3 +17803,37 @@ which with Terminal in front runs `frontTerminalTab` — seven Apple Events per 
 18:29:21). `liveTitles()` was 0.1 s, main was free, the dictation did not matter; with another app in front
 the same call answered in 0.55 s. Fixed by reading each property of `every window` in one event: 0.2 s,
 output diffed identical, the loop kept as the fallback. `walkie-reply` with Terminal in front: 0.45 s.
+
+## 2026-12-09 — ☎️ "Hey Claude" opens Claude Desktop's voice mode, full screen
+
+Victor wanted the wake word to bring Claude Desktop up full screen on a new chat with voice mode (voice
+in, voice out) already running, so he can talk to Claude while still reading what it writes and asking it
+for diagrams. The Code tab has no voice mode; a plain chat is fine. The app's own global voice shortcut
+(internal name `hushedHeron`) is behind a feature flag that is off for his account, so this goes through
+Accessibility — his choice, made knowing it.
+
+What a study of the bundle found first: `claude://claude.ai/new?surface=chat` opens a new chat (handler
+`_G` in `.vite/build/index.chunk-*.js`), no URL starts voice; the button's label is `Use voice mode`;
+Electron builds the AX tree only after `AXManualAccessibility` is set on the app element; full screen is
+the window's `AXFullScreen` attribute. Voice uses the system default input (kept on the Elgato by another
+app), holds its own sounds, is disabled in agent mode, and has no Fable.
+
+Built (`ClaudeVoice.swift`, rules in `whisper-and-corpus.md`): a menu tick under the wake row, on by
+default; with it on a detector's `.candidate` opens nothing (an app switch cannot be rolled back like a
+silent sentence) and a confirmed `.wake` runs the flow — URL, front, manual AX, full screen, the button on
+the `/new` page, `AXPress` — then watches Claude Desktop's `IsRunningInput` (prefix
+`com.anthropic.claudefordesktop`, the app and its helpers) as the call. While busy the wake word is
+paused, the squelch and whoosh are silent, and a Walkie dictation is refused with a flash: two apps
+hearing him would each act on the sentence. Pure halves tested (`ClaudeVoiceTests`: labels, the new-chat
+page, the call on a fake clock).
+
+**The one live trial** (`POST /test/claude-voice`, under `hands-off`): every step green, the button on
+the first look at 426 ms, Claude Desktop's microphone on 0.75 s after the press, 1.23 s in all. The page
+in voice mode offered `Turn off microphone` and `Stop`; pressing `Stop` by AX ended voice mode and the
+composer came back; `{"exitFullScreen": true}` took the window out; the wake word resumed. **One bug it
+found**: the watch ended the call 12 s in as *Claude Desktop quit* — `NSRunningApplication.
+runningApplications(withBundleIdentifier:)` asked from the watch's queue answered empty. Liveness is now
+the kernel's (`ProcessClock.isAlive` on the pid). Not re-run live after that fix (one trial was the
+budget: each one saves a chat, and that one heard the room and titled itself in Arabic), so the
+microphone-off end and whether the input keeps running while Claude speaks are still to be seen.
+

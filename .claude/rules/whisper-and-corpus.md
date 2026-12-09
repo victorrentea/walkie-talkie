@@ -826,6 +826,43 @@ question, … să faci direct treaba într-un terminal nou"*.
   unticked, its click does nothing, `WT_WAKE_WORD` does not override. Plugged in → it starts again
   if the switch is on (the switch keeps its value). A sentence a wake already opened keeps the
   helper until it closes. `GET /test/state.wakeWord {enabled, onBattery, listens, running}`.
+- **☎️ A wake opens Claude Desktop's voice mode, full screen, on a new chat** (2026-12-09, `ClaudeVoice`;
+  Victor: Claude Desktop up full screen with voice in / voice out running, so he talks and still reads
+  what it writes and asks for diagrams; the app's own voice shortcut, `hushedHeron`, is flag-gated off
+  for his account, so Accessibility, chosen knowingly). Menu tick `Hey Claude opens Claude Desktop
+  voice` under the wake row (`wakeOpensClaudeVoice`, **on by default**, `WT_CLAUDE_VOICE=0|1` env →
+  `elevenlabs.env`); off = the new Claude Code session above, unchanged.
+  - **A `.candidate` opens nothing while it is on** — an app switch and a call cannot be taken back
+    like a silent sentence; only `.wake` (confirmed, or unconfirmed with no candidate) starts it, and
+    only when a sentence could start (`wakeOpenBusy`, `startBlocker`) and no call is on. Outcome
+    `claude-voice` in `santa/outcomes.jsonl`.
+  - **The flow** (off main, every step logged `🎙️☎️ ✓/✗ <step> at N ms`): `open claude://claude.ai/new?surface=chat`
+    → Claude Desktop frontmost with a window (≤ 8 s) → `AXManualAccessibility` on its app element
+    (never on VS Code) → `AXFullScreen` true unless already → the button labelled **`Use voice mode`**
+    (description/title/help, `isStartButton`) under a web area whose `AXURL` is `/new` (`pageIsNewChat` —
+    another chat's button is never pressed; no URL = trusted), walked ≤ 80 deep / 6000 nodes / 1.5 s,
+    retried every 0.3 s for 8 s → `AXPress`. Any failure: a 4 s chip flash `☎️ Claude voice: <what>`,
+    nothing else touched, the app freed.
+  - **From the start to the call's end the app is busy**: `WakeWord.shared.pause()`, `StartChime` and
+    `SentSound` silent (`ClaudeVoice.silencing`), every `startDictation` refused with the flash
+    `☎️ Claude voice call on — end it first` (both apps would hear him). The DJI voice panel is not gated.
+  - **The call is read off CoreAudio**: any audio process object whose bundle id starts with
+    `com.anthropic.claudefordesktop` (the app + `.helper`s) with `IsRunningInput` → on; off for
+    `quietEnds` 2 s (`WT_CLAUDE_VOICE_QUIET`) → over; no microphone 15 s after the press → over;
+    Claude Desktop's pid gone → over (`CallWatch`, pure, `ClaudeVoiceTests`). Then the wake word resumes.
+    **Liveness is `ProcessClock.isAlive(pid)`, never `NSRunningApplication.runningApplications`** —
+    asked off main it came back empty 12 s into the first live call and ended it as *quit*.
+  - **Measured live, 2026-12-09, `POST /test/claude-voice`**: URL 19 ms → front 56 ms → manual AX 86 ms
+    → full screen 161 ms → button found on the first look 426 ms → pressed → Claude Desktop's microphone
+    on 0.75 s after the press (1.23 s in all). In voice mode the page shows `Turn off microphone` and
+    `Stop`; **`Stop` ends voice mode** (the composer and `Use voice mode` come back). Not yet seen live:
+    whether its input stays running while Claude speaks (if not, a 2 s pause would end the watch early —
+    raise `WT_CLAUDE_VOICE_QUIET`), and the end detected by the microphone.
+  - **Desk**: `POST /test/claude-voice {}` runs it all and answers `steps [{step, ok, ms, detail}]`,
+    `micOpenedAfter`, `voiceLabels`; `{"end": true}` presses a labelled end button (`endLabels`, `Stop`
+    first); `{"exitFullScreen": true}`; `{"state": true}` = `GET /test/state.claudeVoice {enabled, busy,
+    phase, last}`. **It really opens a voice chat** — the room's sound is heard and a chat is saved
+    (the first trial's got an Arabic title from 10 s of the room).
 
 ## Do not
 

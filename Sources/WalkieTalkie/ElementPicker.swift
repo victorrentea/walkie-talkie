@@ -868,6 +868,27 @@ final class ElementPicker {
             }
             respond(conn, 200, answer)
 
+        // ☎️ Claude Desktop's voice mode without saying the wake word (2026-12-09,
+        // `ClaudeVoice`). `{}` runs the whole flow and answers each step with its time
+        // (waits ≤ ~35 s); `{"end": true, "exitFullScreen": true}` presses the end
+        // button (when one is labelled) and/or leaves full screen; `{"state": true}` reads.
+        // Off the listener's queue: the flow waits on Claude Desktop.
+        case ("POST", "/test/claude-voice"):
+            let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+            if body["state"] as? Bool == true { return respond(conn, 200, ClaudeVoice.shared.describe) }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                if body["end"] as? Bool == true || body["exitFullScreen"] as? Bool == true {
+                    let out = ClaudeVoice.shared.end(pressEnd: body["end"] as? Bool == true,
+                                                     exitFullScreen: body["exitFullScreen"] as? Bool == true)
+                    self?.respond(conn, 200, out); return
+                }
+                let done = DispatchSemaphore(value: 0)
+                var answer: [String: Any] = ["ok": false, "error": "no answer"]
+                ClaudeVoice.shared.start(why: "POST /test/claude-voice") { answer = $0; done.signal() }
+                _ = done.wait(timeout: .now() + 40)
+                self?.respond(conn, 200, answer)
+            }
+
         // Reverse tunnel in the atom's corner (2026-11-10, `CornerTunnel.demo`).
         case ("POST", "/test/corner-tunnel"):
             let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]

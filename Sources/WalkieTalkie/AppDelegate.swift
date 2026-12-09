@@ -1595,6 +1595,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 👂 "Hey Claude" (2026-11-12, `WakeWord`) — its own helper, its own venv.
         if ProcessInfo.processInfo.environment["RELAY_SHOOT"] == nil {
             WakeWord.shared.onEvent = { [weak self] in self?.wakeEvent($0) }
+            // ☎️ "Hey Claude" → Claude Desktop's voice mode (2026-12-09, `ClaudeVoice`).
+            ClaudeVoice.shared.onFlash = { [weak self] in self?.overlay?.flash($0, duration: 4) }
             wakeListening = WakeWord.listens
             if wakeListening { WakeWord.shared.start() }
         }
@@ -1874,6 +1876,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         status.onToggleAutoLocal = { [weak self] on in self?.setAutoLocal(on, from: "the Engine menu") }
         status.onToggleWakeWord = { [weak self] on in self?.setWakeWord(on) }
+        status.onToggleClaudeVoice = { on in
+            ClaudeVoice.enabled = on
+            Log.info("☎️ the wake word opens \(on ? "Claude Desktop's voice mode" : "a new Claude Code session") — from the menu")
+        }
         status.onOverrideWakeOnBattery = { [weak self] in self?.overrideWakeOnBattery() }
         status.onToggleLocalLive = { [weak self] on in
             LocalLive.isOn = on
@@ -6877,6 +6883,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startDictation(spawn: Bool = false, paste: Bool = false,
                                 deferContext: Bool = false, clean: Bool = false, quick: Bool = false,
                                 followUp: Bool = false, wake: Bool = false) {
+        // **☎️ Claude Desktop's voice call holds the room** (2026-12-09, `ClaudeVoice`):
+        // both apps would hear him, so no Walkie sentence opens until the call ends.
+        if ClaudeVoice.shared.isBusy, !(listening || source.isRecording) {
+            Log.info("🚫 start refused — a Claude Desktop voice call is on (☎️)")
+            overlay.flash("☎️ Claude voice call on — end it first", duration: 3)
+            return
+        }
         // **A bound prompt needs a bound terminal** (2026-11-22, Victor: *"Să nici
         // nu pornească în modul de bound dacă n-am terminal legat"*) — asked
         // before anything else, so nothing is parked, flagged or opened for a
@@ -8315,6 +8328,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // chip for 2 s and hid that row.
             wakeVerdictClock = (id, CFAbsoluteTimeGetCurrent(), BatteryFx.onBattery)
             guard WakeWord.listens, WakeWord.enabled else { return }
+            // **☎️ Claude Desktop's voice opens only on a confirmed wake** (2026-12-09,
+            // `ClaudeVoice`): an app switch, full screen and a call cannot be rolled
+            // back the way a silent sentence can, so the hit opens nothing.
+            if ClaudeVoice.enabled { return }
             guard !wakeOpenBusy, startBlocker() == nil else { return }   // `.wake` says busy, as before
             Log.info(String(format: "👂 \"%@\" (%.2f) heard — opening now, the decode decides whether it stays", word, score))
             muteNextChime = true
@@ -8340,9 +8357,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             guard WakeWord.listens, WakeWord.enabled else { return }
-            if wakeOpenBusy || startBlocker() != nil {
+            if wakeOpenBusy || startBlocker() != nil || ClaudeVoice.shared.isBusy {
                 Log.info(String(format: "👂 \"%@\" (%.2f) while busy — ignored", word, score))
                 WakeWord.note(id: id, word: word, score: score, outcome: "busy")
+                return
+            }
+            if ClaudeVoice.enabled {
+                Log.info(String(format: "👂 \"%@\" (%.2f) — ☎️ Claude Desktop's voice mode", word, score))
+                WakeWord.note(id: id, word: word, score: score, outcome: "claude-voice")
+                ClaudeVoice.shared.start(why: String(format: "\"%@\" (%.2f)", word, score))
                 return
             }
             Log.info(String(format: "👂 \"%@\" (%.2f) — a sentence for a new session", word, score))
@@ -10367,6 +10390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         out["fxHeld"] = FxHold.why(battery: BatteryFx.holdsEffects, filming: film != nil)?.rawValue ?? ""
         out["edgeDust"] = edgeDust.phaseName
         out["voiceDialog"] = VoiceDialog.shared.describe
+        out["claudeVoice"] = ClaudeVoice.shared.describe
         out["djiButton"] = DjiButton.describe
         out["wakeWord"] = ["enabled": WakeWord.enabled, "onBattery": BatteryFx.onBattery,
                            "listens": WakeWord.listens, "running": WakeWord.shared.isRunning,
