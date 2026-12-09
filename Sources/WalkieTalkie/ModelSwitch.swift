@@ -20,6 +20,8 @@ import Foundation
 /// The ring starts from a known model only for the very session Walkie switched in this run
 /// (its tty **and** its Claude process, pid + start time); any other session's model is
 /// unknown, and its ring is its own → Opus / high → Fable / medium → Sonnet / high → its own.
+/// **2026-12-09: an unknown session is Opus / high, and the ring never ends in *no mark*** —
+/// `ModelSwitch.assumed`, `flick`.
 ///
 /// **Three in the ring since 2026-11-22** — Victor: *"Mai pune încă un model în listă.
 /// Normal pleacă de pe Opus, apoi Fable. Dacă nu, Sonnet High"*: Opus / high (where a
@@ -81,18 +83,86 @@ enum ModelSwitch {
 
     static func forgetAll() { sessions = [:] }
 
-    /// **What one more 🔽 → flick marks the sentence with**: the model after the one marked; nil —
-    /// the mark taken off, nothing sent — when the ring is back at the session's own. A session
-    /// whose model is known (Walkie switched it) starts after it and skips it: on Fable, Sonnet →
-    /// Opus → none. An unknown one starts at the top: Opus → Fable → Sonnet → none.
-    static func flick(marked: ModelPick?, session: ModelPick?) -> ModelPick? {
-        guard let session else {
-            let all = ModelPick.allCases
-            guard let marked else { return all.first }
-            return marked == all.last ? nil : marked.next
+    /// **Every session starts on Opus / high** (2026-12-09, Victor: *"by default, toate conversațiile
+    /// pleacă pe Opus High, toate terminalele noi"*): the model of a session Walkie never switched,
+    /// and the flags a new session is launched with when the ring was not moved.
+    static let assumed: ModelPick = .opusHigh
+
+    /// **What one more 🔽 → flick marks the sentence with**: the model after the one marked, round
+    /// the ring for ever — never back to *no mark* (2026-12-09, Victor: *"dacă mă întorc iarăși mai
+    /// apăs o dată se duce pe Opus High, dar rămâne Opus High afișat, ca să înțeleg pe ce model
+    /// sunt"*). The ring starts after the session's own — the one Walkie switched it to, else
+    /// Opus / high: on Opus, Fable → Sonnet → Opus → Fable …; on Fable, Sonnet → Opus → Fable ….
+    /// Superseded: 2026-11-25's *an unknown session's ring starts at Opus and ends in none*.
+    static func flick(marked: ModelPick?, session: ModelPick?) -> ModelPick {
+        (marked ?? session ?? assumed).next
+    }
+
+    /// **The chip's 🧠 row** (2026-12-09, Victor: *"afișezi pentru scurt timp Opus High și apoi îl
+    /// treci pe Fable Medium"*): right after a flick `Opus/high → Fable/med` (`from` = what the
+    /// sentence was before it), settling on the pick; with no pick, the model Walkie last switched
+    /// this very session to, so it stays in sight on every later prompt; nil for a session never
+    /// switched (Opus / high, nothing to say).
+    static func row(pick: ModelPick?, session: ModelPick?, from: ModelPick? = nil) -> String? {
+        if let pick {
+            if let from, from != pick { return "\(from.label) → \(pick.label)" }
+            return pick.label
         }
-        let next = (marked ?? session).next
-        return next == session ? nil : next
+        return session?.label
+    }
+
+    /// How long a model switch waits for a busy session's turn to end (2026-12-09).
+    static let idleWait: TimeInterval = 600
+
+    /// Polls `busy` every 0.5 s until it is false (true) or `idleWait` is spent (false). Off main.
+    static func waitIdle(_ busy: () -> Bool) -> Bool {
+        let until = Date().addingTimeInterval(idleWait)
+        while busy() {
+            if Date() > until { return false }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        // Claude Code marks the session idle a beat before its prompt box takes keys again.
+        Thread.sleep(forTimeInterval: 0.6)
+        return true
+    }
+
+    /// `~/.claude/settings.json` — where Claude Code saves `/model`'s pick as the default.
+    static var settingsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+    /// The top-level `"model": "…",` line (two-space indent, as Claude Code writes it).
+    private static let modelLine = try! NSRegularExpression(pattern: #"(?m)^  "model": "([^"\\]*)""#)
+
+    /// The default model every new session starts on, nil when the file says none.
+    static func defaultModel(in text: String? = nil) -> String? {
+        guard let text = text ?? (try? String(contentsOf: settingsURL, encoding: .utf8)),
+              let m = modelLine.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let r = Range(m.range(at: 1), in: text) else { return nil }
+        return String(text[r])
+    }
+
+    /// `text` with the default model set back to `value`; nil when nothing changes.
+    static func withDefault(_ value: String, in text: String) -> String? {
+        guard let m = modelLine.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let r = Range(m.range(at: 1), in: text), text[r] != value else { return nil }
+        return text.replacingCharacters(in: r, with: value)
+    }
+
+    /// **Every session starts on Opus / high, whatever was switched** (2026-12-09): after the
+    /// `/model` line, the default it saved is set back to `before` — only that one value, the rest
+    /// of the file byte for byte. Claude Code writes the file a moment after the command, so it is
+    /// looked at for 3 s.
+    static func restoreDefault(_ before: String?) {
+        guard let before else { return }
+        for _ in 0..<6 {
+            Thread.sleep(forTimeInterval: 0.5)
+            guard let text = try? String(contentsOf: settingsURL, encoding: .utf8),
+                  let fixed = withDefault(before, in: text) else { continue }
+            do {
+                try fixed.write(to: settingsURL, atomically: true, encoding: .utf8)
+                Log.info("🧠 the default model for new sessions set back to \(before)")
+            } catch {
+                Log.error("🧠 could not set the default model back to \(before): \(error)")
+            }
+        }
     }
 
     /// **What a delivered sentence types before its words**: `/model` + `/effort` only when the ring

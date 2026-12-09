@@ -1012,7 +1012,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Main-thread state, like `listening` and `settling` it is gated on.
     /// 🧠 This sentence switches its session's model (🔽 → while it records, 2026-11-21).
     private var modelPick: ModelPick? {
-        didSet { if modelPick != oldValue { overlay.setModelSwitch(modelPick?.label) } }
+        didSet { if modelPick != oldValue { showModelRow() } }
+    }
+    /// 🧠 **The model Walkie last switched this sentence's session to** (2026-12-09), so the chip's
+    /// row keeps saying which model he is on after a switch; nil — Opus / high, never switched.
+    private var sessionModel: ModelPick? {
+        didSet { if sessionModel != oldValue { showModelRow() } }
+    }
+    private var modelRowSettle: DispatchWorkItem?
+    /// The chip's 🧠 row (`ModelSwitch.row`): with `from`, `Opus/high → Fable/med` for 1.2 s, then
+    /// the pick alone (2026-12-09, Victor: *"afișezi pentru scurt timp Opus High și apoi îl treci pe
+    /// Fable Medium"*).
+    private func showModelRow(from: ModelPick? = nil) {
+        modelRowSettle?.cancel(); modelRowSettle = nil
+        overlay.setModelSwitch(ModelSwitch.row(pick: modelPick, session: sessionModel, from: from))
+        guard from != nil, modelPick != nil else { return }
+        let settle = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.overlay.setModelSwitch(ModelSwitch.row(pick: self.modelPick, session: self.sessionModel))
+        }
+        modelRowSettle = settle
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: settle)
     }
     private var kamikaze = false {
         didSet { if kamikaze != oldValue { overlay.setKamikaze(kamikaze) } }
@@ -1027,6 +1047,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var interrupt = false {
         didSet { if interrupt != oldValue { overlay.setInterrupt(interrupt) } }
     }
+    /// 🛑 **He flicked 🔽 ← in this sentence** — the default (`InterruptGate.byDefault`, on since
+    /// 2026-12-09) is then his to undo, and only his choice earns the *works only in Terminal* flash.
+    private var interruptTouched = false
     /// The open sentence goes to the bound terminal — the only one 🔽 ← can mark.
     private var boundSentenceOpen: Bool {
         InterruptGate.bound(listening: listening, isBound: isBound, quick: quickAsk, spawn: spawnPending,
@@ -1537,6 +1560,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         /// **🛑 Must not wait in the agent's queue** (2026-11-22): ⌃X ⌃S after the words,
         /// in a bound Claude Code tab — `TerminalBinding.deliver(_:to:interrupt:)`.
         var interrupt = false
+        /// 🛑 He flicked it on himself — not the default (2026-12-09); only then the flash that
+        /// says a target cannot be interrupted.
+        var interruptAsked = false
         /// **⚡ The questions asked before this one** (2026-11-24): a follow-up turned
         /// into an agent's prompt carries the conversation — `QuickAsk.carried`.
         var earlier: [QuickAsk.Turn] = []
@@ -4442,8 +4468,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // came back empty must not ride along on the next.
         kamikaze = false
         modelPick = nil
-        interrupt = false
+        interrupt = false; interruptTouched = false
         carriedQuestions = []
+        // 🧠 The bound session's model, if Walkie switched it (2026-12-09): shown on the chip from
+        // the start. `ps` only for a tty Walkie switched.
+        sessionModel = {
+            guard !(pasteMode || caretPrompt || spawnPending || quickAsk || cleanSentence),
+                  let tty = terminal.target?.handle.tty, ModelSwitch.knows(tty: tty) else { return nil }
+            return ModelSwitch.current(tty: tty, session: TerminalBinding.agentProcess(onTTY: tty))
+        }()
         // **A prompt that opens while the ⚡ conversation is still on screen takes it
         // along** (2026-12-08, Victor: *"când trec din modul de întrebare în modul de
         // acțiune, vreau să pasezi tot ce s-a vorbit în mai multe tururi, răspunsul și
@@ -8491,8 +8524,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// no longer exists.
     private func clearCancelledDictationState() {
         kamikaze = false
-        modelPick = nil
-        interrupt = false
+        modelPick = nil; sessionModel = nil
+        interrupt = false; interruptTouched = false
         carriedQuestions = []
         pasteMode = false
         clearSpawn()
@@ -9421,6 +9454,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if listening, interrupt, !boundSentenceOpen {
             interrupt = false
             Log.info("🛑 interrupt dropped — the sentence no longer goes to the bound terminal")
+        }
+        // 🛑 **On by default** (2026-12-09, Victor: *"trebuie să intre by default în modul ăsta …
+        // Control X, Control S"*): every bound sentence is an interrupt unless 🔽 ← took it back.
+        if listening, boundSentenceOpen, !interrupt, !interruptTouched, InterruptGate.byDefault {
+            interrupt = true
         }
         let attachable = live && !hotkeys.cleanSentenceOpen
         // **The ring round the pointer rides the same switch**, and deliberately
@@ -10409,7 +10447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
             let outcome = SpawnTerminal.launchClaude(prompt: line, directory: m.directory, near: near,
-                                                     flags: m.modelPick?.cliFlags)
+                                                     flags: (m.modelPick ?? ModelSwitch.assumed).cliFlags)
             // 🧠 The session the pick went to, off the main thread (`ps`); nil while its `claude`
             // is not up yet — then nothing is remembered, and its ring starts as an unknown one's.
             let picked: TerminalBinding.TTYOwner? = {
@@ -10991,12 +11029,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // ring was moved for this sentence (2026-11-25: nothing remembered is ever re-sent).
             var heldOut: TerminalBinding.Outcome?
             if let pick = m.modelPick {
+                // ⏳ **A busy session swallows `/model` as text** (2026-12-09, measured on a witness
+                // tab: `/model sonnet` typed mid-turn was merged into the queued message and the model
+                // stayed Opus). So the switch waits for the turn to end — Claude Code's own
+                // `sessions/<pid>.json` status — up to `ModelSwitch.idleWait`.
+                if let tty = target.handle.tty, let owner = TerminalBinding.agentProcess(onTTY: tty),
+                   TerminalBinding.agentState(pid: owner.pid).busy {
+                    DispatchQueue.main.async { self.overlay.flash("🧠 \(pick.label) once the turn ends…", duration: 3) }
+                    Log.info("🧠 \(tty) is busy — the switch to \(pick.label) waits for its turn to end")
+                    let idle = ModelSwitch.waitIdle { TerminalBinding.agentState(pid: owner.pid).busy }
+                    Log.info(idle ? "🧠 \(tty) is idle — switching" : "🧠 \(tty) still busy after \(Int(ModelSwitch.idleWait)) s — switching anyway")
+                }
+                // **`/model` also saves the model as every new session's default** (Claude Code:
+                // *"Set model to Fable 5.2 and saved as your default for new sessions"*) — put back.
+                let before = ModelSwitch.defaultModel()
                 var switched = true
                 for command in ModelSwitch.commands(for: pick) {
                     let o = self.terminal.deliver(command, to: target)
                     if case .heldTooLong = o { heldOut = o }
                     guard case .delivered = o else { switched = false; break }
                 }
+                ModelSwitch.restoreDefault(before)
                 Log.info("🧠 \(switched ? "switched" : "could not switch") \(target.handle.tty ?? target.address) to \(pick.label) before the prompt")
                 if let tty = target.handle.tty {
                     // Kept only for this very session (its `claude`), so a restart or a reused tty
@@ -11027,7 +11080,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                            sentNow: { sentNow = true }, onHold: onHold)
             DispatchQueue.main.async {
                 if m.interrupt, case .delivered = outcome,
-                   let said = InterruptGate.receipt(sentNow: sentNow, readsBack: target.handle.readsBack) {
+                   let said = InterruptGate.receipt(sentNow: sentNow, readsBack: target.handle.readsBack || !m.interruptAsked) {
                     Log.info("🛑 interrupt — \(said)")
                     self.overlay.flash(said, duration: sentNow ? 1.5 : 3)
                 }
@@ -11852,12 +11905,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let tty = spawnPending ? nil : (latch?.target ?? terminal.target)?.handle.tty
         // 🧠 Known only if Walkie switched this very session in this run (2026-11-25); `ps` only then.
         let session = ModelSwitch.knows(tty: tty) ? tty.flatMap(TerminalBinding.agentProcess(onTTY:)) : nil
-        guard let pick = ModelSwitch.flick(marked: modelPick, session: ModelSwitch.current(tty: tty, session: session)) else {
-            modelPick = nil
-            Log.info("🧠 model switch taken back")
-            return
-        }
+        let known = ModelSwitch.current(tty: tty, session: session)
+        if !spawnPending { sessionModel = known }
+        let from = modelPick ?? known ?? ModelSwitch.assumed
+        let pick = ModelSwitch.flick(marked: modelPick, session: known)
         modelPick = pick
+        showModelRow(from: from)
         Log.info("🧠 this prompt switches \(spawnPending ? "the new session" : tty ?? "its session") to \(pick.label)")
     }
 
@@ -11869,6 +11922,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         interrupt.toggle()
+        interruptTouched = true
         Log.info(interrupt ? "🛑 this sentence is an interrupt — ⌃X ⌃S after its words, if Claude Code queues it"
                            : "🛑 interrupt taken back")
     }
@@ -14167,8 +14221,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let target = latched.map { $0.target } ?? terminal.target
         // 🧠 Taken with the destination it is for; a caret prompt has no session to switch.
         let pick = kind == "dictation" ? modelPick : nil
-        if kind == "dictation", modelPick != nil {
-            if Thread.isMainThread { modelPick = nil } else { DispatchQueue.main.async { self.modelPick = nil } }
+        if kind == "dictation", modelPick != nil || sessionModel != nil {
+            if Thread.isMainThread { modelPick = nil; sessionModel = nil }
+            else { DispatchQueue.main.async { self.modelPick = nil; self.sessionModel = nil } }
         }
         // ⚡ The same: the earlier questions are this sentence's.
         let earlier = kind == "dictation" ? carriedQuestions : []
@@ -14177,8 +14232,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // 🛑 The same: the mark is this sentence's, for a terminal only.
         let cutsIn = kind == "dictation" && interrupt
-        if cutsIn {
-            if Thread.isMainThread { interrupt = false } else { DispatchQueue.main.async { self.interrupt = false } }
+        let cutsInAsked = cutsIn && interruptTouched
+        if kind == "dictation", interrupt || interruptTouched {
+            if Thread.isMainThread { interrupt = false; interruptTouched = false }
+            else { DispatchQueue.main.async { self.interrupt = false; self.interruptTouched = false } }
         }
         if kind == "dictation" { spawnPending = false; spawnFolder = nil
                                  pendingVia = nil; pendingEngine = nil; pendingHeard = nil
@@ -14277,6 +14334,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                               deliveryKind: deliveryKind, target: spawn ? nil : target,
                               affect: affect, modelPick: pick,
                               interrupt: cutsIn && !spawn && target != nil,
+                              interruptAsked: cutsInAsked,
                               earlier: earlier)
 
         // Show what is about to go out — selection included, since that is part
@@ -15057,7 +15115,8 @@ extension AppDelegate {
         var kamikaze = false, contextAtWheelRelease = false
         var modelPick: ModelPick?
         var carriedQuestions: [QuickAsk.Turn] = []
-        var interrupt = false
+        var interrupt = false, interruptTouched = false
+        var sessionModel: ModelPick?
         var spawnPending = false, spawnFolder: String?
         var pasteMode = false, caretPrompt = false, cleanSentence = false, submitAfterClean = false
         var quickAsk = false, quickFollowUp = false, quickGoogle = false, quickGoogleToo = false
@@ -15101,7 +15160,7 @@ extension AppDelegate {
         e.kamikaze = kamikaze
         e.modelPick = modelPick
         e.carriedQuestions = carriedQuestions
-        e.interrupt = interrupt
+        e.interrupt = interrupt; e.interruptTouched = interruptTouched; e.sessionModel = sessionModel
         e.spawnPending = spawnPending; e.spawnFolder = spawnFolder
         e.pasteMode = pasteMode; e.caretPrompt = caretPrompt; e.cleanSentence = cleanSentence
         e.submitAfterClean = submitAfterClean; e.quickAsk = quickAsk; e.quickFollowUp = quickFollowUp
@@ -15118,8 +15177,8 @@ extension AppDelegate {
         transcriptDisowned = false
         localRecordingApp = nil
         kamikaze = false
-        modelPick = nil
-        interrupt = false
+        modelPick = nil; sessionModel = nil
+        interrupt = false; interruptTouched = false
         carriedQuestions = []
         spawnPending = false; spawnFolder = nil
         pasteMode = false; caretPrompt = false; cleanSentence = false; submitAfterClean = false
@@ -15166,7 +15225,7 @@ extension AppDelegate {
         kamikaze = e.kamikaze
         modelPick = e.modelPick
         carriedQuestions = e.carriedQuestions
-        interrupt = e.interrupt
+        interrupt = e.interrupt; interruptTouched = e.interruptTouched; sessionModel = e.sessionModel
         spawnPending = e.spawnPending; spawnFolder = e.spawnFolder
         pasteMode = e.pasteMode; caretPrompt = e.caretPrompt; cleanSentence = e.cleanSentence
         submitAfterClean = e.submitAfterClean; quickAsk = e.quickAsk; quickFollowUp = e.quickFollowUp

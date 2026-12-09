@@ -48,6 +48,17 @@ enum InterruptGate {
         return readsBack ? nil : unsupported
     }
 
+    /// **🛑 Every bound sentence is an interrupt unless 🔽 ← takes it back** (2026-12-09, Victor:
+    /// *"nu mai știu cum se făcea să forțezi interrupt … Trebuie să intre by default în modul ăsta.
+    /// Control X, Control S"*). `WT_INTERRUPT_DEFAULT` (env, then `elevenlabs.env`), then the
+    /// `interruptByDefault` user default; on unless one says `0`/`false`/`off`.
+    static var byDefault: Bool {
+        let raw = ProcessInfo.processInfo.environment["WT_INTERRUPT_DEFAULT"]
+            ?? ElevenLabsSource.fileValue("WT_INTERRUPT_DEFAULT")
+        if let raw { return !["0", "false", "off", "no"].contains(raw.lowercased()) }
+        return UserDefaults.standard.object(forKey: "interruptByDefault") as? Bool ?? true
+    }
+
     static let sent = "🛑 Interrupt — sent now"
     static let unsupported = "🛑 Interrupt works only in Claude Code in Terminal — sent as usual"
     /// The chip's row.

@@ -286,6 +286,14 @@ microphone open F3 is swallowed and does nothing — 🔼 ← is the only cancel
 ChatGPT's voice (nothing since 2026-12-04). The hint bar's 🔽 ← is an empty box in every stage. `onBackCancel` is left wired,
 unreached.
 
+## 🛑 Every bound sentence is an interrupt by default (2026-12-09)
+
+Victor: *"nu mai știu cum se făcea să forțezi interrupt … Trebuie să intre by default în modul ăsta. Control X, Control S"*.
+`InterruptGate.byDefault` (`WT_INTERRUPT_DEFAULT`, then the `interruptByDefault` default; **on**): `syncBorrowedGestures` marks every
+sentence bound for the terminal 🛑 as it opens (chip row `🛑 Interrupt`, the hint bar's 🔽 ← crossed out); **🔽 ← takes it back**
+(`interruptTouched`, an `Envelope` field), again puts it on. The *works only in Claude Code in Terminal* flash is for a mark he made
+himself (`Message.interruptAsked`); the default stays silent on an IDE or tmux target. Supersedes *off unless flicked* below.
+
 ## 🛑 🔽 ← over a bound sentence marks it an interrupt (2026-11-22)
 
 Victor: *"la gestul de back cu swipe stânga în timpul dictării, dacă e dictare bound, doar dacă e bound dictarea, să însemne interrupt. Și să apară un tag nou în tooltip și să se manifeste ca și cum ți-aș da Control X, Control S în Claude. Adică să-ți injecteze repede ceea ce am spus eu, să nu stea în coadă. Uneori se întâmplă să aștept minute grele."*
@@ -328,6 +336,26 @@ Victor: *"la gestul de back cu swipe stânga în timpul dictării, dacă e dicta
   `{"interrupt": true|false}`; `back-right` the same way → `{"model": "Fable/med"}`. Tests
   `InterruptGateTests` (the flick, *bound*, the bytes, `sendsNow` on the 14:23:58 screen, the receipt).
   **Not seen live** (2026-11-22: he was dictating with the installed build).
+
+## 🧠 The ring never ends in *no mark*; every session is Opus / high; the chip shows the change (2026-12-09)
+
+Victor: *"by default, toate conversațiile pleacă pe Opus High, toate terminalele noi, dar dacă eu schimb modelul … afișezi pentru
+scurt timp Opus High și apoi îl treci pe Fable Medium … dacă mă întorc iarăși mai apăs o dată se duce pe Opus High, dar rămâne Opus
+High afișat … să meargă și pe conversații existente … cu un slash model … ca prompt separat. Evaluează că merge."*
+
+- **`ModelSwitch.assumed = .opusHigh`**: a session Walkie never switched is Opus / high (supersedes 2026-11-25's *nothing is
+  assumed*), and **a spawn always gets `--model … --effort …`** — the pick, else Opus / high.
+- **`flick` goes round for ever**: from Opus, Fable → Sonnet → Opus → Fable …; back on Opus is a real pick (`/model opus` typed).
+- **The chip's 🧠 row** (`ModelSwitch.row`, `AppDelegate.showModelRow`): `Opus/high → Fable/med` for 1.2 s after a flick, then
+  `Fable/med`; with no flick, the model Walkie last switched this very session to (`sessionModel`, an `Envelope` field, read at
+  `dictationBegan`) — so it stays in sight on every later prompt. A session never switched shows no row.
+- **Measured on a witness tab (Claude Code 2.1.340):** idle, `/model fable` + `/effort medium` as two lines switch it
+  (`Set model to Fable 5.2`). **Mid-turn, `/model sonnet` is swallowed as text** — merged into the queued message, the model
+  unchanged. So a switch to a busy session **waits for its turn to end** (`sessions/<pid>.json` `status`, polled 0.5 s, ≤
+  `ModelSwitch.idleWait` 600 s, flash `🧠 Fable/med once the turn ends…`); after the wait, `/model sonnet` landed and the
+  next answer was Sonnet 5.5. **`/model` also saves the pick as every new session's default** (`~/.claude/settings.json`
+  `"model"` went `opus` → `fable`): `ModelSwitch.restoreDefault` puts that one line back for 3 s after the commands.
+  **Not yet seen through Walkie's own delivery on a live sentence** — the witness was driven by `do script`, the same route.
 
 ## 🧠 🔽 → while a prompt records switches the session's model (2026-11-21)
 
