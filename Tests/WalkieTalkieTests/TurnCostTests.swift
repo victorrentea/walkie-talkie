@@ -81,4 +81,50 @@ final class TurnCostTests: XCTestCase {
         XCTAssertEqual(amount + rest, "$1.40 · Opus 5.5 in walkie-talkie — Turn cost")
         XCTAssertEqual(TurnCost.money(0.001), "<$0.01")
     }
+
+    /// 2026-12-09: three requests in one turn — the first typed, the second queued into the
+    /// running turn, the third after a 🛑 interrupt — are three prices, a subagent's response
+    /// going to the request whose prompt came last before it.
+    func testOneTurnIsCutAtEveryHumanPrompt() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("turncost-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("s.jsonl")
+        func queued(_ ts: String, _ text: String, kind: String?) -> String {
+            var a: [String: Any] = ["type": "queued_command", "prompt": text, "commandMode": "prompt"]
+            if let kind { a["origin"] = ["kind": kind] }
+            return line(["type": "attachment", "timestamp": ts, "isSidechain": false, "attachment": a])
+        }
+        let lines = [
+            end("2026-12-09T10:00:00.000Z"),
+            line(["type": "user", "timestamp": "2026-12-09T10:01:00.000Z", "isSidechain": false,
+                  "message": ["content": "Fix the login bug [📸1✂️] <system-reminder>noise</system-reminder>"]]),
+            assistant("a", "2026-12-09T10:01:01.000Z", out: 100_000),                 // $2 → 1
+            queued("2026-12-09T10:01:02.000Z", "a peer's note", kind: "peer"),         // not his
+            queued("2026-12-09T10:01:03.000Z", "and rename the button", kind: "human"),
+            assistant("b", "2026-12-09T10:01:04.000Z", out: 50_000),                  // $1 → 2
+            line(["type": "user", "timestamp": "2026-12-09T10:01:05.000Z", "isSidechain": false,
+                  "message": ["content": [["type": "text", "text": "[Request interrupted by user]"]]]]),
+            line(["type": "user", "timestamp": "2026-12-09T10:01:06.000Z", "isSidechain": false,
+                  "message": ["content": "<command-name>/commit</command-name>\n<command-args></command-args>"]]),
+            assistant("c", "2026-12-09T10:01:07.000Z", out: 25_000),                  // $0.50 → 3
+            end("2026-12-09T10:01:09.000Z"),
+        ]
+        try (lines.joined(separator: "\n") + "\n").write(to: url, atomically: true, encoding: .utf8)
+        let sub = dir.appendingPathComponent("s/subagents")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        try assistant("s1", "2026-12-09T10:01:03.500Z", out: 50_000, sidechain: true).appending("\n")
+            .write(to: sub.appendingPathComponent("agent-x.jsonl"), atomically: true, encoding: .utf8)
+
+        let turn = try XCTUnwrap(TurnCost.lastTurn(of: url))
+        XCTAssertEqual(turn.requests.map(\.text), ["Fix the login bug", "and rename the button", "/commit"])
+        XCTAssertEqual(turn.requests[0].usd, 2, accuracy: 1e-9)
+        XCTAssertEqual(turn.requests[1].usd, 2, accuracy: 1e-9)    // $1 + the subagent's $1
+        XCTAssertEqual(turn.requests[2].usd, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(turn.total, 4.5, accuracy: 1e-9)
+        let (amount, rest) = TurnCost.text(turn.requests[1], folder: "walkie-talkie", label: "Rename the button")
+        XCTAssertEqual(amount + rest, "$2.00 · Opus 5.5 in walkie-talkie — Rename the button")
+        XCTAssertEqual(RequestLabel.quote("short ask"), "short ask")
+        XCTAssertEqual(RequestLabel.quote(String(repeating: "word ", count: 20)).count <= RequestLabel.keepAsIs + 1, true)
+    }
 }

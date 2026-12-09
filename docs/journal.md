@@ -17750,3 +17750,22 @@ column + 5 pt each side, the line's full height. Seen in `WT_SHOOT_RAISE_HOT=1`.
   greys (`ProjectIcons.grey`) at 0.5, 0.75 while the line is lit; colour, full opacity and the pill
   only with the hand on it. Before, the line's hover alone made it coloured and opaque — the same
   look as being on it.
+
+## 2026-12-09 — 💸 One cost float per request, labelled with what was asked
+
+Victor: *"dacă îți trimit mai multe cereri … îmi raportez costul doar pentru ultima … Aș prefera să-mi raportez
+cerere cu cerere ce am cerut, cât a costat … dacă îți trimit trei cereri … în aceeași sesiune legată, să văd trei
+bule venind înapoi"*. A prompt sent while a turn runs never got its own figure: Claude Code folds it into the
+running turn (an `attachment` line, `queued_command`, `commandMode: prompt`, `origin.kind` `human` or absent —
+peers and task notifications have their own kinds), and a 🛑 interrupt leaves no `turn_duration` between the cut
+turn and the next, so the watcher saw one turn. `TurnCost.Turn.requests` cuts the turn at every human prompt
+(a typed `user` line, or that attachment; not `[Request interrupted…]`, command output, task or peer notes); a
+response belongs to the last prompt before it, a subagent's response to the last prompt stamped before it. Each
+request with a response floats `💰 $x · <model> in <folder> — <label>`, the floats stacked under one pointer
+position in the order asked. The label is the prompt itself up to 50 characters, else a Haiku one-liner for all
+the long ones of the turn in one `claude -p` (QuickAsk's flags: no tools, no settings, no session; ~5 s; English
+forced — it answered in Romanian until told *ALWAYS IN ENGLISH … translate*), else the first words. Lines with no
+letter (the `🎙️ · 💻` footer) and `[…]` tokens are dropped first. Measured on a real turn of 2026-12-09 with two
+queued prompts: $2.19 became $0.89 + $0.11 + $1.19, labelled `/victor-private:call-summary`, `Upload last hour
+recording to Transfer and attach to Gmail draft`, `Auto-detect Zoom recording and attach to draft email`.
+`POST /test/turn-cost {"transcript", "show": true}` now floats the per-request bubbles and answers `requests`.

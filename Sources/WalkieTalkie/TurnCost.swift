@@ -32,6 +32,16 @@ import AppKit
 /// pointer over it holds it at full opacity; leaving resumes the fade from full over what is left. It
 /// never takes a click (`ignoresMouseEvents`, the hover is geometry) and is out of screen shares
 /// (`sharingType = .none`). The menu's **💸 Turn cost** tick turns it off (`enabled`).
+///
+/// **One float per request, not per turn** (2026-12-09, Victor: *"dacă îți trimit trei cereri …
+/// în aceeași sesiune legată, să văd trei bule venind înapoi"* — what was asked, and what it
+/// cost). A prompt sent while the turn runs is folded into it by Claude Code (a `queued_command`
+/// attachment) or interrupts it (🛑, no `turn_duration` in between), so one turn can hold several
+/// requests. The turn is cut at every human prompt (`Turn.requests`); a response belongs to the
+/// last prompt before it, a subagent's to the last prompt stamped before it. Each request with a
+/// response floats `💰 $0.40 · Opus 5.5 in walkie-talkie — <what was asked>`, the label a Haiku
+/// one-liner (`RequestLabel`), the prompt's first words when Haiku does not answer; the floats
+/// stack downwards in the order asked.
 enum TurnCost {
 
     // MARK: - Prices (victor-statusline/claude/hooks/week-spend.py, 2026-09-30)
@@ -74,6 +84,16 @@ enum TurnCost {
     /// What a turn's lines add up to. Fed one complete JSONL line at a time; `feed` answers true
     /// on the line that closes the turn.
     struct Turn {
+        /// One human prompt and what answering it cost, until the next prompt.
+        struct Request {
+            /// The prompt's words, cleaned (`humanText`); nil for the responses before any prompt.
+            var text: String?
+            var at: String?
+            var usd = 0.0
+            var responses = 0
+            var model: String?
+        }
+        var requests: [Request] = []
         var usd = 0.0
         var subagentUSD = 0.0
         var responses = 0
@@ -89,6 +109,7 @@ enum TurnCost {
         private static let markAssistant = Data(#""type":"assistant""#.utf8)
         private static let markUsage = Data(#""usage""#.utf8)
         private static let markUser = Data(#""type":"user""#.utf8)
+        private static let markQueued = Data(#""queued_command""#.utf8)
 
         /// - Parameter window: a subagent's own file — its responses count toward `subagentUSD`,
         ///   only those stamped inside the turn.
@@ -111,9 +132,21 @@ enum TurnCost {
                 if let (lo, hi) = window, !(lo <= ts && ts <= hi) { return false }
                 guard seen.insert(id).inserted else { return false }
                 let usd = TurnCost.cost(model: model, usage: u)
-                if window != nil { subagentUSD += usd } else {
+                if window != nil {
+                    subagentUSD += usd
+                    // The request whose prompt came last before this response.
+                    if let i = requests.lastIndex(where: { ($0.at ?? "") <= ts }) ?? (requests.isEmpty ? nil : 0) {
+                        requests[i].usd += usd
+                    }
+                } else {
                     self.usd += usd
-                    if o["isSidechain"] as? Bool != true { self.model = model }
+                    if requests.isEmpty { requests.append(Request(at: ts)) }
+                    requests[requests.count - 1].usd += usd
+                    requests[requests.count - 1].responses += 1
+                    if o["isSidechain"] as? Bool != true {
+                        self.model = model
+                        requests[requests.count - 1].model = model
+                    }
                 }
                 responses += 1
                 if start == nil, window == nil { start = ts }
@@ -126,8 +159,56 @@ enum TurnCost {
                 sawPrompt = true
                 if start == nil { start = o["timestamp"] as? String }
                 if cwd == nil { cwd = o["cwd"] as? String }
+                if let text = Self.humanText((o["message"] as? [String: Any])?["content"]) {
+                    requests.append(Request(text: text, at: o["timestamp"] as? String))
+                }
+                return false
+            }
+            // A prompt sent while the turn ran, folded into it — his, not a peer's or a task's.
+            if window == nil, line.range(of: Self.markQueued) != nil, let o = Self.object(line),
+               o["type"] as? String == "attachment", o["isSidechain"] as? Bool != true,
+               let a = o["attachment"] as? [String: Any], a["type"] as? String == "queued_command",
+               a["commandMode"] as? String == "prompt",
+               ["human", nil].contains((a["origin"] as? [String: Any])?["kind"] as? String),
+               let text = Self.humanText(a["prompt"]) {
+                requests.append(Request(text: text, at: o["timestamp"] as? String))
             }
             return false
+        }
+
+        /// The words of a prompt a person sent, cleaned for a label; nil when the line is the
+        /// harness talking (an interrupt marker, a command's output, a task's or a peer's note).
+        /// A prompt of pictures alone is "".
+        static func humanText(_ content: Any?) -> String? {
+            var raw: String
+            if let s = content as? String { raw = s }
+            else if let blocks = content as? [[String: Any]] {
+                raw = blocks.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }
+                    .joined(separator: " ")
+            } else { return nil }
+            raw = raw.replacingOccurrences(of: #"<system-reminder>[\s\S]*?</system-reminder>"#, with: " ",
+                                           options: .regularExpression)
+            let head = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            for machine in ["[Request interrupted", "<local-command", "<bash-", "<task-notification",
+                            "<cross-session-message", "<agent-message", "<user-prompt-submit-hook"]
+            where head.hasPrefix(machine) { return nil }
+            // A slash command: `/name args`.
+            if head.hasPrefix("<command-"), let name = Self.tag("command-name", in: head) {
+                let args = Self.tag("command-args", in: head) ?? ""
+                return (name + " " + args).trimmingCharacters(in: .whitespaces)
+            }
+            // The envelope's tokens and rows (`[📸1✂️]`, `[dictated …]`) are not what was asked.
+            // …and neither is a line of symbols alone (the `🎙️ · 💻` footer).
+            let words = head.replacingOccurrences(of: #"\[[^\]\n]{0,120}\]"#, with: " ", options: .regularExpression)
+                .split(separator: "\n").filter { $0.contains { $0.isLetter || $0.isNumber } }.joined(separator: " ")
+                .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            return words.trimmingCharacters(in: .whitespaces)
+        }
+
+        private static func tag(_ name: String, in s: String) -> String? {
+            guard let a = s.range(of: "<\(name)>"), let b = s.range(of: "</\(name)>", range: a.upperBound..<s.endIndex)
+            else { return nil }
+            return String(s[a.upperBound..<b.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
         /// A typed prompt: a string, or text blocks with no tool result among them.
@@ -477,6 +558,15 @@ enum TurnCost {
         return String(format: "$%.2f", usd)
     }
 
+    /// One request's float: its own cost and model, the folder, and what was asked.
+    static func text(_ r: Turn.Request, folder: String?, label: String) -> (amount: String, rest: String) {
+        var rest = ""
+        if let m = r.model { rest += " · " + QuickAsk.displayName(m) }
+        if let folder, !folder.isEmpty { rest += " in " + folder }
+        if !label.isEmpty { rest += " — " + label }
+        return (money(r.usd), rest)
+    }
+
     static func text(_ turn: Turn, place: String?) -> (amount: String, rest: String) {
         var rest = ""
         if let m = turn.model { rest += " · " + QuickAsk.displayName(m) }
@@ -496,6 +586,22 @@ enum TurnCost {
         return title.flatMap { $0.isEmpty ? nil : $0 } ?? short
     }
 
+    /// The floats of a finished turn, one per request that got a response, in the order asked;
+    /// the turn's single float when it saw no prompt of his. Blocks (the labels): off main.
+    static func floats(_ turn: Turn, short: String) -> [(amount: String, rest: String)] {
+        let asked = turn.requests.filter { $0.responses > 0 }
+        guard !asked.isEmpty, !(asked.count == 1 && asked[0].text == nil) else {
+            return [text(turn, place: place(short: short, cwd: turn.cwd))]
+        }
+        let labels = RequestLabel.labels(for: asked.map { $0.text ?? "" })
+        let folder = turn.cwd.map { ($0 as NSString).lastPathComponent }
+        return zip(asked, labels).map { r, label in
+            let t = text(r, folder: folder, label: label)
+            Log.info("💸 \(short): request at \(r.at ?? "?") cost \(t.amount)\(t.rest)")
+            return t
+        }
+    }
+
     private static func report(_ turn: Turn, short: String) {
         let place = place(short: short, cwd: turn.cwd)
         let (amount, rest) = text(turn, place: place)
@@ -508,7 +614,91 @@ enum TurnCost {
             Log.info("💸 \(short): that turn ended \(Int(Date().timeIntervalSince(end))) s ago — no float")
             return
         }
-        DispatchQueue.main.async { if enabled { CostFloat.show(amount: amount, rest: rest) } }
+        let shown = Self.floats(turn, short: short)
+        DispatchQueue.main.async {
+            guard enabled else { return }
+            // One pointer for the group, so they stack under each other.
+            let at = NSEvent.mouseLocation
+            for (a, r) in shown { CostFloat.show(amount: a, rest: r, at: at) }
+        }
+    }
+}
+
+// MARK: - What was asked, in a few words
+
+/// The label after a request's cost (2026-12-09): a short prompt as it is; a long one summed up by
+/// Haiku in one call for the whole turn (`claude -p`, no tools, no settings, no session kept —
+/// QuickAsk's flags), else its first words. English, as every string the app shows.
+enum RequestLabel {
+    static let keepAsIs = 50
+    static let timeout: TimeInterval = 25
+
+    /// One label per text, in order. Blocks: call it off the main thread.
+    static func labels(for texts: [String]) -> [String] {
+        var out = texts.map { quote($0) }
+        let long = texts.indices.filter { texts[$0].count > keepAsIs }
+        guard !long.isEmpty, let said = haiku(long.map { String(texts[$0].prefix(1500)) }) else { return out }
+        for (k, i) in long.enumerated() where k < said.count && !said[k].isEmpty { out[i] = said[k] }
+        return out
+    }
+
+    /// The first words, cut at a word under `keepAsIs` characters.
+    static func quote(_ s: String) -> String {
+        guard s.count > keepAsIs else { return s }
+        let cut = s.prefix(keepAsIs)
+        let word = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+        return word.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
+    }
+
+    static let system = """
+        You label requests a developer dictated to a coding agent (often Romanian, with speech-recognition \
+        mistakes and filler). For each numbered request write what was asked in 3 to 8 words, \
+        imperative, no period, no quotes. ALWAYS IN ENGLISH, even when the request is in Romanian: \
+        translate. Answer only with the numbered lines, one per request, same numbers.
+        """
+
+    private static func haiku(_ texts: [String]) -> [String]? {
+        guard let claude = QuickAsk.claudePath else { return nil }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: claude)
+        let input = texts.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n\n")
+        p.arguments = ["-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                       "--no-session-persistence", "--output-format", "text", "--system-prompt", system, input]
+        let dir = Outbox.home.appendingPathComponent("quick")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        p.currentDirectoryURL = dir
+        var env = ProcessInfo.processInfo.environment
+        for k in env.keys where k.hasPrefix("CLAUDE_CODE_") || k == "CLAUDECODE" { env[k] = nil }
+        p.environment = env
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        p.standardInput = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
+        let started = Date()
+        guard (try? p.run()) != nil else { return nil }
+        // Read while it runs, so a full pipe never holds it up.
+        var data = Data()
+        let reader = DispatchQueue(label: "ro.victorrentea.walkie-talkie.request-label")
+        reader.async { data = out.fileHandleForReading.readDataToEndOfFile() }
+        if done.wait(timeout: .now() + timeout) == .timedOut {
+            p.terminate()   // its own PID
+            Log.info("💸 the request labels took over \(Int(timeout)) s — first words instead")
+            return nil
+        }
+        reader.sync {}
+        guard p.terminationStatus == 0 else { return nil }
+        var said = [String](repeating: "", count: texts.count)
+        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard let dot = t.firstIndex(where: { $0 == "." || $0 == ")" }), let n = Int(t[..<dot]),
+                  (1...texts.count).contains(n) else { continue }
+            said[n - 1] = String(t[t.index(after: dot)...]).trimmingCharacters(in: .whitespaces)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\"“”.")).trimmingCharacters(in: .whitespaces)
+        }
+        Log.info("💸 \(texts.count) request label(s) from Haiku in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
+        return said
     }
 }
 

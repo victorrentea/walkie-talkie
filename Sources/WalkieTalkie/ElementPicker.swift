@@ -838,7 +838,20 @@ final class ElementPicker {
                               "model": turn.model ?? NSNull(), "start": turn.start ?? NSNull(),
                               "end": turn.end ?? NSNull(), "seconds": turn.seconds ?? NSNull(),
                               "text": amount + rest]) { _, new in new }
+                answer["requests"] = turn.requests.map { r -> [String: Any] in
+                    ["text": r.text ?? "", "usd": r.usd, "responses": r.responses, "at": r.at ?? ""]
+                }
                 if body["show"] as? Bool != true { respond(conn, 200, answer); return }
+                // `show`: the floats the watcher would raise — one per request, labels included.
+                let floats = TurnCost.floats(turn, short: body["tty"] as? String ?? "")
+                let capturable = body["capturable"] as? Bool ?? false
+                DispatchQueue.main.sync {
+                    let at = NSEvent.mouseLocation
+                    for f in floats { CostFloat.show(amount: f.amount, rest: f.rest, at: at, capturable: capturable) }
+                    answer["floats"] = CostFloat.state
+                }
+                answer["shown"] = floats.map { $0.amount + $0.rest }
+                respond(conn, 200, answer); return
             }
             if let png = body["png"] as? String {
                 var wrote = false

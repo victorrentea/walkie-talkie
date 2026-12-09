@@ -738,4 +738,15 @@ percent of the height of the screen"*.
   full over what is left (≥ 0.5 s). A second float while one shows goes under it. `ignoresMouseEvents`,
   `sharingType = .none`. Not part of the chip, so not on the states page; `POST /test/turn-cost
   {"png"}` renders the pill, `{"capturable": true}` lets a screenshot see a live one.
+- **One float per request, not per turn** (2026-12-09, Victor: *"dacă îți trimit trei cereri … să văd trei bule
+  venind înapoi"* — what was asked, and what it cost). `TurnCost.Turn.requests` cuts the turn at every human
+  prompt: a typed `user` line, or a prompt folded into the running turn (`attachment` `queued_command`,
+  `commandMode: prompt`, `origin.kind` `human` or absent); a 🛑 interrupt leaves no `turn_duration`, so its two
+  prompts land in one turn and are cut the same way. A response belongs to the last prompt before it, a
+  subagent's to the last prompt stamped before it. Float: `💰 $x · <model> in <folder> — <label>`, one per request
+  that got a response, stacked under one pointer position in the order asked. Label (`RequestLabel`): the prompt
+  itself up to 50 chars, else one Haiku `claude -p` for the turn's long ones (QuickAsk's flags, 25 s, English
+  forced), else the first words; `[…]` tokens and letterless lines (the `🎙️ · 💻` footer) dropped first. A turn
+  with no prompt seen keeps the old single float. `POST /test/turn-cost {"transcript", "show": true}` floats them
+  and answers `requests`. Supersedes *a prompt folded into a running turn is priced with it* above.
 - **The menu's `💸 Turn cost` tick turns it on/off** (2026-11-20, Victor: *"o opțiune pe care o pot activa sau dezactiva … din meniu"*): `UserDefaults` `turnCost`, default on, last of the top-level switch rows (`StatusItem.turnCostRow`); off stops new watches and drops the float of a turn already watched. `WT_TURN_COST=0|1` (env → `elevenlabs.env`) still wins for a test.
