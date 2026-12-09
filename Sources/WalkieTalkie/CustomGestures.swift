@@ -72,7 +72,7 @@ enum CustomGestureAction: String, CaseIterable {
         case .backClick: return "Dictate — or screenshot"
         case .backRight: return "Switch the model — or Google it"
         case .backDown: return "Type — or unbind"
-        case .backLeft: return "Interrupt — or Codex voice"
+        case .backLeft: return "Nothing"
         case .backUp: return "Record the screen"
         }
     }
