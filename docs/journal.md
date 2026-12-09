@@ -17795,5 +17795,11 @@ dictated, so it printed *did not answer*, the agent sent again, and both arrived
 18:29:21, the same 214 chars). Three changes: the CLI waits 10 s and reports a timeout after sending as
 `sent — … do not send it again` (exit 0; a refused port still fails); `ReplyPanel.show` drops the same
 words from the same sender within 300 s (`repeatWindow`, log `💬 answer … dropped`); and the
-`🛑 Interrupt — sent now` flash is logged only (Victor: *"N-are sens. Tot timpul face interrupt"*). Why the
-app was slow: investigated separately.
+`🛑 Interrupt — sent now` flash is logged only (Victor: *"N-are sens. Tot timpul face interrupt"*).
+
+**Why it was slow** (a subagent, read-only, the same evening): `/reply` calls `TerminalBinding.focusedTTY()`,
+which with Terminal in front runs `frontTerminalTab` — seven Apple Events per window, ~17 ms each, ~126 with
+18 windows: **2.53 s** measured three times, matching every timed-out call to the log (18:29:18.6 → shown
+18:29:21). `liveTitles()` was 0.1 s, main was free, the dictation did not matter; with another app in front
+the same call answered in 0.55 s. Fixed by reading each property of `every window` in one event: 0.2 s,
+output diffed identical, the loop kept as the fallback. `walkie-reply` with Terminal in front: 0.45 s.

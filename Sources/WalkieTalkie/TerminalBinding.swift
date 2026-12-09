@@ -1299,7 +1299,7 @@ final class TerminalBinding {
     /// Terminal's `frontmost`, then order.
     private static func frontTerminalTab(pid: pid_t? = nil, verbose: Bool = false)
         -> (tab: (tty: String, title: String?)?, failure: String?) {
-        let script = """
+        let loopScript = """
         tell application "Terminal"
             set n to count of windows
             set out to "windows\t" & n & linefeed
@@ -1338,7 +1338,53 @@ final class TerminalBinding {
             return out
         end tell
         """
-        let outcome = osascriptOutcome(script)
+        // **One Apple Event per property, not seven per window** (2026-12-09): the loop above sent
+        // ~126 events with 18 windows, 2.5 s whenever Terminal was in front — `/reply` asks this
+        // (`focusedTTY`), so `walkie-reply` timed out on answers that were then shown, and an agent
+        // sent them twice. The bulk read answers the same lines in ~0.2 s (diffed identical on 18
+        // windows); a window opening or closing between its events makes the lists disagree, and
+        // then it throws and the loop answers, as before.
+        let bulkScript = """
+        tell application "Terminal"
+            set n to count of windows
+            set vis to visible of every window
+            set mini to miniaturized of every window
+            set ttys to tty of selected tab of every window
+            set fr to frontmost of every window
+            set bs to bounds of every window
+            set nm to name of every window
+            set ct to custom title of selected tab of every window
+        end tell
+        if (count of vis) is not n or (count of mini) is not n or (count of ttys) is not n or (count of fr) is not n or (count of bs) is not n or (count of nm) is not n or (count of ct) is not n then error "the lists do not line up" number -2700
+        set out to "windows\t" & n & linefeed
+        repeat with i from 1 to n
+            if not (item i of vis) then
+                set out to out & "skip\t" & i & "\tis hidden" & linefeed
+            else if item i of mini then
+                set out to out & "skip\t" & i & "\tis miniaturized" & linefeed
+            else
+                set b to ""
+                try
+                    set bb to item i of bs
+                    set b to ((item 1 of bb) as string) & " " & ((item 2 of bb) as string) & " " & ((item 3 of bb) as string) & " " & ((item 4 of bb) as string)
+                end try
+                set theName to ""
+                try
+                    set theName to (item i of nm) as text
+                end try
+                set theTitle to ""
+                try
+                    set theTitle to (item i of ct) as text
+                end try
+                set out to out & "tab\t" & i & "\t" & (item i of ttys) & "\t" & ((item i of fr) as text) & "\t" & b & "\t" & theName & "\t" & theTitle & linefeed
+            end if
+        end repeat
+        return out
+        """
+        var outcome = osascriptOutcome(bulkScript)
+        if outcome.output == nil, case .failed = outcome {
+            outcome = osascriptOutcome(loopScript)
+        }
         guard let out = outcome.output else {
             switch outcome {
             case .timedOut: return (nil, "Terminal did not answer in \(Int(osascriptTimeout)) s")
