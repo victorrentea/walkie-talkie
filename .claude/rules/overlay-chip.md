@@ -736,8 +736,8 @@ yields to `--label`).
   `poster.jpg` (the middle frame, 800 px, `FilmSheet.poster`); `AppDelegate` hands `films: [(poster,
   seconds)]` to `showSentPrompt`; `stripShots` appends them after the screenshots. Red 1 pt rim and a
   `● 4.2s / 21 frames` pill (`filmBadge`, 9 pt; the frame count since 2026-10-20) where a screenshot
-  carries its m:ss. Shot `prompt-film`. While recording, `FilmBorder` draws a camcorder `● REC` **in
-  all four corners** (2026-10-20; top-right only from 10-13): a 75 pt dot blinking slowly (1 s lit,
+  carries its m:ss. Shot `prompt-film`. While recording, `FilmBorder` draws a camcorder `● REC` **top-right
+  only for a whole display since 2026-12-10** (all four corners from 2026-10-20; an area's ring keeps its own): a 75 pt dot blinking slowly (1 s lit,
   1 s dark), `REC` 72 pt steady, all out of the frames (`sharingType = .none`; a 2026-10-08 film
   checked: no red in any frame). **A left click on any badge stops the recording** (2026-10-20,
   Victor: *"I always forget how to stop it"*): each badge is its own small non-activating panel

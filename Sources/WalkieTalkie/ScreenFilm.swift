@@ -498,7 +498,8 @@ final class ScreenFilm {
 /// … displayed in all four corners. Any clicking the red text or red bubble
 /// should stop the recording. I always forget how to stop it … they shouldn't
 /// show up in the frames, but they should stay on screen so I can hover them
-/// and click them"*): 50 → 75 pt dot, 48 → 72 pt text. Each badge is its own
+/// and click them"*): 50 → 75 pt dot, 48 → 72 pt text. **The whole display has
+/// one again, top-right, since 2026-12-10** (`badgeOrigins`). Each badge is its own
 /// small panel that takes the left click (`RecBadgeView`) — the border stays
 /// click-through, it covers the whole display — and every one keeps
 /// `sharingType = .none`, so none is in a frame. Under the pointer the dot stops
@@ -631,7 +632,7 @@ enum FilmBorder {
         show(on: screen)
     }
 
-    /// The whole drawing — border and the four badges — for `FilmBorderTests`
+    /// The whole drawing — border and the badge — for `FilmBorderTests`
     /// (`FILM_BORDER_PNG=<dir>`); the panels are out of every screenshot.
     static func content(size: CGSize, menuBar: CGFloat, scale: CGFloat) -> NSView {
         let v = borderView(size: size)
@@ -701,14 +702,16 @@ enum FilmBorder {
         return badge
     }
 
-    /// Bottom-left origins of the four badges, in the screen's own points: the
-    /// top two under the menu bar, which would otherwise draw over them.
+    /// Bottom-left origin of the whole display's badge, in the screen's own
+    /// points: **the top-right corner alone** (2026-12-10, Victor: *"bula aia de
+    /// rec doar în colțul dreapta sus, nu pe toate patru colțurile"* — back to
+    /// 2026-10-13's one badge, at 2026-10-20's size, still the click that stops
+    /// it), under the menu bar, which would otherwise draw over it. An area's
+    /// ring keeps its own badges (`areaBadgeFrames`).
     static func badgeOrigins(size: CGSize, menuBar: CGFloat) -> [CGPoint] {
         let b = badgeSize()
-        let left = margin, right = size.width - margin - b.width
-        let bottom = margin, top = size.height - menuBar - margin - b.height
-        return [CGPoint(x: left, y: top), CGPoint(x: right, y: top),
-                CGPoint(x: left, y: bottom), CGPoint(x: right, y: bottom)]
+        return [CGPoint(x: size.width - margin - b.width,
+                        y: size.height - menuBar - margin - b.height)]
     }
 
     /// A hard step, no ease: the first value for the first half, the second after.

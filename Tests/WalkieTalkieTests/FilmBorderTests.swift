@@ -4,7 +4,7 @@ import XCTest
 
 final class FilmBorderTests: XCTestCase {
     /// `FILM_BORDER_PNG=<dir> swift test --filter FilmBorderTests` — the recording
-    /// badges in the four corners, dots lit, over a light and a dark page.
+    /// badge in the top-right corner, dot lit, over a light and a dark page.
     func testRenderForReview() throws {
         guard let dir = ProcessInfo.processInfo.environment["FILM_BORDER_PNG"] else { return }
         let size = CGSize(width: 1728, height: 1117), scale: CGFloat = 2
@@ -17,10 +17,18 @@ final class FilmBorderTests: XCTestCase {
             ctx.fill(CGRect(origin: .zero, size: CGSize(width: size.width * scale, height: size.height * scale)))
             ctx.scaleBy(x: scale, y: scale)
             view.layer!.render(in: ctx)
-            // The whole display: a badge in each of the four corners.
+            // The whole display: one badge, top-right (2026-12-10).
             try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
                 .write(to: URL(fileURLWithPath: dir).appendingPathComponent("film-badge-\(name).png"))
         }
+    }
+
+    func testTheWholeDisplayHasOneBadgeTopRight() {
+        let size = CGSize(width: 1728, height: 1117)
+        let origins = FilmBorder.badgeOrigins(size: size, menuBar: 33)
+        XCTAssertEqual(origins.count, 1)
+        XCTAssertGreaterThan(origins[0].x, size.width / 2)
+        XCTAssertGreaterThan(origins[0].y, size.height / 2, "bottom-left origin: the top half")
     }
 
     /// The ring and the half-size badges round a wheel-dragged area (2026-11-21).
