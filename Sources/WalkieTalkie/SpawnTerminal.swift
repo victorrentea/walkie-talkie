@@ -356,7 +356,7 @@ enum SpawnTerminal {
 
     /// A mirror set is one `NSScreen` carrying its master's id, so the built-in
     /// display is asked about through the set as well: it may be a follower.
-    private static func isBuiltIn(_ screen: NSScreen) -> Bool {
+    static func isBuiltIn(_ screen: NSScreen) -> Bool {
         let key = NSDeviceDescriptionKey("NSScreenNumber")
         guard let id = (screen.deviceDescription[key] as? NSNumber)?.uint32Value else { return false }
         var online = [CGDirectDisplayID](repeating: 0, count: 16)

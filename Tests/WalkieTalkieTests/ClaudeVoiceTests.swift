@@ -83,3 +83,27 @@ final class ClaudeVoiceTests: XCTestCase {
         XCTAssertEqual(early.tick(now: 0.25, mic: false, appRunning: false), .ended("Claude Desktop quit"))
     }
 }
+
+/// 2026-12-10 — maximized on the Retina, not full screen: AppKit's rectangle in AX's coordinates.
+final class ClaudeVoiceFrameTests: XCTestCase {
+    func testTheVisibleFrameIsFlippedAgainstThePrimaryScreen() {
+        // A 1728×1117 Retina as primary, a 25 pt menu bar, no Dock.
+        let f = ClaudeVoice.axFrame(of: CGRect(x: 0, y: 0, width: 1728, height: 1092), primaryHeight: 1117)
+        XCTAssertEqual(f, CGRect(x: 0, y: 25, width: 1728, height: 1092))
+    }
+
+    func testARetinaBelowAnExternalPrimaryGetsANegativeOrLargeY() {
+        // External 2560×1440 primary; the Retina under it (AppKit y = -1117).
+        let f = ClaudeVoice.axFrame(of: CGRect(x: 400, y: -1117, width: 1728, height: 1117), primaryHeight: 1440)
+        XCTAssertEqual(f, CGRect(x: 400, y: 1440, width: 1728, height: 1117))
+    }
+}
+
+/// 2026-12-10 — the highlight at the start goes into the chat, quoted, with its window.
+final class ClaudeVoiceSelectionTests: XCTestCase {
+    func testTheSelectionIsQuotedLineByLineUnderItsWindow() {
+        XCTAssertEqual(ClaudeVoice.selectionBlock("a\n\nb", in: "Code — notes.txt"),
+                       "Text I had selected in 'Code — notes.txt':\n> a\n> \n> b\n")
+        XCTAssertEqual(ClaudeVoice.selectionBlock("x", in: nil), "Text I had selected:\n> x\n")
+    }
+}

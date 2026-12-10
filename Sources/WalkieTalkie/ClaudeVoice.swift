@@ -2,7 +2,14 @@ import AppKit
 import ApplicationServices
 import CoreAudio
 import Foundation
+import ImageIO
 
+/// **2026-12-10, Victor: on the Retina, maximized, not full screen; the screen he was looking
+/// at pasted into the chat; the radio when its microphone opens.** Step 4 below is now
+/// `maximizeOnRetina` (a window in full screen is taken out of it), a step 0 grabs the screen
+/// under the pointer before Claude Desktop covers it, a step 5b pastes it into the composer,
+/// and `StartChime.playCallOpen` sounds when the call's microphone opens.
+///
 /// **"Hey Claude" opens Claude Desktop in voice mode** (2026-12-09, Victor: the wake
 /// word should bring up Claude Desktop full screen, on a new chat, with voice mode —
 /// voice in, voice out — already running, so he talks to Claude and can still read
@@ -195,15 +202,17 @@ final class ClaudeVoice {
         lock.unlock()
         setBusy(true)
         setPhase("opening")
+        // Where he was looking when he said it: the screen the picture is taken of.
+        let mouse = NSEvent.mouseLocation
         queue.async { [weak self] in
             guard let self else { return }
-            let report = self.run(why: why)
+            let report = self.run(why: why, mouse: mouse)
             self.lock.lock(); self._last = report; self.lock.unlock()
             done?(report)
         }
     }
 
-    private func run(why: String) -> [String: Any] {
+    private func run(why: String, mouse: NSPoint) -> [String: Any] {
         let t0 = CFAbsoluteTimeGetCurrent()
         var steps: [Step] = []
         func ms() -> Int { Int((CFAbsoluteTimeGetCurrent() - t0) * 1000) }
@@ -229,6 +238,23 @@ final class ClaudeVoice {
         guard FileManager.default.fileExists(atPath: Self.appPath) else {
             return fail("Claude Desktop is not installed", flash: "Claude Desktop is not installed")
         }
+
+        // 0. The screen under the pointer, before Claude Desktop covers it (2026-12-10).
+        var shot: String?
+        if let frame = ScreenCapture.grab(cursor: mouse) {
+            shot = frame.path
+            step("screenshot of the screen under the pointer", true, frame.path)
+        } else {
+            step("screenshot of the screen under the pointer", false, "no picture (Screen Recording?) — the chat opens without one")
+        }
+
+        // 0b. **The text highlighted at the start** (2026-12-10, Victor: *"also pick any selected
+        // text at the time of start"*). Accessibility, then the ⌘C probe: the app under his hand is
+        // about to lose the front anyway, so the keystroke's closing a tooltip costs nothing here.
+        let window0 = WindowContext.describe()
+        let selected = SelectionCapture.read()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let selection = (selected?.isEmpty == false) ? selected : nil
+        step("selected text", true, selection.map { "\($0.count) chars in \(window0 ?? "?")" } ?? "none")
 
         // 1. The new chat.
         var opened = false
@@ -268,16 +294,9 @@ final class ClaudeVoice {
         step("AXManualAccessibility", manual == .success, "AXError \(manual.rawValue)")
         guard manual == .success else { return fail("AXManualAccessibility refused", flash: "Accessibility refused") }
 
-        // 4. Full screen.
-        var wasFull = false
-        if let v = Self.attr(window, "AXFullScreen") as? Bool { wasFull = v }
-        if wasFull {
-            step("full screen", true, "already")
-        } else {
-            let r = AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanTrue)
-            guard r == .success else { return fail("AXFullScreen refused (AXError \(r.rawValue))", flash: "could not go full screen") }
-            step("full screen", true, "set")
-        }
+        // 4. Maximized on the Retina, never full screen (2026-12-10).
+        let placed = Self.maximizeOnRetina(window: window, app: app)
+        step("maximized on the Retina", placed.ok, placed.detail)
 
         // 5. The voice button, on the new chat.
         var found: AXUIElement?
@@ -303,10 +322,35 @@ final class ClaudeVoice {
         }
         step("voice button found", true, "\(walks) look(s)")
 
-        // 6. Pressed.
-        let press = AXUIElementPerformAction(button, kAXPressAction as CFString)
-        guard press == .success else { return fail("AXPress refused (AXError \(press.rawValue))", flash: "the voice button did not press") }
-        step("voice button pressed", true)
+        // 5b. The screen he was looking at, pasted into the new chat's composer.
+        if let shot {
+            let pasted = Self.pasteImage(at: shot, into: app, pid: pid)
+            step("screenshot pasted", pasted.ok, pasted.detail)
+        }
+        if let selection {
+            let pasted = Self.pasteText(Self.selectionBlock(selection, in: window0), pid: pid)
+            step("selected text pasted", pasted.ok, pasted.detail)
+        }
+
+        // 6. Pressed — **found again after the paste** (2026-12-10, the first live run: the
+        // attachment re-rendered the composer and the button found before it answered
+        // AXError -25202, invalid element). Re-found until it presses, ≤ `findWait`.
+        var press = AXUIElementPerformAction(button, kAXPressAction as CFString)
+        var presses = 1
+        let pressBy = CFAbsoluteTimeGetCurrent() + Self.findWait
+        while press != .success, CFAbsoluteTimeGetCurrent() < pressBy {
+            Thread.sleep(forTimeInterval: 0.2)
+            let w = Self.mainWindow(of: app) ?? window
+            guard let hit = Self.find(in: w, matching: Self.isStartButton), Self.pageIsNewChat(url: hit.page) else { continue }
+            presses += 1
+            press = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
+        }
+        guard press == .success else {
+            let labels = Self.labels(in: Self.mainWindow(of: app) ?? window, where: Self.isVoiceish)
+            return fail("AXPress refused (AXError \(press.rawValue)) after \(presses) tries; voice labels: \(labels.joined(separator: " | "))",
+                        flash: "the voice button did not press")
+        }
+        step("voice button pressed", true, "\(presses) tr\(presses == 1 ? "y" : "ies")")
         setPhase("waiting for the call's microphone")
 
         // The call's watch; the report waits for its first verdict (≤ openWithin).
@@ -361,6 +405,10 @@ final class ClaudeVoice {
             case .micOpened(let after):
                 Log.info(String(format: "🎙️☎️ the call is on — Claude Desktop's microphone opened %.2f s after the press", after))
                 self.setPhase("call")
+                // **The radio says when Claude listens** (2026-12-10, Victor: he started talking
+                // before its microphone opened) — the squelch and two rising tones of every
+                // sentence's start, through the call's silencing.
+                StartChime.playCallOpen()
             case .ended(let why):
                 Log.info(String(format: "🎙️☎️ the call is over — %@ (%.0f s from the press)", why, now - start))
                 timer.cancel()
@@ -406,6 +454,156 @@ final class ClaudeVoice {
         }
         Log.info("🎙️☎️ desk end: \(out)")
         return out
+    }
+
+    // MARK: - Maximized on the Retina (2026-12-10)
+
+    /// AppKit's bottom-left rectangle as Accessibility's top-left one (the primary
+    /// screen's height is the flip).
+    static func axFrame(of visible: CGRect, primaryHeight: CGFloat) -> CGRect {
+        CGRect(x: visible.minX, y: primaryHeight - visible.maxY, width: visible.width, height: visible.height)
+    }
+
+    /// The built-in display's visible frame (under the menu bar, beside the Dock) in
+    /// Accessibility's coordinates; the primary screen's when the lid is closed.
+    static func retinaFrame() -> (frame: CGRect, builtIn: Bool)? {
+        var out: (CGRect, Bool)?
+        let read = {
+            let screens = NSScreen.screens
+            guard let primary = screens.first else { return }
+            let retina = screens.first(where: SpawnTerminal.isBuiltIn)
+            out = (axFrame(of: (retina ?? primary).visibleFrame, primaryHeight: primary.frame.height), retina != nil)
+        }
+        if Thread.isMainThread { read() } else { DispatchQueue.main.sync(execute: read) }
+        return out
+    }
+
+    /// **Claude Desktop on the Retina, its window as big as the screen — never macOS
+    /// full screen** (2026-12-10, Victor: *"on Retina always … with the window maximized
+    /// to the screen but without clicking the green button"*). A window left in full
+    /// screen by the 2026-12-09 flow is taken out first (and its animation waited out:
+    /// a move asked during it is dropped). Off main.
+    static func maximizeOnRetina(window: AXUIElement, app: AXUIElement) -> (ok: Bool, detail: String) {
+        var window = window
+        var notes: [String] = []
+        if (attr(window, "AXFullScreen") as? Bool) == true {
+            let r = AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, kCFBooleanFalse)
+            let until = CFAbsoluteTimeGetCurrent() + 3
+            while CFAbsoluteTimeGetCurrent() < until {
+                if let w = mainWindow(of: app), (attr(w, "AXFullScreen") as? Bool) != true { window = w; break }
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            Thread.sleep(forTimeInterval: 0.8)
+            window = mainWindow(of: app) ?? window
+            notes.append("left full screen (AXError \(r.rawValue))")
+        }
+        guard let (target, builtIn) = retinaFrame() else { return (false, "no screen") }
+        var origin = target.origin, size = target.size
+        guard let p = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &size) else { return (false, "AXValue") }
+        // Position, size, position: the size is clamped against the screen the window is on.
+        _ = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, p)
+        _ = AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, s)
+        let r = AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, p)
+        var got = CGRect.null
+        if let pv = attr(window, kAXPositionAttribute), let sv = attr(window, kAXSizeAttribute) {
+            var gp = CGPoint.zero, gs = CGSize.zero
+            AXValueGetValue(pv as! AXValue, .cgPoint, &gp)
+            AXValueGetValue(sv as! AXValue, .cgSize, &gs)
+            got = CGRect(origin: gp, size: gs)
+        }
+        let ok = r == .success && abs(got.minX - target.minX) < 4 && abs(got.minY - target.minY) < 4
+            && abs(got.width - target.width) < 8 && abs(got.height - target.height) < 8
+        notes.append(String(format: "%@ %.0f,%.0f %.0f×%.0f → got %.0f,%.0f %.0f×%.0f",
+                            builtIn ? "Retina" : "primary (no built-in display)",
+                            target.minX, target.minY, target.width, target.height,
+                            got.minX, got.minY, got.width, got.height))
+        return (ok, notes.joined(separator: "; "))
+    }
+
+    // MARK: - The picture, pasted (2026-12-10)
+
+    /// **The screen he was looking at goes into the new chat** (2026-12-10, Victor: *"pass to
+    /// that new conversation a screenshot of the current screen, where my mouse was"*): a PNG
+    /// (≤ `pasteEdge` px) on the board, the composer focused, ⌘V to Claude Desktop's pid.
+    /// **The board's sentence comes back** after (Q17: it holds the last sentence). Off main.
+    static func pasteImage(at path: String, into app: AXUIElement, pid: pid_t) -> (ok: Bool, detail: String) {
+        guard let png = pngData(of: path, maxEdge: pasteEdge) else { return (false, "could not read \(path)") }
+        let saved = Clipboard.with { $0.string(forType: .string) }
+        Clipboard.with { pb in
+            pb.clearContents()
+            pb.setData(png, forType: .png)
+        }
+        PasteboardTimeline.noteOwnWrite("claude voice screenshot")
+        let focused = focusComposer(in: app)
+        TerminalBinding.pressPaste(to: pid)
+        // Claude Desktop reads the board on the paste; give it that before the board changes.
+        Thread.sleep(forTimeInterval: 0.6)
+        if let saved {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.0) {
+                Clipboard.write(saved)
+                PasteboardTimeline.noteOwnWrite("claude voice screenshot — the sentence back")
+            }
+        }
+        return (true, "\(png.count / 1024) KB PNG, composer \(focused ? "focused" : "not found — pasted at its own focus")")
+    }
+
+    static let pasteEdge = 2000
+
+    /// The highlight as the composer gets it: where it came from, then the text quoted.
+    static func selectionBlock(_ text: String, in window: String?) -> String {
+        let quoted = text.split(separator: "\n", omittingEmptySubsequences: false).map { "> \($0)" }.joined(separator: "\n")
+        return "Text I had selected\(window.map { " in '\($0)'" } ?? ""):\n\(quoted)\n"
+    }
+
+    /// A string pasted at the composer's focus (left there by `pasteImage`, or focused
+    /// here), the board's sentence back after (Q17). Off main.
+    static func pasteText(_ text: String, pid: pid_t) -> (ok: Bool, detail: String) {
+        let saved = Clipboard.with { $0.string(forType: .string) }
+        Clipboard.write(text)
+        PasteboardTimeline.noteOwnWrite("claude voice selection")
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        let focused = focusComposer(in: app)
+        TerminalBinding.pressPaste(to: pid)
+        Thread.sleep(forTimeInterval: 0.3)
+        if let saved {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.0) {
+                Clipboard.write(saved)
+                PasteboardTimeline.noteOwnWrite("claude voice selection — the sentence back")
+            }
+        }
+        return (true, "\(text.count) chars, composer \(focused ? "focused" : "not found")")
+    }
+
+    static func pngData(of path: String, maxEdge: Int) -> Data? {
+        guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(src, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxEdge,
+                kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
+        else { return nil }
+        let out = NSMutableData()
+        guard let dst = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(dst, image, nil)
+        return CGImageDestinationFinalize(dst) ? out as Data : nil
+    }
+
+    /// The new chat's composer — the first editable text area — focused. False when none.
+    static func focusComposer(in app: AXUIElement) -> Bool {
+        guard let window = mainWindow(of: app) else { return false }
+        let until = CFAbsoluteTimeGetCurrent() + 1.0
+        var nodes = 0
+        var hit: AXUIElement?
+        func walk(_ e: AXUIElement, _ depth: Int) {
+            guard hit == nil, nodes < 6000, CFAbsoluteTimeGetCurrent() < until else { return }
+            nodes += 1
+            if (attr(e, "AXRole") as? String) == "AXTextArea" { hit = e; return }
+            guard depth < 80 else { return }
+            for c in (attr(e, "AXChildren") as? [AXUIElement]) ?? [] { walk(c, depth + 1) }
+        }
+        walk(window, 0)
+        guard let hit else { return false }
+        return AXUIElementSetAttributeValue(hit, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success
     }
 
     // MARK: - Accessibility

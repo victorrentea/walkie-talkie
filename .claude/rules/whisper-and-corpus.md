@@ -832,6 +832,25 @@ question, … să faci direct treaba într-un terminal nou"*.
   for his account, so Accessibility, chosen knowingly). Menu tick `Hey Claude opens Claude Desktop
   voice` under the wake row (`wakeOpensClaudeVoice`, **on by default**, `WT_CLAUDE_VOICE=0|1` env →
   `elevenlabs.env`); off = the new Claude Code session above, unchanged.
+  - **2026-12-10, Victor: on the Retina, maximized, never full screen; his screen pasted in; the
+    radio when it listens.** *"on Retina always … with the window maximized to the screen but
+    without clicking the green button"*: `maximizeOnRetina` sets `AXPosition`/`AXSize` to the
+    built-in display's `visibleFrame` (`SpawnTerminal.isBuiltIn`; the primary screen with the lid
+    closed), taking a full-screen window out first (the 0.8 s animation waited out). *"pass to that
+    new conversation a screenshot of the current screen, where my mouse was"*: step 0 is
+    `ScreenCapture.grab(cursor:)` at the wake's pointer, before Claude Desktop covers it; once the
+    voice button is found, a PNG (≤ 2000 px) goes on the board, the first `AXTextArea` is focused,
+    ⌘V to its pid, 0.6 s, then the voice button; the board's string comes back 1 s later (Q17).
+    *"today I started speaking to Claude even before Claude opened its microphone"*: on
+    `.micOpened` `StartChime.playCallOpen()` plays `chat-voice-on.wav` through the call's
+    silencing (the `Start/Stop Sounds` tick still applies). **Not yet seen live:** whether voice
+    mode sends the pasted picture with his first words. The full-screen step below is superseded.
+    **The voice button is found again after the paste** (first live run: the attachment re-rendered
+    the composer, the old element answered AXError -25202 and nothing pressed; retried ≤ 8 s, the
+    failure lists the voice labels). *"also pick any selected text at the time of start"*: step 0b
+    reads `SelectionCapture.read()` (AX, then the ⌘C probe — the front app is about to lose focus
+    anyway) and pastes `Text I had selected in '<window>':` + the text `> `-quoted after the picture
+    (`selectionBlock`).
   - **A `.candidate` opens nothing while it is on** — an app switch and a call cannot be taken back
     like a silent sentence; only `.wake` (confirmed, or unconfirmed with no candidate) starts it, and
     only when a sentence could start (`wakeOpenBusy`, `startBlocker`) and no call is on. Outcome

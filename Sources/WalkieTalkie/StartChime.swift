@@ -132,6 +132,18 @@ enum StartChime {
         Log.info(String(format: "📻 radio squelch (%@): play() %@ %@, %.2f s, volume %.2f", cancelled ? "cancelled" : closing ? "mic closed" : "mic open", name, ok ? "started" : "REFUSED", sound.duration, sound.volume))
     }
 
+    /// **☎️ Claude Desktop's microphone opened** (2026-12-10, Victor: *"play a sound when
+    /// Claude desktop starts listening … the radio squelch in the two tones"* — he had started
+    /// talking before it listened): every sentence's opening, `chat-voice-on.wav`, played
+    /// through the call's silencing, under the same `Start/Stop Sounds` tick.
+    static func playCallOpen() {
+        guard isOn else { Log.info("📻 Claude Desktop listens — silent, Start/Stop Sounds is off"); return }
+        guard let sound = sounds[openFile] else { Log.error("📻 no \(openFile) loaded — silent"); return }
+        for other in sounds.values where other.isPlaying { other.stop() }
+        let ok = sound.play()
+        Log.info("📻 radio squelch (Claude Desktop listens): play() \(openFile) \(ok ? "started" : "REFUSED")")
+    }
+
     /// `Resources/<name>` installed, `assets/<name>` from a `.build` binary;
     /// nil (silence) when neither is there.
     private static func load(_ name: String) -> NSSound? {
