@@ -281,7 +281,19 @@ PRECEDENT cropuită."* **Supersedes *🔽 ↑ after a wheel crop films that area
 `AppDelegate.filmArea`, `RelayWindow.setAreaFilm`, `GestureHintBar.Stage.areaFilm` and the
 `🔴 ✂️` badge are deleted; **outside a live drag 🔽 ↑ films the whole display, always.**
 
-- **The gesture**: wheel down, drag the box, and with the wheel still down 🔽 ↑ (⌃⌥⌘F4; ✌️ ↑ is the same
+- **The bare 🔽 click does it too, and is the one to use** (2026-12-10, Victor: *"just drag the picture and
+  then click the back button … without any gestures to pull up, it's complicated"*): ⌃⌥⌘F6 with the wheel
+  still down → `areaFilmFlick(click: true)`, ahead of every other F6 branch (the shutter included). A click
+  moves no pointer, so the box ends where the pointer is — no `FilmCorner`. The crop's palm reads `🔽 🔴`
+  (`GestureHintBar.filmTheBox`). Log `🎬 🔽 with the wheel down — the box is frozen at …`.
+  `HotkeyTapGestureTests.testTheBackClickWithTheWheelDownFilmsTheBox`. **Not made with the real mouse yet.**
+- **The countdown** (2026-12-10, Victor: *"show when it's just a few seconds until it automatically stops.
+  Count down the seconds"* — his 15:32:10 area film hit the 30 s ceiling unannounced): the last
+  `ScreenFilm.countdownSeconds` (5) before `maxSeconds`, every `● REC` (area or display) reads ` 5s` … ` 1s`
+  instead of `REC` — three monospaced characters, the badge does not move — and its dot blinks at
+  `fastBlink` (0.5 s). `ScreenFilm.tick` → `FilmBorder.countdown` → `RecBadgeView.count`; log `🎬 5s left
+  before the ceiling — counting down on ● REC`. `FILM_BORDER_PNG` writes `film-countdown-*.png`.
+- **The gesture**: wheel down, drag the box, and with the wheel still down 🔽 (since 2026-12-10, above) or 🔽 ↑ (⌃⌥⌘F4; ✌️ ↑ is the same
   chord). The box ends there and `ScreenFilm.start(area:on:)` films it. **The film only — the box is not
   filed as a picture** (Victor: *"doar filmul"*): no `fileArea`, no `📸`, no cut-out flight. Letting the
   wheel go afterwards does nothing (`area-crop.md`, *The gesture*). A film already running is stopped and

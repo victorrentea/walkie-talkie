@@ -1066,7 +1066,7 @@
     "group" : "The corner hint bar",
     "height" : 216,
     "image" : "bar-crop-mouse.png",
-    "note" : "The wheel drags the ✂️ box, the right button ➡️ moves it elsewhere. **The palm says `🔽↑ 🔴`** (2026-11-22): 🔽 ↑ with the wheel still down films this box — the film only, no picture. `Esc cancel` is a key, so it shows only without the mouse.",
+    "note" : "The wheel drags the ✂️ box, the right button ➡️ moves it elsewhere. **The palm says `🔽 🔴`** (2026-11-22; the click since 2026-12-10): the 🔽 click (or 🔽 ↑) with the wheel still down films this box — the film only, no picture. `Esc cancel` is a key, so it shows only without the mouse.",
     "shape" : "bar",
     "slug" : "bar-crop-mouse",
     "title" : "A wheel crop — the mouse attached",

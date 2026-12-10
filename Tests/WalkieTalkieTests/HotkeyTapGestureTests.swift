@@ -6,7 +6,7 @@ import XCTest
 /// its cancel and its stops; 🔽 → at rest starts nothing; ⌃P over a plain
 /// dictation is not taken. No tap is installed and no event is posted.
 final class HotkeyTapGestureTests: XCTestCase {
-    private let F3: CGKeyCode = 0x63, F4: CGKeyCode = 0x76, F5: CGKeyCode = 0x60, F8: CGKeyCode = 0x64
+    private let F3: CGKeyCode = 0x63, F4: CGKeyCode = 0x76, F5: CGKeyCode = 0x60, F6: CGKeyCode = 0x61, F8: CGKeyCode = 0x64
     private let F9: CGKeyCode = 0x65, F10: CGKeyCode = 0x6D, F12: CGKeyCode = 0x6F
 
     private func mouse(_ type: CGEventType, _ x: CGFloat, _ y: CGFloat, at t: Double) -> CGEvent {
@@ -71,6 +71,32 @@ final class HotkeyTapGestureTests: XCTestCase {
         XCTAssertTrue(tap.takesForTesting(.keyDown, chord(F4, at: 20)))
         wait()
         XCTAssertEqual(films, 1)
+    }
+
+    /// The bare 🔽 click with the wheel still down films the box too (2026-12-10):
+    /// frozen where the pointer is, no picture, no whole-display film, no shutter,
+    /// and the release ends nothing.
+    func testTheBackClickWithTheWheelDownFilmsTheBox() {
+        let tap = HotkeyTap()
+        tap.dictating = true
+        var ends = 0, films = 0, shutters = 0
+        var corner: CGPoint?
+        tap.onAreaShot = { _, _ in }
+        tap.onAreaEnd = { ends += 1 }
+        tap.onGestureFilm = { films += 1 }
+        tap.onScreenshot = { _ in shutters += 1 }
+        tap.onAreaFilm = { corner = $0 }
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDown, mouse(.otherMouseDown, 100, 100, at: 10.0)))
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDragged, mouse(.otherMouseDragged, 300, 300, at: 10.1)))
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDragged, mouse(.otherMouseDragged, 480, 360, at: 10.2)))
+        XCTAssertTrue(tap.takesForTesting(.keyDown, chord(F6, at: 10.5)))
+        XCTAssertEqual(corner, CGPoint(x: 480, y: 360), "the box ends where the pointer is")
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDragged, mouse(.otherMouseDragged, 520, 250, at: 10.6)))
+        XCTAssertTrue(tap.takesForTesting(.otherMouseUp, mouse(.otherMouseUp, 520, 250, at: 10.7)))
+        wait()
+        XCTAssertEqual(ends, 0)
+        XCTAssertEqual(films, 0)
+        XCTAssertEqual(shutters, 0, "not a picture")
     }
 
     /// An ordinary crop is untouched: its release still ends the box.

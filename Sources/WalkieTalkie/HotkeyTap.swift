@@ -1891,20 +1891,27 @@ final class HotkeyTap {
         }
     }
 
-    /// The F4 branch asks: is this flick the box's? True = taken (swallow it).
-    private func areaFilmFlick(_ event: CGEvent) -> Bool {
+    /// The F4 branch (and F6's, `click`) asks: is this the box's? True = taken (swallow it).
+    ///
+    /// **The bare 🔽 click films the box too** (2026-12-10, Victor: *"just drag the
+    /// picture and then click the back button … without any gestures to pull
+    /// up, it's complicated"*). A click moves no pointer, so there is no swipe's
+    /// travel to take back: the box ends where the pointer is (`FilmCorner` is
+    /// the flick's alone). 🔽 ↑ still works.
+    private func areaFilmFlick(_ event: CGEvent, click: Bool = false) -> Bool {
         guard areaCropping, !areaDrawingDestination, !areaFilmed, !relayQuickOpen else { return false }
+        let how = click ? "🔽" : "🔽 ↑"
         if areaBoxLocked {
-            Log.info("🎬 🔽 ↑ with the wheel down on a locked box — refused (film it before locking)")
+            Log.info("🎬 \(how) with the wheel down on a locked box — refused (film it before locking)")
             onAreaFilmRefused?()
             return true
         }
         areaFilmed = true
         let chordAt = TimeInterval(event.timestamp) / 1_000_000_000
-        let corner = FilmCorner.corner(of: areaTrail, chordAt: chordAt) ?? event.location
         let last = areaTrail.last?.point ?? event.location
-        Log.info(String(format: "🎬 🔽 ↑ with the wheel down — the box is frozen at %.0f,%.0f (the pointer is at %.0f,%.0f; %d drag samples)",
-                        corner.x, corner.y, last.x, last.y, areaTrail.count))
+        let corner = click ? last : (FilmCorner.corner(of: areaTrail, chordAt: chordAt) ?? event.location)
+        Log.info(String(format: "🎬 %@ with the wheel down — the box is frozen at %.0f,%.0f (the pointer is at %.0f,%.0f; %d drag samples)",
+                        how, corner.x, corner.y, last.x, last.y, areaTrail.count))
         onAreaFilm?(corner)
         return true
     }
@@ -2045,7 +2052,7 @@ final class HotkeyTap {
             // once a tap has an opinion about the button.
             // …unless 🔽 ↑ ended this box already, for a film: nothing more to end.
             if cropping, !filmed { onAreaEnd?() }
-            if filmed { Log.info("🎬 the wheel came up after 🔽 ↑ filmed its box — nothing to end, no click replayed") }
+            if filmed { Log.info("🎬 the wheel came up after its box was filmed — nothing to end, no click replayed") }
             // A held press that stayed a click is handed on now, whole.
             if held {
                 if !cropping && !dialed { replayMiddleClick(at: areaPressAtCG) }
@@ -4607,6 +4614,10 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             // `dictating` is true under it and the click meant to end it would
             // otherwise be a picture.
             case VK_F6:
+                // **With the wheel still down on a box: film that box** (2026-12-10,
+                // `areaFilmFlick(click:)`) — before the shutter, which it replaces
+                // for the length of the drag.
+                if areaFilmFlick(event, click: true) { return swallow(gesture + " — the box under the wheel", type, event) }
                 // **The voice panel is up and no sentence is: its shutter**
                 // (2026-11-15, `VoiceDialog.look`) — not a plain dictation's
                 // start, whose microphone the panel already holds.

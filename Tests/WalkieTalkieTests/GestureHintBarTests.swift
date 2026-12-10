@@ -182,7 +182,7 @@ func testTheHiddenSwitchIsOffUnlessSet() {
 
     func testACropsMouseWithTheMouseAndWithout() {
         XCTAssertEqual(GestureHintBar.bar(for: .init(listening: true, prompting: true, crop: .selecting)).mouse,
-                       GestureHintBar.MouseHint(wheel: "✂️", right: "➡️", body: "🔽↑ 🔴"))
+                       GestureHintBar.MouseHint(wheel: "✂️", right: "➡️", body: "🔽 🔴"))
         XCTAssertEqual(GestureHintBar.bar(for: .init(listening: true, prompting: true, crop: .parked, noMouse: true)).mouse,
                        GestureHintBar.MouseHint(left: "📍", wheel: "🎯", right: "🗑️", body: "Esc cancel"))
     }
@@ -308,9 +308,9 @@ func testTheHiddenSwitchIsOffUnlessSet() {
     func testTheBoxIsFilmedFromInsideItsDrag() {
         XCTAssertEqual(GestureHintBar.crosses(for: .init(listening: true, prompting: true))[1].up, "🔴 video")
         XCTAssertEqual(GestureHintBar.mouse(for: .init(listening: true, prompting: true, crop: .selecting))?.body,
-                       "🔽↑ 🔴 video Esc cancel")
+                       "🔽 🔴 video Esc cancel")
         XCTAssertEqual(GestureHintBar.bar(for: .init(listening: true, prompting: true, crop: .selecting)).mouse?.body,
-                       "🔽↑ 🔴")
+                       "🔽 🔴")
         // Not once locked, not over a ⚡ question (no film there), not without the mouse.
         XCTAssertEqual(GestureHintBar.mouse(for: .init(listening: true, prompting: true, crop: .locked))?.body, "Esc cancel")
         XCTAssertEqual(GestureHintBar.mouse(for: .init(listening: true, crop: .selecting, quick: true))?.body, "Esc cancel")

@@ -23,6 +23,44 @@ final class FilmBorderTests: XCTestCase {
         }
     }
 
+    /// The last five seconds before the 30 s ceiling are counted on the badge
+    /// (2026-12-10), in place of `REC` and exactly as wide, so nothing moves.
+    func testTheLastSecondsAreCountedDown() {
+        XCTAssertNil(ScreenFilm.secondsLeft(elapsed: 0))
+        XCTAssertNil(ScreenFilm.secondsLeft(elapsed: 24.9))
+        XCTAssertEqual(ScreenFilm.secondsLeft(elapsed: 25.0), 5)
+        XCTAssertEqual(ScreenFilm.secondsLeft(elapsed: 25.1), 5)
+        XCTAssertEqual(ScreenFilm.secondsLeft(elapsed: 26.0), 4)
+        XCTAssertEqual(ScreenFilm.secondsLeft(elapsed: 29.9), 1)
+        XCTAssertNil(ScreenFilm.secondsLeft(elapsed: 30))
+        XCTAssertEqual(FilmBorder.countdownString(5), " 5s")
+        for k in [1, FilmBorder.areaBadgeScale] {
+            XCTAssertEqual(FilmBorder.recText(k: k, FilmBorder.countdownString(3)).size().width,
+                           FilmBorder.recText(k: k).size().width, accuracy: 0.5)
+        }
+    }
+
+    /// `FILM_BORDER_PNG=<dir>` — the half-size badge at 3 s left, on dark and light.
+    func testRenderCountdownForReview() throws {
+        guard let dir = ProcessInfo.processInfo.environment["FILM_BORDER_PNG"] else { return }
+        let scale: CGFloat = 2, k = FilmBorder.areaBadgeScale
+        let size = FilmBorder.badgeSize(k: k)
+        let pad: CGFloat = 20
+        for (name, grey) in [("light", 0.95), ("dark", 0.12)] {
+            let w = Int((size.width + 2 * pad) * scale), h = Int((size.height + 2 * pad) * scale)
+            let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue)!
+            ctx.setFillColor(NSColor(white: grey, alpha: 1).cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.translateBy(x: pad, y: pad)
+            FilmBorder.badgeLayer(scale: scale, k: k, left: 3).render(in: ctx)
+            try NSBitmapImageRep(cgImage: ctx.makeImage()!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: dir).appendingPathComponent("film-countdown-\(name).png"))
+        }
+    }
+
     func testTheWholeDisplayHasOneBadgeTopRight() {
         let size = CGSize(width: 1728, height: 1117)
         let origins = FilmBorder.badgeOrigins(size: size, menuBar: 33)

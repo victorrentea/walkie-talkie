@@ -17869,3 +17869,12 @@ Same morning, two more on the film:
 - **The REC border was in about one frame in fifteen** of the film itself — the windows were flipped
   out of the capture on main and the grab did not wait for the window server. `CATransaction.flush()`
   in `ReplyPanel.outOfShot`: 2/45 frames before, 0/75 after.
+
+## 🎬 The 🔽 click films the box under the wheel; the last 5 s are counted on ● REC (2026-12-10)
+
+Victor: *"when I drag with my mouse and then I press the back button, it should start recording. Without any
+gestures to pull up, it's complicated … And the recording should also show when it's just a few seconds until
+it automatically stops. Count down the seconds. I think I had one too long recently, which was stopped by itself."*
+The log has it: 15:32:10 an area film, 15:32:40 `🎬 30s ceiling reached`. Built: F6 with the wheel down goes to
+`areaFilmFlick(click: true)` (box ends at the pointer; 🔽 ↑ kept); `ScreenFilm.secondsLeft` puts ` 5s` … ` 1s` on
+every REC badge with a fast-blinking dot. Rules: `screenshots-and-selection.md`, *🔽 ↑ inside a wheel drag films that box*.

@@ -49,6 +49,22 @@ final class ScreenFilm {
     static let fps: Double = 5
     static let maxSeconds: TimeInterval = 30
 
+    /// **The last seconds before the ceiling are counted on the `● REC` badge**
+    /// (2026-12-10, Victor: *"the recording should also show when it's just a few
+    /// seconds until it automatically stops. Count down the seconds"* — a film
+    /// of his had just hit the 30 s ceiling unannounced, 15:32:40).
+    static let countdownSeconds = 5
+
+    /// What the badge counts at `elapsed` seconds in: nil before the last
+    /// `countdownSeconds`, then 5 … 1. Pure, for the test.
+    static func secondsLeft(elapsed: TimeInterval) -> Int? {
+        let left = maxSeconds - elapsed
+        guard left > 0, left <= Double(countdownSeconds) else { return nil }
+        return Int(left.rounded(.up))
+    }
+    /// The number last put on the badge. Capture queue only.
+    private var shownLeft: Int?
+
     /// **JPEG quality 0.8, full resolution.** The frames are the half of this
     /// feature that has to stay readable — a quarter-resolution frame of an IDE
     /// is unreadable to him and to the agent alike, and the sheet is where the
@@ -359,6 +375,11 @@ final class ScreenFilm {
                 video?.stop(timeout: 0)
                 DispatchQueue.main.async { [weak self] in self?.onCeiling?() }
                 return
+            }
+            if let left = Self.secondsLeft(elapsed: CACurrentMediaTime() - startedAt), left != shownLeft {
+                shownLeft = left
+                if left == Self.countdownSeconds { Log.info("🎬 \(left)s left before the ceiling — counting down on ● REC") }
+                FilmBorder.countdown(left)
             }
             // An area stays where he drew it; only a whole display follows the pointer.
             if crop == nil { followPointer() }
@@ -681,8 +702,8 @@ enum FilmBorder {
         return v
     }
 
-    static func recText(k: CGFloat = 1) -> NSAttributedString {
-        NSAttributedString(string: "REC", attributes: [
+    static func recText(k: CGFloat = 1, _ string: String = "REC") -> NSAttributedString {
+        NSAttributedString(string: string, attributes: [
             .font: NSFont.monospacedSystemFont(ofSize: textSize * k, weight: .heavy),
             .foregroundColor: ink,
         ])
@@ -697,12 +718,12 @@ enum FilmBorder {
     /// One `● REC`: the dot (the first sublayer) blinking slowly, `REC` steady
     /// beside it, a dark halo so the red reads on a white page as well as on a
     /// terminal.
-    static func badgeLayer(scale: CGFloat, k: CGFloat = 1) -> CALayer {
+    static func badgeLayer(scale: CGFloat, k: CGFloat = 1, left: Int? = nil) -> CALayer {
         let size = badgeSize(k: k)
         let dot = self.dot * k
         let badge = CALayer()
         badge.frame = CGRect(origin: .zero, size: size)
-        let text = recText(k: k)
+        let text = recText(k: k, left.map(countdownString) ?? "REC")
         let textSize = text.size()
         let rec = CATextLayer()
         rec.string = text
@@ -714,7 +735,7 @@ enum FilmBorder {
         d.frame = CGRect(x: 0, y: (size.height - dot) / 2, width: dot, height: dot)
         d.cornerRadius = dot / 2
         d.backgroundColor = ink.cgColor
-        d.add(blink(values: [1.0, 0.0], duration: slowBlink), forKey: "blink")
+        d.add(blink(values: [1.0, 0.0], duration: left == nil ? slowBlink : fastBlink), forKey: "blink")
         for layer in [d, rec] {
             layer.shadowColor = NSColor.black.cgColor
             layer.shadowOpacity = 0.6
@@ -753,6 +774,18 @@ enum FilmBorder {
         return a
     }
 
+    /// ` 5s` … ` 1s` in place of `REC`: three monospaced characters, as wide as
+    /// `REC`, so the badge neither grows nor moves.
+    static func countdownString(_ left: Int) -> String { String(format: "%2ds", left) }
+    /// The dot's cycle while the seconds are counted: four times the slow one.
+    static let fastBlink: CFTimeInterval = 0.5
+
+    /// Every badge up counts `left` (`ScreenFilm.tick`, the last seconds).
+    static func countdown(_ left: Int) {
+        guard Thread.isMainThread else { DispatchQueue.main.async { countdown(left) }; return }
+        badges.forEach { ($0.contentView as? RecBadgeView)?.count(left) }
+    }
+
     static func hide() {
         guard Thread.isMainThread else { DispatchQueue.main.async { hide() }; return }
         panel?.orderOut(nil)
@@ -766,9 +799,13 @@ enum FilmBorder {
 /// is `FilmBorder.onClick`.
 final class RecBadgeView: NSView {
     private let badge: CALayer
+    private let k: CGFloat
+    private var counting = false
     private var dotLayer: CALayer? { badge.sublayers?.first }
+    private var textLayer: CATextLayer? { badge.sublayers?.last as? CATextLayer }
 
     init(frame: NSRect, scale: CGFloat, k: CGFloat = 1) {
+        self.k = k
         badge = FilmBorder.badgeLayer(scale: scale, k: k)
         super.init(frame: frame)
         wantsLayer = true
@@ -790,6 +827,17 @@ final class RecBadgeView: NSView {
 
     override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
 
+    /// The seconds left in place of `REC`, and the dot blinking fast.
+    func count(_ left: Int) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        textLayer?.string = FilmBorder.recText(k: k, FilmBorder.countdownString(left))
+        CATransaction.commit()
+        guard !counting else { return }
+        counting = true
+        dotLayer?.add(FilmBorder.blink(values: [1.0, 0.0], duration: FilmBorder.fastBlink), forKey: "blink")
+    }
+
     override func mouseEntered(with event: NSEvent) {
         NSCursor.pointingHand.set()
         dotLayer?.removeAnimation(forKey: "blink")
@@ -797,7 +845,8 @@ final class RecBadgeView: NSView {
 
     override func mouseExited(with event: NSEvent) {
         NSCursor.arrow.set()
-        dotLayer?.add(FilmBorder.blink(values: [1.0, 0.0], duration: FilmBorder.slowBlink),
+        dotLayer?.add(FilmBorder.blink(values: [1.0, 0.0],
+                                       duration: counting ? FilmBorder.fastBlink : FilmBorder.slowBlink),
                       forKey: "blink")
     }
 }

@@ -914,7 +914,7 @@ enum OverlayStates {
                 .init(listening: true, prompting: false, quick: true)),
             bar("bar-crop-mouse", "A wheel crop — the mouse attached",
                 when: "From the wheel press until the crop lands: the bar draws the mouse, because that is the hand the crop is in.",
-                note: "The wheel drags the ✂️ box, the right button ➡️ moves it elsewhere. **The palm says `🔽↑ 🔴`** (2026-11-22): 🔽 ↑ with the wheel still down films this box — the film only, no picture. `Esc cancel` is a key, so it shows only without the mouse.",
+                note: "The wheel drags the ✂️ box, the right button ➡️ moves it elsewhere. **The palm says `🔽 🔴`** (2026-11-22; the click since 2026-12-10): the 🔽 click (or 🔽 ↑) with the wheel still down films this box — the film only, no picture. `Esc cancel` is a key, so it shows only without the mouse.",
                 .init(listening: true, prompting: true, crop: .selecting)),
             bar("bar-fingers-rest-no-mouse", "At rest, left ⌃⌥⌘ held — no Logitech mouse",
                 when: "0.3 s into holding left ⌃⌥⌘ with no sentence open: what each trackpad gesture starts.",

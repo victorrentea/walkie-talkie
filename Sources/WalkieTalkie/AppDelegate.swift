@@ -9107,7 +9107,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `areaShot`'s completion, which reads the deadline: **the film only, no
     /// picture** (Victor: *"doar filmul"*). Main.
     private func filmTheBoxUnderTheWheel(cornerCG corner: CGPoint) {
-        Log.info(String(format: "🎬 🔽 ↑ with the wheel down — the box ends at %.0f,%.0f and is filmed, not filed", corner.x, corner.y))
+        Log.info(String(format: "🎬 the box under the wheel ends at %.0f,%.0f and is filmed, not filed", corner.x, corner.y))
         cropEndsAsFilmUntil = CFAbsoluteTimeGetCurrent() + 2
         CropSelectionOverlay.endDrag()
         CropSelectionOverlay.dragMoved(toCG: corner)

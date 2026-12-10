@@ -12,8 +12,8 @@ No mouse: plain dictation: [☝️ · ⏹️ + ⏎, ← 🗑️] [✌️ · ⏹�
 No mouse: ⚡ question: [☝️ · ⚡ / ⌘⌘, ↑ ✨, ↓ ‹G› + ⚡, ← 🗑️] [✌️ · 📸 / ⌃P, ↓ ⌨️, → ‹G›] keys[‹select›|‹copy›]
 No mouse: trackpad at rest, left ⌃⌥⌘ held: [☝️ · 💬, ↑ ✨, ↓ ☠️, ← ⚡, → ‹terminal›] [✌️ · 🎙️ / ⌘⌘, ↓ 🔌, ← ⏎]
 # hint-bar-crop.png
-Crop: drag: mouse[|✂️|➡️|🔽↑ 🔴]
-Crop: drag (light backdrop) ☀: mouse[|✂️|➡️|🔽↑ 🔴]
+Crop: drag: mouse[|✂️|➡️|🔽 🔴]
+Crop: drag (light backdrop) ☀: mouse[|✂️|➡️|🔽 🔴]
 Crop: locked: mouse[|⬆️|↩️|]
 Crop: parked: mouse[📍|🎯|🗑️|]
 No mouse: crop, drag: mouse[|✂️|➡️|Esc cancel]

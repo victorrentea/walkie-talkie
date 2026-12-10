@@ -92,7 +92,7 @@ final class GestureHintBar {
         guard s.listening, !s.held, let crop = s.crop else { return nil }
         switch crop {
         case .selecting:
-            // **🔽 ↑ with the wheel still down films this box** (2026-11-22,
+            // **🔽 (or 🔽 ↑) with the wheel still down films this box** (2026-11-22; the click 2026-12-10,
             // `HotkeyTap.onAreaFilm`) — on the mouse's body, where the thumb is.
             // Not over a ⚡ question (no film there), not without the mouse.
             return MouseHint(wheel: "✂️ drag", right: "➡️ move to",
@@ -110,8 +110,8 @@ final class GestureHintBar {
         }
     }
 
-    /// The crop's body while the box is dragged: 🔽 ↑ films it.
-    static let filmTheBox = "🔽↑ 🔴 video"
+    /// The crop's body while the box is dragged: the 🔽 click films it (🔽 ↑ too).
+    static let filmTheBox = "🔽 🔴 video"
 
     /// One button's gestures. `nil` = no box is drawn, `""` = an empty box.
     struct Cross: Equatable {
