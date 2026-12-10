@@ -32,6 +32,8 @@ import AppKit
 /// pointer over it holds it at full opacity; leaving resumes the fade from full over what is left. It
 /// never takes a click (`ignoresMouseEvents`, the hover is geometry) and is out of screen shares
 /// (`sharingType = .none`). The menu's **💸 Turn cost** tick turns it off (`enabled`).
+/// **A float alone waits for the pointer to move** (2026-12-10): full opacity and no clock until
+/// then, so one that came while he was away is still there when he is back.
 ///
 /// **One float per request, not per turn** (2026-12-09, Victor: *"dacă îți trimit trei cereri …
 /// în aceeași sesiune legată, să văd trei bule venind înapoi"* — what was asked, and what it
@@ -621,7 +623,7 @@ enum TurnCost {
             guard enabled else { return }
             // One pointer for the group, so they stack under each other.
             let at = NSEvent.mouseLocation
-            for (a, r) in shown { CostFloat.show(amount: a, rest: r, at: at) }
+            for (a, r) in shown { CostFloat.show(amount: a, rest: r, at: at, alone: shown.count == 1) }
         }
     }
 }
@@ -721,6 +723,12 @@ final class CostFloat {
     private var segAt = CACurrentMediaTime()
     private var hovered = false
     private var armed = false           // the pointer has been outside it once
+    /// **A float alone waits for him** (2026-12-10, Victor: *"if it's a single one, that should stay
+    /// … not hidden immediately, so that if I return from somewhere, I can see it still on the
+    /// screen"*): full opacity, no clock, until the pointer moves; then the usual fade. Floats of a
+    /// turn with several requests fade at once, as before.
+    private var waiting: Bool
+    private let pointerAtShow: NSPoint
     private var timer: Timer?
 
     /// The pill: white text on solid black, the amount semibold (2026-11-20: black from 45 %, the type
@@ -767,9 +775,12 @@ final class CostFloat {
         return (try? data.write(to: URL(fileURLWithPath: path))) != nil
     }
 
+    /// `alone`: the only float of its turn — it waits for the pointer to move (`waiting`).
     @discardableResult
-    static func show(amount: String, rest: String, at point: NSPoint? = nil, capturable: Bool = false) -> CostFloat {
+    static func show(amount: String, rest: String, at point: NSPoint? = nil, capturable: Bool = false,
+                     alone: Bool = false) -> CostFloat {
         let f = CostFloat(amount: amount, rest: rest, at: point ?? NSEvent.mouseLocation, capturable: capturable)
+        f.waiting = alone && live.isEmpty
         live.append(f)
         f.begin()
         return f
@@ -777,7 +788,7 @@ final class CostFloat {
 
     var report: [String: Any] {
         ["frame": [window.frame.minX, window.frame.minY, window.frame.width, window.frame.height],
-         "alpha": window.alphaValue, "faded": p, "hovered": hovered]
+         "alpha": window.alphaValue, "faded": p, "hovered": hovered, "waiting": waiting]
     }
     static var state: [[String: Any]] { live.map(\.report) }
 
@@ -797,6 +808,8 @@ final class CostFloat {
         y -= CGFloat(crowd) * (size.height + 6)
         y = max(y, visible.minY + 4)
         start = NSPoint(x: x, y: y)
+        waiting = false
+        pointerAtShow = NSEvent.mouseLocation
 
         window = NSPanel(contentRect: NSRect(origin: start, size: size),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -822,6 +835,16 @@ final class CostFloat {
 
     private func tick() {
         let now = CACurrentMediaTime()
+        if waiting {
+            let m = NSEvent.mouseLocation
+            if hypot(m.x - pointerAtShow.x, m.y - pointerAtShow.y) < 3 {
+                window.alphaValue = 1
+                segAt = now
+                return
+            }
+            waiting = false
+            Log.info("💸 the pointer moved — the cost float fades now")
+        }
         let inside = window.frame.insetBy(dx: -4, dy: -4).contains(NSEvent.mouseLocation)
         if !inside { armed = true }
         if armed && inside {

@@ -863,7 +863,8 @@ final class ElementPicker {
             let x = body["x"] as? Double, y = body["y"] as? Double
             DispatchQueue.main.sync {
                 let at = x.flatMap { x in y.map { NSPoint(x: x, y: $0) } }
-                CostFloat.show(amount: amount, rest: rest, at: at, capturable: capturable)
+                CostFloat.show(amount: amount, rest: rest, at: at, capturable: capturable,
+                               alone: body["alone"] as? Bool ?? false)
                 answer["floats"] = CostFloat.state
             }
             respond(conn, 200, answer)

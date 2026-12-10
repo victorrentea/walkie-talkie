@@ -738,7 +738,11 @@ percent of the height of the screen"*.
   fading out so that I can read it"* — the 20 %-of-the-screen rise made it unreadable); fades out in
   **6 s since 2026-12-04** (Victor: *"cu 50% mai mult timp"*; 4 s since 2026-11-20 (*"de două ori mai lent"*; on solid black, the type 13/12 pt — *"fundalul negru
   complet … fontul mai mic cu 20%"*)), ease-in (`1 − u²`); the pointer over it holds it at full opacity, leaving resumes the fade from
-  full over what is left (≥ 0.5 s). A second float while one shows goes under it. `ignoresMouseEvents`,
+  full over what is left (≥ 0.5 s). **A float alone waits for the pointer to move** (2026-12-10, Victor:
+  *"if it's a single one, that should stay … not hidden immediately, so that if I return from somewhere,
+  I can see it still"*): full opacity, no clock, until the pointer moves ≥ 3 pt; then the 6 s fade
+  (`CostFloat.waiting`, `GET /test/state` shows `waiting`). A turn of several requests fades as before.
+  A second float while one shows goes under it. `ignoresMouseEvents`,
   `sharingType = .none`. Not part of the chip, so not on the states page; `POST /test/turn-cost
   {"png"}` renders the pill, `{"capturable": true}` lets a screenshot see a live one.
 - **One float per request, not per turn** (2026-12-09, Victor: *"dacă îți trimit trei cereri … să văd trei bule
