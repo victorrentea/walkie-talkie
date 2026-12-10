@@ -545,10 +545,13 @@ enum FilmBorder {
 
     /// **Around an area, not the display** (2026-11-21, Victor: *"apar recu în
     /// jurul acelei zone … să atrag atenția pe o anumită zonă"*). The same 5 pt
-    /// border, just outside the box so it never covers what is filmed, and the
-    /// same four `● REC` at half size, outside its corners — the top two above
-    /// it, the bottom two below; only two (top-left, bottom-right) when the box
-    /// is narrower than a pair. Kept on the screen; clickable, like the big ones.
+    /// border, just outside the box so it never covers what is filmed, and a
+    /// half-size `● REC`. **One badge, always whole on the screen** (2026-12-10,
+    /// Victor: *"only display a single REC … visible on the screen. So if I'm on
+    /// the edge, make it visible somewhere that it fits inside the screen … a
+    /// single occurrence"* — four, or two on a narrow box, until then): above the
+    /// box's top-right corner, else below its bottom-right, else inside its
+    /// top-right; slid sideways into the visible frame. Clickable, like the big one.
     static let areaBadgeScale: CGFloat = 0.5
 
     static func show(around area: NSRect, on screen: NSScreen) {
@@ -564,36 +567,33 @@ enum FilmBorder {
 
         let k = areaBadgeScale
         let size = badgeSize(k: k)
-        for frame in areaBadgeFrames(area: area, badge: size, screen: screen.frame) {
-            let b = overlayPanel(frame: frame)
-            b.ignoresMouseEvents = false
-            b.becomesKeyOnlyIfNeeded = true
-            b.contentView = RecBadgeView(frame: NSRect(origin: .zero, size: size),
-                                         scale: screen.backingScaleFactor, k: k)
-            b.setFrame(frame, display: true)
-            b.orderFrontRegardless()
-            badges.append(b)
-        }
+        let frame = areaBadgeFrame(area: area, badge: size, screen: screen.visibleFrame)
+        let b = overlayPanel(frame: frame)
+        b.ignoresMouseEvents = false
+        b.becomesKeyOnlyIfNeeded = true
+        b.contentView = RecBadgeView(frame: NSRect(origin: .zero, size: size),
+                                     scale: screen.backingScaleFactor, k: k)
+        b.setFrame(frame, display: true)
+        b.orderFrontRegardless()
+        badges.append(b)
     }
 
-    /// Where the badges round an area go, in global points. Pure, for the test.
-    static func areaBadgeFrames(area: NSRect, badge: CGSize, screen: NSRect) -> [NSRect] {
+    /// Where the one badge of an area goes, in global points; `screen` is the
+    /// visible frame (no menu bar, no Dock). Pure, for the test.
+    static func areaBadgeFrame(area: NSRect, badge: CGSize, screen: NSRect) -> NSRect {
         let air: CGFloat = width + 6
         let above = area.maxY + air, below = area.minY - air - badge.height
-        let left = area.minX, right = area.maxX - badge.width
-        var origins = [CGPoint(x: left, y: above), CGPoint(x: right, y: below)]
-        if area.width >= 2 * badge.width + 12 {
-            origins.insert(CGPoint(x: right, y: above), at: 1)
-            origins.insert(CGPoint(x: left, y: below), at: 2)
-        }
-        return origins.map { o in
-            let x = min(max(o.x, screen.minX), screen.maxX - badge.width)
-            let y = min(max(o.y, screen.minY), screen.maxY - badge.height)
-            return NSRect(origin: CGPoint(x: x, y: y), size: badge)
-        }
+        let y: CGFloat
+        if above + badge.height <= screen.maxY { y = above }
+        else if below >= screen.minY { y = below }
+        else { y = area.maxY - air - badge.height }   // a box as tall as the screen: inside it
+        let x = area.maxX - badge.width
+        return NSRect(x: min(max(x, screen.minX), screen.maxX - badge.width),
+                      y: min(max(y, screen.minY), screen.maxY - badge.height),
+                      width: badge.width, height: badge.height)
     }
 
-    /// An area's ring and badges, for `FilmBorderTests` — global points made local to `screen`.
+    /// An area's ring and badge, for `FilmBorderTests` — global points made local to `screen`.
     static func areaContent(area: NSRect, screen: NSRect, scale: CGFloat) -> NSView {
         let v = NSView(frame: NSRect(origin: .zero, size: screen.size))
         v.wantsLayer = true
@@ -602,11 +602,10 @@ enum FilmBorder {
         border.frame = ring.offsetBy(dx: -screen.minX, dy: -screen.minY)
         v.layer?.addSublayer(border)
         let k = areaBadgeScale
-        for f in areaBadgeFrames(area: area, badge: badgeSize(k: k), screen: screen) {
-            let badge = badgeLayer(scale: scale, k: k)
-            badge.frame.origin = CGPoint(x: f.minX - screen.minX, y: f.minY - screen.minY)
-            v.layer?.addSublayer(badge)
-        }
+        let f = areaBadgeFrame(area: area, badge: badgeSize(k: k), screen: screen)
+        let badge = badgeLayer(scale: scale, k: k)
+        badge.frame.origin = CGPoint(x: f.minX - screen.minX, y: f.minY - screen.minY)
+        v.layer?.addSublayer(badge)
         return v
     }
 
@@ -731,7 +730,7 @@ enum FilmBorder {
     /// rec doar în colțul dreapta sus, nu pe toate patru colțurile"* — back to
     /// 2026-10-13's one badge, at 2026-10-20's size, still the click that stops
     /// it), under the menu bar, which would otherwise draw over it. An area's
-    /// ring keeps its own badges (`areaBadgeFrames`).
+    /// ring has its own one (`areaBadgeFrame`).
     static func badgeOrigins(size: CGSize, menuBar: CGFloat) -> [CGPoint] {
         let b = badgeSize()
         return [CGPoint(x: size.width - margin - b.width,

@@ -31,13 +31,28 @@ final class FilmBorderTests: XCTestCase {
         XCTAssertGreaterThan(origins[0].y, size.height / 2, "bottom-left origin: the top half")
     }
 
-    /// The ring and the half-size badges round a wheel-dragged area (2026-11-21).
+    /// One badge for an area, whole on the screen wherever the box is (2026-12-10).
+    func testAnAreaHasOneBadgeOnTheScreen() {
+        let screen = NSRect(x: 0, y: 0, width: 1728, height: 1084)
+        let b = FilmBorder.badgeSize(k: FilmBorder.areaBadgeScale)
+        let boxes = [NSRect(x: 500, y: 400, width: 600, height: 300),     // middle: above it
+                     NSRect(x: 1500, y: 900, width: 228, height: 184),    // top-right corner
+                     NSRect(x: 0, y: 900, width: 80, height: 184),        // top-left, narrower than the badge
+                     NSRect(x: 0, y: 0, width: 1728, height: 1084)]       // the whole screen
+        for box in boxes {
+            let f = FilmBorder.areaBadgeFrame(area: box, badge: b, screen: screen)
+            XCTAssertTrue(screen.contains(f), "\(box) → \(f) falls off the screen")
+        }
+        let middle = FilmBorder.areaBadgeFrame(area: boxes[0], badge: b, screen: screen)
+        XCTAssertGreaterThan(middle.minY, boxes[0].maxY, "above the box when there is room")
+        let corner = FilmBorder.areaBadgeFrame(area: boxes[1], badge: b, screen: screen)
+        XCTAssertLessThan(corner.maxY, boxes[1].minY, "below the box when the top has no room")
+    }
+
+    /// The ring and the half-size badge round a wheel-dragged area (2026-11-21).
     func testRenderAreaForReview() throws {
         let screen = NSRect(x: 0, y: 0, width: 1728, height: 1117)
         let area = NSRect(x: 500, y: 400, width: 600, height: 300)
-        XCTAssertEqual(FilmBorder.areaBadgeFrames(area: area, badge: FilmBorder.badgeSize(k: 0.5), screen: screen).count, 4)
-        let narrow = NSRect(x: 500, y: 400, width: 120, height: 300)
-        XCTAssertEqual(FilmBorder.areaBadgeFrames(area: narrow, badge: FilmBorder.badgeSize(k: 0.5), screen: screen).count, 2)
         guard let dir = ProcessInfo.processInfo.environment["FILM_BORDER_PNG"] else { return }
         let scale: CGFloat = 2
         let view = FilmBorder.areaContent(area: area, screen: screen, scale: scale)

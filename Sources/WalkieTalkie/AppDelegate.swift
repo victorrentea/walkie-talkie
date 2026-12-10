@@ -9171,11 +9171,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             overlay.flash("🎬 No screen recording in a question — 📸 takes a picture", duration: 3)
             return
         }
-        // A click on any of the four `● REC` badges is the stop (2026-10-20) —
+        // A click on the `● REC` badge is the stop (2026-10-20) —
         // the gesture is the one he forgets, the badge is the one he sees.
         FilmBorder.onClick = { [weak self] in
             guard let self, self.film != nil else { return }
             self.toggleFilm()
+        }
+        // **An area film carries the whole display once, beside it** (2026-12-10,
+        // Victor: *"if I crop … an area … and I record that area, please make sure
+        // the entire screen is also screenshotted once … where exactly am I looking,
+        // for more context"*). Taken before the film's ring goes up, quietly — the
+        // ring and badge are out of every capture anyway (`sharingType = .none`).
+        if let area {
+            let centre = NSPoint(x: area.midX, y: area.midY)
+            Log.info("🎬 📸 the whole display beside the area film, for context")
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                self?.plusOneShot(cursor: centre, quiet: true)
+            }
         }
         guard let started = ScreenFilm.start(area: area, on: screen) else {
             overlay.flash("⚠️ could not start the recording", duration: 5)
@@ -13493,7 +13505,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.global().async { [weak self] in self?.plusOneShot(cursor: cursor) }
     }
 
-    private func plusOneShot(cursor: NSPoint) {
+    /// `quiet`: no flash at the press and no echo after — the whole-display
+    /// picture an area film takes beside itself (2026-12-10), while nothing but
+    /// the `● REC` may be drawn (`FxHold`).
+    private func plusOneShot(cursor: NSPoint, quiet: Bool = false) {
         // **A plain dictation takes no picture, at the start or at the end**
         // (2026-09-23, Victor: *"there is no screenshot in a clean dictation"*).
         // The back click is its stop, not a shutter, already; this closes the
@@ -13509,7 +13524,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let source = WindowContext.describe()
         // Flash first, capture second — same reason as in `captureContext`: the
         // confirmation should land on the keypress, not on the subprocess.
-        CaptureFlash.announce(cursor: cursor, cycleMarker: true)
+        if !quiet { CaptureFlash.announce(cursor: cursor, cycleMarker: true) }
         // Beside the flash and for its reason: the confirmation — the one he
         // sees and the one Wispr hears — belongs on the keypress, not on the
         // subprocess.
@@ -13574,7 +13589,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // (2026-10-29) — what moves is what it caught (`CaptureFlash.echo`).
             // The original, not the 800 px copy: it lies on the screen pixel for
             // pixel. Replaces the outline that flew into the chip (2026-10-23).
-            if let source = Self.screenFrame(at: cursor), let picture = CaptureFlash.loadPicture(path) {
+            if !quiet, let source = Self.screenFrame(at: cursor), let picture = CaptureFlash.loadPicture(path) {
                 DispatchQueue.main.async { CaptureFlash.echo(picture, over: source) }
             }
 

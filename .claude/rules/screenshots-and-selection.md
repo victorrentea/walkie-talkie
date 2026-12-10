@@ -306,10 +306,15 @@ PRECEDENT cropuită."* **Supersedes *🔽 ↑ after a wheel crop films that area
   `SCStreamConfiguration.sourceRect` at the box's pixels (even sizes, HEVC), and **an area does not
   follow the pointer** to another display. Log `🎬 recording the area x1,y1→x2,y2 px of display N`.
 - **The ring is round the box, not the screen**: `FilmBorder.show(around:on:)` — the same blinking
-  5 pt border just outside the box (never over what is filmed), and the four `● REC` at half size
-  (`areaBadgeScale`) outside its corners, top two above, bottom two below, only top-left and
-  bottom-right when the box is narrower than a pair; kept on the screen; clickable to stop, as ever.
-  `FILM_BORDER_PNG=<dir> swift test --filter FilmBorderTests` writes `film-area.png`.
+  5 pt border just outside the box (never over what is filmed), and **one** `● REC` at half size
+  (`areaBadgeScale`, `areaBadgeFrame` — 2026-12-10, Victor: *"only display a single REC … if I'm on the
+  edge, make it visible somewhere that it fits inside the screen"*; four, or two, until then): above the
+  box's top-right corner, else below its bottom-right, else inside it; slid into the visible frame;
+  clickable to stop, as ever. `FILM_BORDER_PNG=<dir> swift test --filter FilmBorderTests` writes `film-area.png`.
+- **An area film also takes the whole display, once** (2026-12-10, Victor: *"make sure the entire screen
+  is also screenshotted once … where exactly am I looking, for more context"*): `startFilm(area:)` fires
+  `plusOneShot(cursor: <box centre>, quiet: true)` before the ring goes up — a numbered `📸n` like the
+  shutter's, no flash and no echo (`FxHold`). Log `🎬 📸 the whole display beside the area film`.
 - **Proven on the app's side only**: `HotkeyTapGestureTests` feeds the tap's own `handle` a wheel drag,
   a pause, 90 pt of swipe, ⌃⌥⌘F4, more drag and the release — the corner is the paused one, no
   `onAreaEnd`, no whole-display film, the release swallowed. **Not proven: the real mouse** — whether
