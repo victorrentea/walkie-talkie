@@ -212,6 +212,10 @@ enum ReplyPanel {
                 panel?.sharingType = type
                 panel?.childWindows?.forEach { $0.sharingType = type }
                 inShotChanged.forEach { $0() }
+                // Sent to the window server now, not at the end of this run-loop
+                // turn: the capture starts the moment this returns (2026-12-10,
+                // the film's REC border was in about one frame in fifteen).
+                if inShot { CATransaction.flush() }
             }
             if Thread.isMainThread { apply() } else { DispatchQueue.main.sync(execute: apply) }
         }
