@@ -13,6 +13,7 @@ code). Read those for *what*; come here for *why* and for the history behind a r
 
 ## Superseded on the way
 
+- *`● REC` in all four corners* (2026-10-20) — superseded 2026-12-10: a whole display's film has one badge, top-right; an area's ring keeps its own (*⌨️ The keys pressed during a film travel with it*)
 - *The `🎅 Hey Santa — listening` flash at a wake's hit* (2026-11-27, *👂 The wake word on battery, on the hit, and on a dead stream*) — superseded 2026-12-05: the chip's recording row reads `Hey Santa...` behind Santa Claude and fills while the decode decides (*🎅 "Hey Santa..." fills on the chip while the decode decides*)
 - *🔼 → / 🔼 ↑ mid-sentence make a ⚡ question a terminal / spawn prompt* (2026-10-15, `dropQuestion`) and *Only the bar* (2026-11-22, *A question's bar offers neither ✨ nor the terminal*) — superseded 2026-11-22: both flicks are swallowed over a question (*⚡ 🔼 ↑ and 🔼 → do nothing over a question*)
 - *🔽 ↑ after a wheel crop films that area alone* (2026-11-21, in `.claude/rules/screenshots-and-selection.md`) — superseded 2026-11-22: a box is filmed by 🔽 ↑ made **inside** its wheel drag, the film only; outside a live drag 🔽 ↑ films the whole display (*🎬 The box is filmed from inside its drag*)
@@ -17837,3 +17838,34 @@ the kernel's (`ProcessClock.isAlive` on the pid). Not re-run live after that fix
 budget: each one saves a chat, and that one heard the room and titled itself in Arabic), so the
 microphone-off end and whether the input keeps running while Claude speaks are still to be seen.
 
+
+## 2026-12-10 — ⌨️ The keys pressed during a film travel with it
+
+Victor: *"Când înregistrezi ecranul video, să preiei și orice tastă apăs … să preiei semnalele de
+taste, ce anume apăs și să-i injectezi cumva în video sau să le pui … asociate într-o listă de taste
+apăsate la … secunda din video. Mi le pui atașate, metadate în video direct, cumva accesibile
+LLM-urilor și verifică că le preia. De exemplu, adineauri am făcut o înregistrare în care am apăsat
+Control Spațiu de câteva ori și pe ecran nu apărea nimica. Agentul trebuie să vadă că eu am încercat
+să apăs Control Spațiu."*
+
+A film of a key that does nothing is a still screen: the one thing he was reporting is the one thing
+not in it. `FilmKeys` takes every key-down from the tap while a film runs and the film carries the
+list four ways — a row in the envelope, yellow labels under the contact sheet's cells, `keys.txt`, and
+a subtitle track in `video.mov`. The rules are in `.claude/rules/screenshots-and-selection.md`,
+*⌨️ The keys pressed while a film runs*.
+
+- **Why four.** The row is the only one an agent gets without opening anything; the sheet's labels put
+  the key beside the frame it led to; the file holds what the row cuts; the track is what *in the video*
+  meant — a player shows it and `ffmpeg -i video.mov keys.srt` reads it back (checked: the three ⌃Space
+  and `typed "hi"` came back at 0:00.57 / 1.17 / 1.77 / 2.37, the video's own clock, 30 ms behind the
+  frames').
+- **No rule was added to `AgentRules`** — the row says what it is. `evals/film-keys/` measures it.
+- **Typing is in the list too**, as `typed "…"`. Secure Input hides a password field's keys from every
+  tap; anything typed elsewhere during a film is in the prompt.
+
+Same morning, two more on the film:
+
+- **`● REC` top-right only** for a whole display (*"nu pe toate patru colțurile"*).
+- **The REC border was in about one frame in fifteen** of the film itself — the windows were flipped
+  out of the capture on main and the grab did not wait for the window server. `CATransaction.flush()`
+  in `ReplyPanel.outOfShot`: 2/45 frames before, 0/75 after.

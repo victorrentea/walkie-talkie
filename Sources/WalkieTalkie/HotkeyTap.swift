@@ -3083,6 +3083,18 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
         handle(type: type, event: event) == nil
     }
 
+    private func noteFilmKey(_ event: CGEvent) {
+        let stamp = event.getIntegerValueField(.eventSourceUserData)
+        guard stamp != Self.trackpadStamp, stamp != Self.backButtonStamp, stamp != Self.replayStamp else { return }
+        var length = 0
+        var chars = [UniChar](repeating: 0, count: 8)
+        event.keyboardGetUnicodeString(maxStringLength: 8, actualStringLength: &length, unicodeString: &chars)
+        FilmKeys.note(code: CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode)),
+                      flags: event.flags,
+                      characters: String(utf16CodeUnits: chars, count: length),
+                      autorepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+    }
+
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         // Re-enable after a system timeout disable, else the tap dies silently.
         if type.rawValue == 0xFFFFFFFE || type.rawValue == 0xFFFFFFFF {
@@ -3122,6 +3134,10 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
         }
         // Anything past the canary is someone's input — the restart gate's clock.
         HotkeyTap.noteInput()
+        // **A key pressed while the screen is filmed is part of the film**
+        // (2026-12-10, `FilmKeys`) — every key-down, whoever takes it afterwards,
+        // while failing open too. Not this app's own posts.
+        if type == .keyDown, FilmKeys.recording { noteFilmKey(event) }
         // The wheel's own press, as this tap saw it — in both modes and while
         // failing open, so a release is never missed here (`haloDial`).
         if type == .otherMouseDown || type == .otherMouseUp,

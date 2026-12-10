@@ -74,7 +74,7 @@ enum FilmSheet {
     /// Returns nil rather than a blank sheet: a picture that says nothing
     /// happened is worse than no picture, because the agent believes it.
     @discardableResult
-    static func write(frames all: [Frame], to url: URL) -> URL? {
+    static func write(frames all: [Frame], keys: [FilmKeys.Press] = [], to url: URL) -> URL? {
         guard !all.isEmpty else { return nil }
         // **Sampled evenly, ends included.** The first and last frame are the
         // two the agent is most likely to be asked about — *what did it look
@@ -94,6 +94,9 @@ enum FilmSheet {
         // (2026-10-16), so the frames need not share a shape. The tallest aspect
         // sets the cell and every frame is fitted into it, centred — never
         // stretched, which would draw a 16:10 display as if it were 16:9.
+        // **The keys pressed, under the cell they led to** (2026-12-10): a key that
+        // changed nothing on screen is otherwise not in the film at all.
+        let cellKeys = FilmKeys.perCell(keys, cellTimes: frames.map(\.at))
         let thumbs = frames.map { thumbnail($0.url, width: cellWidth) }
         let aspects = thumbs.compactMap { $0.map { CGFloat($0.height) / CGFloat($0.width) } }
         guard let tallest = aspects.max() else { return nil }
@@ -147,8 +150,20 @@ enum FilmSheet {
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
                 .foregroundColor: NSColor.white,
             ]
-            NSAttributedString(string: label, attributes: attrs)
-                .draw(at: NSPoint(x: x + 2, y: yTop - cellHeight - labelHeight + 3))
+            let drawn = NSAttributedString(string: label, attributes: attrs)
+            drawn.draw(at: NSPoint(x: x + 2, y: yTop - cellHeight - labelHeight + 3))
+            if !cellKeys[n].isEmpty {
+                // Yellow, after the clock, cut with `…` at the cell's edge.
+                let left = x + 2 + ceil(drawn.size().width) + 10
+                let style = NSMutableParagraphStyle()
+                style.lineBreakMode = .byTruncatingTail
+                NSAttributedString(string: FilmKeys.cellLabel(cellKeys[n]), attributes: [
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold),
+                    .foregroundColor: NSColor.systemYellow,
+                    .paragraphStyle: style,
+                ]).draw(in: NSRect(x: left, y: yTop - cellHeight - labelHeight + 1,
+                                   width: x + cellWidth - left, height: labelHeight - 1))
+            }
         }
 
         NSGraphicsContext.restoreGraphicsState()

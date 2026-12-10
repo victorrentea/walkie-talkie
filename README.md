@@ -293,7 +293,7 @@ Logi Options+, and the app takes no mouse button at all.
 | ◀️ held, then 🔼 | bind the window in front |
 | 🔽 → | while a prompt records: the session's model; over a question: Google it; at rest: nothing |
 | 🔽 | start / stop a plain dictation (ends in Return); the shutter while a prompt records |
-| 🔽 ↑ | start / stop a screen recording while a prompt records; with the wheel still down on a dragged box: film that box |
+| 🔽 ↑ | start / stop a screen recording while a prompt records; with the wheel still down on a dragged box: film that box; the keys pressed while it runs are listed for the agent |
 | 🔽 ← | a microphone open: cancel; at rest: Codex voice in the app's window, full screen, a new chat each time; again ends it |
 | 🔽 ↓ | while a prompt records: the typing box; at rest: unbind |
 

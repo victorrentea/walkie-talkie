@@ -12148,6 +12148,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         "The recording is \(filmAreaToken(a)) of the screen (its pixels, top-left origin), not the whole display"
     }
 
+    /// **The keys pressed while a film ran** (2026-12-10, `FilmKeys`): data, in
+    /// words an agent needs no rule for — the short row is keyed by the film's
+    /// token, the long one says it whole.
+    static func filmKeysRow(_ keys: [FilmKeys.Press], film n: Int) -> String {
+        "[\(ShotMarker.Token.key(film: n)) keys I pressed, at m:ss.t of the recording: \(FilmKeys.line(keys))]"
+    }
+
+    static func filmKeysNote(_ keys: [FilmKeys.Press]) -> String {
+        "[Keys I pressed during the recording, at m:ss.t from its start (also under the sheet's cells): "
+            + FilmKeys.line(keys) + "]"
+    }
+
     private static func filmClause(_ films: [ScreenFilm.Result]) -> String? {
         let usable = films.filter { $0.sheet != nil }
         guard !usable.isEmpty else { return nil }
@@ -12169,6 +12181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let video = film.video {
                 line += "\n" + videoNote(video, fps: film.videoFPS, dir: dir)
             }
+            if !film.keys.isEmpty { line += "\n" + Self.filmKeysNote(film.keys) }
             if film.dropped > 0 {
                 line += "\n[\(film.dropped) frame(s) were missed while recording — a gap between "
                       + "two cells is not proof that nothing happened there.]"
@@ -12452,6 +12465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let a = film.area { row += ", " + Self.filmAreaToken(a) }
                 if let video = film.video { row += ", video \(video.lastPathComponent)" }
                 rows.append(row + "]")
+                if !film.keys.isEmpty { rows.append(Self.filmKeysRow(film.keys, film: i + 1)) }
                 continue
             }
             rows.append(String(format: "[%@ = %@, a contact sheet of the whole %.0fs at %.0f fps; "
@@ -12463,6 +12477,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let video = film.video {
                 rows.append(videoNote(video, fps: film.videoFPS, dir: frames))
             }
+            if !film.keys.isEmpty { rows.append(Self.filmKeysNote(film.keys)) }
         }
         return rows
     }

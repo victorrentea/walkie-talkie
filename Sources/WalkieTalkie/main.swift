@@ -116,6 +116,20 @@ if let spec = ProcessInfo.processInfo.environment["WT_SHOOT_FILM"] {
         areaScreen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: r.midX, y: r.midY)) }
     }
     guard let film = ScreenFilm.start(area: area, on: areaScreen) else { exit(1) }
+    // `WT_SHOOT_FILM_KEYS=1`: ⌃⌥J at 0.6, 1.2 and 1.8 s, then `hi` typed, handed
+    // to `FilmKeys` as the tap would — no key is posted (2026-12-10). A chord no
+    // screen is likely to be showing: the eval's control must not read it off one.
+    if ProcessInfo.processInfo.environment["WT_SHOOT_FILM_KEYS"] != nil {
+        for t in [0.6, 1.2, 1.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + t) {
+                FilmKeys.note(code: 0x26, flags: [.maskControl, .maskAlternate], characters: "", autorepeat: false)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.3) {
+            FilmKeys.note(code: 0x04, flags: [], characters: "h", autorepeat: false)
+            FilmKeys.note(code: 0x22, flags: [], characters: "i", autorepeat: false)
+        }
+    }
     // The run loop, not `Thread.sleep`: every frame's grab hops to main.
     RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     guard let out = film.stop() else { exit(1) }
@@ -124,6 +138,11 @@ if let spec = ProcessInfo.processInfo.environment["WT_SHOOT_FILM"] {
                  out.frames.count, out.duration, achieved, ScreenFilm.fps, out.dropped))
     print("frames: \(out.dir.path)")
     print("sheet:  \(out.sheet?.path ?? "none")")
+    if !out.keys.isEmpty {
+        print("keys:   \(FilmKeys.line(out.keys))")
+        // The key track is muxed into the video off this thread.
+        RunLoop.main.run(until: Date().addingTimeInterval(3))
+    }
     exit(0)
 }
 

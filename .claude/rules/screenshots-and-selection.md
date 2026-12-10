@@ -357,3 +357,45 @@ necessary, and prefer to rely on the screenshots or the series of photos"*.
   footer row): *do NOT open it unless the sheet and the frames cannot answer — something shorter than
   their 0.2 s; then cut only the moment you need with ffmpeg*. The frames stay the film.
 - Desk check: `WT_SHOOT_FILM=3 .build/debug/WalkieTalkie`, then `ffprobe` the `video.mov`.
+
+## ⌨️ The keys pressed while a film runs (2026-12-10, `FilmKeys.swift`)
+
+Victor: *"când înregistrezi ecranul video, să preiei și orice tastă apăs … am apăsat Control Spațiu de
+câteva ori și pe ecran nu apărea nimica. Agentul trebuie să vadă că eu am încercat să apăs Control
+Spațiu."* → journal: *⌨️ The keys pressed during a film travel with it*
+
+- **`HotkeyTap.handle` hands every key-down to `FilmKeys.note` while `FilmKeys.recording`** (from
+  `ScreenFilm.start` to its stop / discard / ceiling), before any branch decides the key — a key
+  another app takes, or that does nothing, is still listed; while failing open too. Not listed: this
+  app's own posts (`backButtonStamp`, `trackpadStamp`, `replayStamp`), the side buttons' ⌃⌥⌘F3…F12,
+  bare modifiers, key-ups; an autorepeat marks the press `(held)`. **Under Secure Input no tap sees
+  keys**, so a password field's are never there.
+- **Named by key cap for a chord** (`⌃Space`, `⇧⌘P`, `⌃C` — US layout table), **by what it produced
+  for typing**; typed characters < 1 s apart are one `typed "…"` entry. Times are `m:ss.t` from the
+  film's first frame, the sheet's clock.
+- **Four places, one list** (`ScreenFilm.Result.keys`): the envelope row — short
+  `[🎦1 keys I pressed, at m:ss.t of the recording: 0:01.2 ⌃Space · 0:01.9 ⌃Space]`, long
+  `[Keys I pressed during the recording, …]` (≤ 40 entries, then `+N more in keys.txt`); **yellow
+  `keys: ⌃Space ×2` in the label strip of the sheet's cell the key led to** (`FilmSheet.write(keys:)`,
+  `FilmKeys.perCell`); `keys.txt` beside the frames; and a `mov_text` subtitle track in `video.mov`
+  (`keys.srt` muxed by ffmpeg off-thread into a temporary file, swapped in on success — no ffmpeg, no
+  track). No keys → no row, no file. **The row is data and self-describing: `AgentRules` is unchanged.**
+- **Measured, `evals/film-keys/`** — which channel an agent reads; the numbers are in its README.
+- Desk: `WT_SHOOT_FILM=3 WT_SHOOT_FILM_KEYS=1 .build/debug/WalkieTalkie` (⌃⌥J ×3 + `hi`, handed to
+  `FilmKeys` — no key is posted). Tests: `FilmKeysTests` (the tap's own `handle` included).
+- **Not proven: his real keyboard through the installed tap during a real film**, and whether a
+  shortcut another app registered system-wide (⌃Space as macOS's input-source switch) reaches the tap.
+
+## The whole display's `● REC` is top-right only (2026-12-10)
+
+Victor: *"bula aia de rec doar în colțul dreapta sus, nu pe toate patru colțurile. Când înregistrez
+ecranul din modul de promptare."* `FilmBorder.badgeOrigins` answers one origin (2026-10-13's place,
+2026-10-20's size and click-to-stop). **Supersedes *in all four corners* (2026-10-20) above.** An area's
+ring keeps its half-size badges.
+
+## The film's frames wait for the window server (2026-12-10)
+
+`ReplyPanel.outOfShot` set every window `.none` on main and the grab ran the moment it returned, before
+the change was committed: the REC border was in **2 of 45** frames of three 3 s desk films
+(`WT_SHOOT_FILM=3`, the border's left edge sampled per frame). `CATransaction.flush()` after the flip:
+**0 of 75**. This is the *if `CGDisplayCreateImage` ever draws it* of *The film's red border*.

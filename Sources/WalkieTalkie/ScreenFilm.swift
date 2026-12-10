@@ -70,6 +70,10 @@ final class ScreenFilm {
         /// **The area filmed, in the display's own pixels** (top-left origin, the
         /// corners a `📸n✂️` token would carry) — nil for a whole display.
         var area: CGRect? = nil
+        /// **The keys he pressed while it ran** (2026-12-10, `FilmKeys`), timed
+        /// from the first frame; also in `keys.txt`, under the sheet's cells and,
+        /// with ffmpeg, a subtitle track of the video.
+        var keys: [FilmKeys.Press] = []
         /// Frames the encoder could not keep up with. Reported rather than
         /// hidden: it is the difference between *nothing happened in that second*
         /// and *we did not look*.
@@ -88,6 +92,8 @@ final class ScreenFilm {
     private let cropPixels: CGRect?
     private let dir: URL
     private var video: FilmVideo?
+    /// Filled by the tap from `start` to the stop.
+    private var keys: FilmKeys?
     private let startedAt: CFTimeInterval
 
     /// **Capture and encode are two serial queues, never one.** A 5K JPEG is
@@ -191,6 +197,7 @@ final class ScreenFilm {
         else { FilmBorder.show(on: screen) }
         film.video = FilmVideo.start(displayID: film.displayID, screen: screen, crop: crop,
                                      to: dir.appendingPathComponent("video.mov"))
+        film.keys = FilmKeys.begin()
         film.begin()
         return film
     }
@@ -262,6 +269,7 @@ final class ScreenFilm {
         timer?.cancel()
         timer = nil
         framesLock.lock(); ended = true; framesLock.unlock()
+        FilmKeys.end(keys)
         FilmBorder.hide()
         return min(CACurrentMediaTime() - startedAt, Self.maxSeconds)
     }
@@ -289,7 +297,20 @@ final class ScreenFilm {
         let sheetFrames = taken.enumerated().map {
             FilmSheet.Frame(url: $1.url, at: $1.at - zero, index: $0 + 1)
         }
-        let sheet = FilmSheet.write(frames: sheetFrames,
+        // The keys, on the frames' clock. A key after the last frame stays at the end.
+        let pressed = keys?.presses(zero: zero, duration: max(duration, sheetFrames.last?.at ?? 0)) ?? []
+        if !pressed.isEmpty {
+            try? FilmKeys.file(pressed).write(to: dir.appendingPathComponent("keys.txt"),
+                                              atomically: true, encoding: .utf8)
+            Log.info("⌨️ \(pressed.count) key(s) pressed during the recording: \(FilmKeys.line(pressed, limit: 12))")
+            if videoOK, let video, let began = video.beganAt {
+                let srt = dir.appendingPathComponent("keys.srt")
+                if (try? FilmKeys.srt(pressed, offset: began - zero).write(to: srt, atomically: true, encoding: .utf8)) != nil {
+                    FilmKeys.embed(srt: srt, into: video.url)
+                }
+            }
+        }
+        let sheet = FilmSheet.write(frames: sheetFrames, keys: pressed,
                                     to: dir.appendingPathComponent("sheet.png"))
         let poster = FilmSheet.poster(of: sheetFrames[sheetFrames.count / 2].url,
                                       to: dir.appendingPathComponent("poster.jpg"))
@@ -297,7 +318,8 @@ final class ScreenFilm {
                         taken.count, duration, missed > 0 ? ", \(missed) dropped" : ""))
         return Result(dir: dir, frames: sheetFrames, sheet: sheet, poster: poster,
                       duration: duration, video: videoOK ? video?.url : nil,
-                      videoFPS: videoOK ? video?.fps ?? 0 : 0, area: cropPixels, dropped: missed)
+                      videoFPS: videoOK ? video?.fps ?? 0 : 0, area: cropPixels, keys: pressed,
+                      dropped: missed)
     }
 
     /// Throw it away — the gesture was a misfire, or the dictation it belonged to
@@ -308,6 +330,7 @@ final class ScreenFilm {
         // The border goes with the film (2026-10-16, Victor: *"when I canceled the
         // dictation while recording, the rec sign remained on screen"*).
         framesLock.lock(); ended = true; framesLock.unlock()
+        FilmKeys.end(keys)
         FilmBorder.hide()
         // Nothing waits for the file: the folder is deleted below.
         video?.stop(timeout: 0)
@@ -332,6 +355,7 @@ final class ScreenFilm {
                 guard first else { return }
                 Log.info("🎬 \(Int(Self.maxSeconds))s ceiling reached — stopping the recording")
                 FilmBorder.hide()
+                FilmKeys.end(keys)
                 video?.stop(timeout: 0)
                 DispatchQueue.main.async { [weak self] in self?.onCeiling?() }
                 return

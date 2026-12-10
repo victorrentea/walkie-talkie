@@ -38,6 +38,9 @@ final class FilmVideo: NSObject {
     private(set) var fps: Int = 60
     /// The part of the display filmed, in its points; nil for all of it.
     private var crop: CGRect?
+    /// `CACurrentMediaTime()` when the stream came up — the video's zero, for
+    /// the key track (`FilmKeys.srt`). Nil if it never did.
+    private(set) var beganAt: CFTimeInterval?
 
     private init(url: URL) { self.url = url }
 
@@ -117,6 +120,7 @@ final class FilmVideo: NSObject {
             }
             self.lock.lock()
             self.started = true
+            self.beganAt = CACurrentMediaTime()
             let late = self.stopped
             self.lock.unlock()
             Log.info("🎞️ video at \(self.fps) fps, \(Int(pixels.width))×\(Int(pixels.height)) → \(self.url.lastPathComponent)")
