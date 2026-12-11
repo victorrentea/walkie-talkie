@@ -35,15 +35,12 @@ import AppKit
 /// **A float alone waits for the pointer to move** (2026-12-10): full opacity and no clock until
 /// then, so one that came while he was away is still there when he is back.
 ///
-/// **One float per request, not per turn** (2026-12-09, Victor: *"dacă îți trimit trei cereri …
-/// în aceeași sesiune legată, să văd trei bule venind înapoi"* — what was asked, and what it
-/// cost). A prompt sent while the turn runs is folded into it by Claude Code (a `queued_command`
-/// attachment) or interrupts it (🛑, no `turn_duration` in between), so one turn can hold several
-/// requests. The turn is cut at every human prompt (`Turn.requests`); a response belongs to the
-/// last prompt before it, a subagent's to the last prompt stamped before it. Each request with a
-/// response floats `💰 $0.40 · <what was asked> · Opus 5.5 · walkie-talkie`, the label a Haiku
-/// one-liner (`RequestLabel`), the prompt's first words when Haiku does not answer; the floats
-/// stack downwards in the order asked.
+/// **One float per turn, the total** (2026-12-11, Victor: *"Afișează-mi costul doar la finalul
+/// turei. Nu mai afișa costul intermediar pentru fiecare cerere"*; it was one float per request,
+/// 2026-12-09). A prompt sent while the turn runs is folded into it by Claude Code (a
+/// `queued_command` attachment) or interrupts it (🛑, no `turn_duration` in between), so one turn
+/// can hold several requests; `Turn.requests` still cuts it at every human prompt, but only for the
+/// log and `/test/turn-cost`. The float is `💰 $2.36 · Opus 5.5 in walkie-talkie — <task>`.
 enum TurnCost {
 
     // MARK: - Prices (victor-statusline/claude/hooks/week-spend.py, 2026-09-30)
@@ -560,17 +557,6 @@ enum TurnCost {
         return String(format: "$%.2f", usd)
     }
 
-    /// One request's float: its cost, then **what was asked first**, then the model, then the folder
-    /// (2026-12-09 evening, Victor: *"să apară ca și label întâi ce am cerut … după aia modelul și
-    /// încă un punct și folderul"*).
-    static func text(_ r: Turn.Request, folder: String?, label: String) -> (amount: String, rest: String) {
-        var parts: [String] = []
-        if !label.isEmpty { parts.append(label) }
-        if let m = r.model { parts.append(QuickAsk.displayName(m)) }
-        if let folder, !folder.isEmpty { parts.append(folder) }
-        return (money(r.usd), parts.map { " · " + $0 }.joined())
-    }
-
     static func text(_ turn: Turn, place: String?) -> (amount: String, rest: String) {
         var rest = ""
         if let m = turn.model { rest += " · " + QuickAsk.displayName(m) }
@@ -590,20 +576,12 @@ enum TurnCost {
         return title.flatMap { $0.isEmpty ? nil : $0 } ?? short
     }
 
-    /// The floats of a finished turn, one per request that got a response, in the order asked;
-    /// the turn's single float when it saw no prompt of his. Blocks (the labels): off main.
+    /// The float of a finished turn: its total, once (2026-12-11); each request's share is logged.
     static func floats(_ turn: Turn, short: String) -> [(amount: String, rest: String)] {
-        let asked = turn.requests.filter { $0.responses > 0 }
-        guard !asked.isEmpty, !(asked.count == 1 && asked[0].text == nil) else {
-            return [text(turn, place: place(short: short, cwd: turn.cwd))]
+        for r in turn.requests where r.responses > 0 {
+            Log.info("💸 \(short): request at \(r.at ?? "?") cost \(money(r.usd))")
         }
-        let labels = RequestLabel.labels(for: asked.map { $0.text ?? "" })
-        let folder = turn.cwd.map { ($0 as NSString).lastPathComponent }
-        return zip(asked, labels).map { r, label in
-            let t = text(r, folder: folder, label: label)
-            Log.info("💸 \(short): request at \(r.at ?? "?") cost \(t.amount)\(t.rest)")
-            return t
-        }
+        return [text(turn, place: place(short: short, cwd: turn.cwd))]
     }
 
     private static func report(_ turn: Turn, short: String) {
@@ -625,84 +603,6 @@ enum TurnCost {
             let at = NSEvent.mouseLocation
             for (a, r) in shown { CostFloat.show(amount: a, rest: r, at: at, alone: shown.count == 1) }
         }
-    }
-}
-
-// MARK: - What was asked, in a few words
-
-/// The label after a request's cost (2026-12-09): a short prompt as it is; a long one summed up by
-/// Haiku in one call for the whole turn (`claude -p`, no tools, no settings, no session kept —
-/// QuickAsk's flags), else its first words. English, as every string the app shows.
-enum RequestLabel {
-    static let keepAsIs = 50
-    static let timeout: TimeInterval = 25
-
-    /// One label per text, in order. Blocks: call it off the main thread.
-    static func labels(for texts: [String]) -> [String] {
-        var out = texts.map { quote($0) }
-        let long = texts.indices.filter { texts[$0].count > keepAsIs }
-        guard !long.isEmpty, let said = haiku(long.map { String(texts[$0].prefix(1500)) }) else { return out }
-        for (k, i) in long.enumerated() where k < said.count && !said[k].isEmpty { out[i] = said[k] }
-        return out
-    }
-
-    /// The first words, cut at a word under `keepAsIs` characters.
-    static func quote(_ s: String) -> String {
-        guard s.count > keepAsIs else { return s }
-        let cut = s.prefix(keepAsIs)
-        let word = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
-        return word.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
-    }
-
-    static let system = """
-        You label requests a developer dictated to a coding agent (often Romanian, with speech-recognition \
-        mistakes and filler). For each numbered request write what was asked in 3 to 8 words, \
-        imperative, no period, no quotes. ALWAYS IN ENGLISH, even when the request is in Romanian: \
-        translate. Answer only with the numbered lines, one per request, same numbers.
-        """
-
-    private static func haiku(_ texts: [String]) -> [String]? {
-        guard let claude = QuickAsk.claudePath else { return nil }
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: claude)
-        let input = texts.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n\n")
-        p.arguments = ["-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-                       "--no-session-persistence", "--output-format", "text", "--system-prompt", system, input]
-        let dir = Outbox.home.appendingPathComponent("quick")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        p.currentDirectoryURL = dir
-        var env = ProcessInfo.processInfo.environment
-        for k in env.keys where k.hasPrefix("CLAUDE_CODE_") || k == "CLAUDECODE" { env[k] = nil }
-        p.environment = env
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        p.standardInput = FileHandle.nullDevice
-        let done = DispatchSemaphore(value: 0)
-        p.terminationHandler = { _ in done.signal() }
-        let started = Date()
-        guard (try? p.run()) != nil else { return nil }
-        // Read while it runs, so a full pipe never holds it up.
-        var data = Data()
-        let reader = DispatchQueue(label: "ro.victorrentea.walkie-talkie.request-label")
-        reader.async { data = out.fileHandleForReading.readDataToEndOfFile() }
-        if done.wait(timeout: .now() + timeout) == .timedOut {
-            p.terminate()   // its own PID
-            Log.info("💸 the request labels took over \(Int(timeout)) s — first words instead")
-            return nil
-        }
-        reader.sync {}
-        guard p.terminationStatus == 0 else { return nil }
-        var said = [String](repeating: "", count: texts.count)
-        for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            let t = line.trimmingCharacters(in: .whitespaces)
-            guard let dot = t.firstIndex(where: { $0 == "." || $0 == ")" }), let n = Int(t[..<dot]),
-                  (1...texts.count).contains(n) else { continue }
-            said[n - 1] = String(t[t.index(after: dot)...]).trimmingCharacters(in: .whitespaces)
-                .trimmingCharacters(in: CharacterSet(charactersIn: "\"“”.")).trimmingCharacters(in: .whitespaces)
-        }
-        Log.info("💸 \(texts.count) request label(s) from Haiku in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
-        return said
     }
 }
 

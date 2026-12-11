@@ -17935,3 +17935,12 @@ Jargon: after the 4 Dec dictionary, 0 hyphenated forms in 167 edited sentences (
 refreshuiesc/-uiască, hashuiesc/hashui, each with its hyphenated `heard`. Replacements stay
 model-only on long sentences: no raw sentence since had a hyphenated form, and the list holds
 `two → 2`, `Minus → Monolith`, `crisp → Krisp`.
+
+## 2026-12-11 — 💸 Back to one cost float per turn: the total, at its end
+
+Victor: *"Afișează-mi, totuși, costul doar la finalul turei. Nu mai afișa costul intermediar pentru fiecare
+cerere pe care ți-am dat-o, că mă bombardez prea tare cu text."* The per-request bubbles of 2026-12-09 (one per
+prompt in the turn, each labelled by a Haiku `claude -p`) were too much text. `TurnCost.floats` now returns the
+turn's single float, `💰 $x · <model> in <folder> — <task>`, which is alone and so waits for the pointer to move
+(2026-12-10). Each request's share is still logged, and `/test/turn-cost` still answers `requests`; `RequestLabel`
+and its Haiku call are gone.

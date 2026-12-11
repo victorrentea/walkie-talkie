@@ -842,7 +842,7 @@ final class ElementPicker {
                     ["text": r.text ?? "", "usd": r.usd, "responses": r.responses, "at": r.at ?? ""]
                 }
                 if body["show"] as? Bool != true { respond(conn, 200, answer); return }
-                // `show`: the floats the watcher would raise — one per request, labels included.
+                // `show`: the float the watcher would raise — the turn's total, once.
                 let floats = TurnCost.floats(turn, short: body["tty"] as? String ?? "")
                 let capturable = body["capturable"] as? Bool ?? false
                 DispatchQueue.main.sync {

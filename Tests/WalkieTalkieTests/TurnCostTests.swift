@@ -122,9 +122,8 @@ final class TurnCostTests: XCTestCase {
         XCTAssertEqual(turn.requests[1].usd, 2, accuracy: 1e-9)    // $1 + the subagent's $1
         XCTAssertEqual(turn.requests[2].usd, 0.5, accuracy: 1e-9)
         XCTAssertEqual(turn.total, 4.5, accuracy: 1e-9)
-        let (amount, rest) = TurnCost.text(turn.requests[1], folder: "walkie-talkie", label: "Rename the button")
-        XCTAssertEqual(amount + rest, "$2.00 · Rename the button · Opus 5.5 · walkie-talkie")
-        XCTAssertEqual(RequestLabel.quote("short ask"), "short ask")
-        XCTAssertEqual(RequestLabel.quote(String(repeating: "word ", count: 20)).count <= RequestLabel.keepAsIs + 1, true)
+        // One float for the turn, its total (2026-12-11) — not one per request.
+        let (amount, rest) = TurnCost.text(turn, place: "walkie-talkie")
+        XCTAssertEqual(amount + rest, "$4.50 · Opus 5.5 in walkie-talkie")
     }
 }
