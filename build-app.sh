@@ -202,6 +202,7 @@ cp "$DIR/assets/halo-voice.wav" "$CONTENTS/Resources/halo-voice.wav"
 # The Start/Stop Sounds row's sound, cut from a YouTube walkie-talkie SFX (see `StartChime`).
 cp "$DIR/assets/start-squelch.wav" "$CONTENTS/Resources/start-squelch.wav"
 cp "$DIR/assets/chat-voice-on.wav" "$CONTENTS/Resources/chat-voice-on.wav"
+cp "$DIR/assets/claude-connecting.wav" "$CONTENTS/Resources/claude-connecting.wav"
 cp "$DIR/assets/roger-beep.wav" "$CONTENTS/Resources/roger-beep.wav"
 cp "$DIR/assets/stop-sparkle.wav" "$CONTENTS/Resources/stop-sparkle.wav"
 cp "$DIR/assets/cancel-error.wav" "$CONTENTS/Resources/cancel-error.wav"

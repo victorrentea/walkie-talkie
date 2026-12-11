@@ -878,6 +878,21 @@ final class ElementPicker {
             let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
             if body["state"] as? Bool == true { return respond(conn, 200, ClaudeVoice.shared.describe) }
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                // `{"silence": true}` = 🔼 ← during the call (2026-12-11, `ClaudeVoice.silence`);
+                // `{"view": true}` = step 4b alone (sidebar hidden, zoom) on the running app.
+                if body["silence"] as? Bool == true {
+                    self?.respond(conn, 200, ["ok": ClaudeVoice.shared.silence(), "state": ClaudeVoice.shared.describe]); return
+                }
+                if body["view"] as? Bool == true {
+                    guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: ClaudeVoice.bundleID).first else {
+                        self?.respond(conn, 409, ["ok": false, "error": "Claude Desktop is not running"]); return
+                    }
+                    let ax = AXUIElementCreateApplication(app.processIdentifier)
+                    AXUIElementSetMessagingTimeout(ax, 1.0)
+                    _ = AXUIElementSetAttributeValue(ax, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+                    let r = ClaudeVoice.prepareView(app: ax)
+                    self?.respond(conn, 200, ["ok": r.ok, "detail": r.detail]); return
+                }
                 if body["end"] as? Bool == true || body["exitFullScreen"] as? Bool == true {
                     let out = ClaudeVoice.shared.end(pressEnd: body["end"] as? Bool == true,
                                                      exitFullScreen: body["exitFullScreen"] as? Bool == true)

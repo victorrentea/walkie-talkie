@@ -851,6 +851,21 @@ question, … să faci direct treaba într-un terminal nou"*.
     reads `SelectionCapture.read()` (AX, then the ⌘C probe — the front app is about to lose focus
     anyway) and pastes `Text I had selected in '<window>':` + the text `> `-quoted after the picture
     (`selectionBlock`).
+  - **2026-12-11, Victor: static until it listens; 🔼 ← stops its voice; no sidebar, one zoom.**
+    *"un radio squelch până când … deschide microfonul"*: `StartChime.startConnecting()` at `start`
+    loops `claude-connecting.wav` (**a soft pip, never static** — the hiss was *"really, really
+    annoying"* the same day: one 140 ms 784 Hz sine, peak -33 dB, every 1.1 s) until `.micOpened` (then the
+    two-tone opening), a failure or the call's end (`stopConnecting`); `Start/Stop Sounds` tick.
+    *"Un gest din mouse. Tot Cancel … să opresc vocea doar … să lucreze dacă dau taskuri"*: **🔼 ←
+    while `isBusy`** (no Walkie sentence open) → `ClaudeVoice.silence()` presses voice mode's
+    `Stop` (`endLabels`), flash `🤫 Claude's voice stopped — the chat goes on`, `chat-voice-off.wav`;
+    the watch frees the app 2 s later. **Not yet seen live:** whether `Stop` pressed *while Claude
+    is answering* lets the answer finish as text. *"să nu se vadă bara de conversații … zoom-uit la
+    o dimensiune standard"*: step 4b `prepareView` presses Claude Desktop's **View** menu by AX —
+    `Hide Sidebar` (only when titled so; `Show Sidebar` = already hidden), `Actual Size`, `Zoom In`
+    × `WT_CLAUDE_VOICE_ZOOM` (1). Desk: `POST /test/claude-voice {"silence": true}` · `{"view": true}`.
+    Live 2026-12-11: static on → mic 0.75 s after the press (3.1 s in all) → static off; `Stop`
+    AXError 0, call over 3 s later.
   - **A `.candidate` opens nothing while it is on** — an app switch and a call cannot be taken back
     like a silent sentence; only `.wake` (confirmed, or unconfirmed with no candidate) starts it, and
     only when a sentence could start (`wakeOpenBusy`, `startBlocker`) and no call is on. Outcome

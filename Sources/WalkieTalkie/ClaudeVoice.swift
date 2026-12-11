@@ -202,6 +202,7 @@ final class ClaudeVoice {
         lock.unlock()
         setBusy(true)
         setPhase("opening")
+        StartChime.startConnecting()   // static until its microphone opens (2026-12-11)
         // Where he was looking when he said it: the screen the picture is taken of.
         let mouse = NSEvent.mouseLocation
         queue.async { [weak self] in
@@ -228,6 +229,7 @@ final class ClaudeVoice {
         }
         func fail(_ what: String, flash text: String) -> [String: Any] {
             step(what, false)
+            StartChime.stopConnecting()
             flash("☎️ Claude voice: \(text)")
             setPhase("idle")
             setBusy(false)
@@ -297,6 +299,10 @@ final class ClaudeVoice {
         // 4. Maximized on the Retina, never full screen (2026-12-10).
         let placed = Self.maximizeOnRetina(window: window, app: app)
         step("maximized on the Retina", placed.ok, placed.detail)
+
+        // 4b. No sidebar, a standard zoom (2026-12-11) — whatever he left it at.
+        let view = Self.prepareView(app: app)
+        step("sidebar hidden, zoom set", view.ok, view.detail)
 
         // 5. The voice button, on the new chat.
         var found: AXUIElement?
@@ -405,6 +411,7 @@ final class ClaudeVoice {
             case .micOpened(let after):
                 Log.info(String(format: "🎙️☎️ the call is on — Claude Desktop's microphone opened %.2f s after the press", after))
                 self.setPhase("call")
+                StartChime.stopConnecting()
                 // **The radio says when Claude listens** (2026-12-10, Victor: he started talking
                 // before its microphone opened) — the squelch and two rising tones of every
                 // sentence's start, through the call's silencing.
@@ -412,6 +419,7 @@ final class ClaudeVoice {
             case .ended(let why):
                 Log.info(String(format: "🎙️☎️ the call is over — %@ (%.0f s from the press)", why, now - start))
                 timer.cancel()
+                StartChime.stopConnecting()
                 self.lock.lock(); if self.watchTimer === timer { self.watchTimer = nil }; self.lock.unlock()
                 self.setPhase("idle")
                 self.setBusy(false)
@@ -454,6 +462,87 @@ final class ClaudeVoice {
         }
         Log.info("🎙️☎️ desk end: \(out)")
         return out
+    }
+
+    // MARK: - 🔼 ← in a call: Claude stops talking (2026-12-11)
+
+    /// **🔼 ← while a call is on ends the voice, not the chat** (2026-12-11, Victor: *"un gest
+    /// din mouse. Tot Cancel … Să opresc vocea doar … lasă să meargă mai departe, să lucreze
+    /// dacă dau taskuri, dar să nu mai vorbească"*). Presses voice mode's own end button
+    /// (`endLabels`, `Stop` measured 2026-12-09): voice mode closes, the chat stays with its
+    /// composer, and the watch sees the microphone off and frees Walkie. False when no end
+    /// button is on the page (the flash says so). Off main.
+    @discardableResult
+    func silence() -> Bool {
+        guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first else {
+            flash("☎️ Claude Desktop is not running"); return false
+        }
+        let app = AXUIElementCreateApplication(running.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let window = Self.mainWindow(of: app),
+              let hit = Self.find(in: window, matching: Self.isEndButton) else {
+            Log.info("🎙️☎️ 🔼 ← — no end button on Claude Desktop's page; nothing pressed")
+            flash("☎️ No voice to stop in Claude Desktop")
+            return false
+        }
+        let r = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
+        Log.info("🎙️☎️ 🔼 ← — \"\(hit.label)\" pressed (AXError \(r.rawValue)): Claude stops talking, the chat goes on")
+        guard r == .success else { flash("☎️ Claude's voice did not stop"); return false }
+        StartChime.stopConnecting()
+        VoiceDialog.chime(on: false)
+        flash("🤫 Claude's voice stopped — the chat goes on")
+        return true
+    }
+
+    // MARK: - No sidebar, a standard zoom (2026-12-11)
+
+    /// **The conversation list hidden and the page at one zoom** (2026-12-11, Victor: *"să nu se
+    /// vadă bara de … conversații trecute din stânga … un puțin mai mare fontul … zoom-uit la o
+    /// dimensiune standard, indiferent cum las eu Claude Desktop-ul înainte"*). Claude Desktop's
+    /// own **View** menu, pressed through Accessibility (no keystroke): `Hide Sidebar` when that is
+    /// its title (it reads `Show Sidebar` once hidden), then `Actual Size`, then `Zoom In` ×
+    /// `zoomSteps`. Off main.
+    static func prepareView(app: AXUIElement) -> (ok: Bool, detail: String) {
+        guard let bar = attr(app, kAXMenuBarAttribute) else { return (false, "no menu bar") }
+        let tops = (attr(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+        guard let viewMenu = tops.first(where: { (attr($0, kAXTitleAttribute) as? String) == "View" }) else {
+            return (false, "no View menu")
+        }
+        var items: [String: AXUIElement] = [:]
+        for menu in (attr(viewMenu, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
+            for item in (attr(menu, kAXChildrenAttribute) as? [AXUIElement]) ?? [] {
+                if let t = attr(item, kAXTitleAttribute) as? String, !t.isEmpty { items[t] = item }
+            }
+        }
+        var notes: [String] = []
+        var ok = true
+        func press(_ title: String) -> Bool {
+            guard let item = items[title] else { notes.append("no \(title)"); return false }
+            let r = AXUIElementPerformAction(item, kAXPressAction as CFString)
+            if r != .success { notes.append("\(title) AXError \(r.rawValue)") }
+            return r == .success
+        }
+        if items["Hide Sidebar"] != nil {
+            ok = press("Hide Sidebar") && ok
+            if ok { notes.append("sidebar hidden") }
+        } else if items["Show Sidebar"] != nil {
+            notes.append("sidebar already hidden")
+        } else {
+            ok = false; notes.append("no sidebar item")
+        }
+        if press("Actual Size") {
+            var zoomed = 0
+            for _ in 0..<zoomSteps where press("Zoom In") { zoomed += 1 }
+            notes.append("zoom: actual size + \(zoomed) step(s)")
+            ok = ok && zoomed == zoomSteps
+        } else { ok = false }
+        return (ok, notes.joined(separator: "; "))
+    }
+
+    /// `WT_CLAUDE_VOICE_ZOOM` Zoom In steps after Actual Size (1 ≈ 110 %), 0…5.
+    static var zoomSteps: Int {
+        let raw = ProcessInfo.processInfo.environment["WT_CLAUDE_VOICE_ZOOM"] ?? ElevenLabsSource.fileValue("WT_CLAUDE_VOICE_ZOOM")
+        return raw.flatMap(Int.init).map { min(max($0, 0), 5) } ?? 1
     }
 
     // MARK: - Maximized on the Retina (2026-12-10)

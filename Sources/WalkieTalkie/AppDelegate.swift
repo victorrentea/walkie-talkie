@@ -2860,6 +2860,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeys.onLocalCancel = { [weak self] in
             DispatchQueue.main.async {
                 guard let self else { return }
+                // **☎️ In a Claude Desktop voice call it ends the voice, not the chat**
+                // (2026-12-11, `ClaudeVoice.silence`): no Walkie sentence can be open then.
+                if ClaudeVoice.shared.isBusy, !(self.listening || self.source.isRecording) {
+                    Log.info("☎️ 🔼 ← during the Claude Desktop call — its voice stops")
+                    DispatchQueue.global(qos: .userInitiated).async { ClaudeVoice.shared.silence() }
+                    return
+                }
                 if self.cancelSentenceOrPanel(reason: "⬅️ a cancel flick (🔼 ←)") { return }
                 if QuickAsk.shared.cancel() {
                     Log.info("⚡ 🔼 ← while the quick answer was coming — dropped")

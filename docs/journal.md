@@ -17878,3 +17878,27 @@ it automatically stops. Count down the seconds. I think I had one too long recen
 The log has it: 15:32:10 an area film, 15:32:40 `🎬 30s ceiling reached`. Built: F6 with the wheel down goes to
 `areaFilmFlick(click: true)` (box ends at the pointer; 🔽 ↑ kept); `ScreenFilm.secondsLeft` puts ` 5s` … ` 1s` on
 every REC badge with a fast-blinking dot. Rules: `screenshots-and-selection.md`, *🔽 ↑ inside a wheel drag films that box*.
+
+## 2026-12-11 — ☎️ "Hey Claude": static until it listens, 🔼 ← stops its voice, no sidebar
+
+Victor (dictated): *"un radio squelch până când el efectiv începe și deschide microfonul … de foarte
+multe ori încep și vorbesc direct"*; *"Escape sau mai bine … un gest din mouse. Tot Cancel … Să opresc
+vocea doar … lasă să meargă mai departe, să lucreze dacă dau taskuri, dar să nu mai vorbească"*; *"să nu
+se vadă bara de conversații trecute din stânga … un puțin mai mare fontul, zoom-uit la o dimensiune
+standard, indiferent cum las eu Claude Desktop-ul înainte"*.
+
+- **Static** (`StartChime.startConnecting/stopConnecting`, `assets/claude-connecting.wav`, ffmpeg: white
+  noise 600–3200 Hz with a 4 Hz tremolo + velvet crackle over 1.5 kHz, 3 s loop, -40 dB mean / -25 max).
+  From `ClaudeVoice.start` to `.micOpened`; the 2026-12-10 two-tone opening still follows it.
+- **🔼 ← in a call** → `ClaudeVoice.silence()`: voice mode's `Stop` by AX. Chosen over a per-process
+  output mute (a Core Audio process tap needs the audio-capture grant, and would leave the call's
+  microphone on). Esc was not taken: a global Esc swallowed during a call breaks every other app's Esc.
+- **View** (`prepareView`, step 4b): Claude Desktop's View menu by AX — `Hide Sidebar`, `Actual Size`,
+  `Zoom In` × 1 (`WT_CLAUDE_VOICE_ZOOM`). The zoom and the hidden sidebar stay after the call.
+- Live, `POST /test/claude-voice` then `{"silence": true}`: every step ✓, mic 0.75 s after the press,
+  static on 15:12:30 → off 15:12:33, `Stop` pressed, call over 3 s later. Not yet seen: `Stop` while
+  Claude is mid-answer.
+- **16:37, the static is gone** — Victor: *"The radio squelch is really, really annoying. Very, very …
+  put some gentle beeps that suggest that I need to wait, but still are not disturbing."*
+  `claude-connecting.wav` is now one soft pip: a 140 ms sine at 784 Hz with half-sine fades, peak
+  -33 dB, looping every 1.1 s. No noise in it.

@@ -144,6 +144,37 @@ enum StartChime {
         Log.info("📻 radio squelch (Claude Desktop listens): play() \(openFile) \(ok ? "started" : "REFUSED")")
     }
 
+    /// **☎️ Static until Claude Desktop listens** (2026-12-11, Victor: *"un radio squelch până când
+    /// el efectiv … deschide microfonul … de foarte multe ori încep și vorbesc direct"*): from the
+    /// confirmed wake to `.micOpened` (or the flow's failure) `claude-connecting.wav` loops; then the
+    /// two-tone opening above says *talk now*. Same `Start/Stop Sounds` tick. Any thread.
+    /// **A soft pip, not static** (same day, Victor: *"the radio squelch is really, really annoying
+    /// … put some gentle beeps that suggest that I need to wait, but still are not disturbing"*):
+    /// one 140 ms sine at 784 Hz (G5), half-sine fades, peak -33 dB, every 1.1 s.
+    static let connectingFile = "claude-connecting.wav"
+    private static let connecting: NSSound? = {
+        let s = load(connectingFile)
+        s?.loops = true
+        return s
+    }()
+
+    static func startConnecting() {
+        guard isOn else { return }
+        DispatchQueue.main.async {
+            guard let s = connecting else { Log.error("📻 no \(connectingFile) loaded — no static"); return }
+            if !s.isPlaying { s.play() }
+            Log.info("📻 static on — Claude Desktop is not listening yet")
+        }
+    }
+
+    static func stopConnecting() {
+        DispatchQueue.main.async {
+            guard let s = connecting, s.isPlaying else { return }
+            s.stop()
+            Log.info("📻 static off")
+        }
+    }
+
     /// `Resources/<name>` installed, `assets/<name>` from a `.build` binary;
     /// nil (silence) when neither is there.
     private static func load(_ name: String) -> NSSound? {
