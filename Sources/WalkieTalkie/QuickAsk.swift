@@ -916,6 +916,11 @@ final class QuickAsk {
             }
         }
         private(set) var lastTiming: Timing?
+        /// **Whether the answer to the last `send` has begun to stream** (2026-12-11):
+        /// the dictation editor asks its spare too when the session has not begun in
+        /// `DictationEditor.hedgeAfter`.
+        var started: Bool { lock.lock(); defer { lock.unlock() }; return startedFlag }
+        private var startedFlag = false
         private var sentAt: CFAbsoluteTime?
         private var pending = Timing()
 
@@ -975,7 +980,7 @@ final class QuickAsk {
             // write returns only once the child reads it — on `QuickAsk.queue` that
             // held up every timeout, and `cancel()`'s `queue.sync` held the main thread.
             let handle = stdin.fileHandleForWriting
-            lock.lock(); sentAt = CFAbsoluteTimeGetCurrent(); pending = Timing(); lock.unlock()
+            lock.lock(); sentAt = CFAbsoluteTimeGetCurrent(); pending = Timing(); startedFlag = false; lock.unlock()
             writer.async { try? handle.write(contentsOf: data) }
         }
 
@@ -1017,7 +1022,10 @@ final class QuickAsk {
                 if e["subtype"] as? String == "init" { servedModel = e["model"] as? String }
             case "stream_event":
                 if let ev = e["event"] as? [String: Any] {
-                    if pending.startMs == nil { pending.startMs = sinceSent() }
+                    if pending.startMs == nil {
+                        pending.startMs = sinceSent()
+                        lock.lock(); startedFlag = true; lock.unlock()
+                    }
                     if ev["type"] as? String == "content_block_start",
                        ((ev["content_block"] as? [String: Any])?["type"] as? String)?.contains("thinking") == true {
                         pending.thinking = true

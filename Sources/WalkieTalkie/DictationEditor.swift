@@ -65,6 +65,18 @@ final class DictationEditor {
         (ProcessInfo.processInfo.environment["WT_EDITOR_BUDGET"]).flatMap(Double.init) ?? 4.0
     }
 
+    /// **The spare is asked too when the session has not begun in 2 s** (2026-12-11,
+    /// Victor: *"da, cererea paralelă la 2 s"*). 215 edits, 7–10 Dec: 18 ran past the
+    /// 4 s budget, and in every one the time went before the first stream event
+    /// (correlation 0.95 with the total; the text then streams in ~270 ms). Not the
+    /// session's history: its index (−0.05) and cache read (−0.01, up to 90k) do not
+    /// predict it, the model never thought first, a cold cache was not slower — it
+    /// is the API's wait. The first acceptable answer wins. `WT_EDITOR_HEDGE` (s),
+    /// 0 turns it off.
+    static var hedgeAfter: TimeInterval {
+        (ProcessInfo.processInfo.environment["WT_EDITOR_HEDGE"]).flatMap(Double.init) ?? 2.0
+    }
+
     /// **Sonnet at low effort since 2026-11-22** (Victor: *"Treci la Sonnet ca
     /// redactor"*) — Haiku copied the screen's words into a self-correction
     /// (2 runs in 3), Sonnet low got it right 3/3 at 1.4–3.9 s (2026-10-22).
@@ -593,11 +605,17 @@ final class DictationEditor {
             turns += 1
             return (s, false)
         }
-        guard let s = spare, s.alive else { return nil }
-        // The next spare starts now, not at this one's answer: the sentence after
-        // may need it while the session is still busy (review 2026-10-22).
-        spare = start()
+        guard let s = takeSpare() else { return nil }
         return (s, true)
+    }
+
+    /// The spare, for one sentence. The next spare starts now, not at this one's
+    /// answer: the sentence after may need it while the session is still busy
+    /// (review 2026-10-22).
+    private func takeSpare() -> QuickAsk.Worker? {
+        guard let s = spare, s.alive else { return nil }
+        spare = start()
+        return s
     }
 
     /// The session answered: free again, or retired at `sessionTurns` (the spare
@@ -648,15 +666,23 @@ final class DictationEditor {
         inFlight += 1
         let started = CFAbsoluteTimeGetCurrent()
         var answered = false
+        var winner = ""
+        /// Processes asked and not yet answered: the session, and the spare once the
+        /// hedge asks it. A refusal or an exit gives up only when it is the last.
+        var asked = 0
         let lock = NSLock()
         let finish: (String, String) -> Void = { text, why in
             lock.lock()
             let first = !answered
             answered = true
+            if first { winner = why }
+            let won = winner
             lock.unlock()
             let ms = Int((CFAbsoluteTimeGetCurrent() - started) * 1000)
             guard first else {
-                if why != Self.timedOut { Log.info("✍️ editor: \(why) after \(ms) ms — too late, the raw words went") }
+                if why != Self.timedOut {
+                    Log.info("✍️ editor: \(why) after \(ms) ms — too late, \(won == Self.timedOut ? "the raw words went" : "the other process answered first")")
+                }
                 return
             }
             Log.info("✍️ editor: \(why) in \(ms) ms")
@@ -677,33 +703,56 @@ final class DictationEditor {
                 guard let (w, once) = self.takeWorker() else { return finish(words, "no editor process") }
                 let which = once ? "the spare (fresh)" : "the session, sentence \(self.turns) of \(Self.sessionTurns)"
                 let vocabulary = Self.vocabulary()
+                /// A process that could not edit: the raw words go, unless the other is still asked.
+                let gaveUp: (String) -> Void = { why in
+                    lock.lock(); asked -= 1; let other = asked > 0 && !answered; lock.unlock()
+                    if other { Log.info("✍️ editor: \(why) — the other process is still asked") }
+                    else { finish(words, why) }
+                }
                 if let c = context {
                     Log.info("✍️ editor: context \(c.app), \(c.before.count) before / \(c.after.count) after the caret, \(c.above.count) above the field, \(c.names.count) names, \(c.files.count) files\(c.url == nil ? "" : ", a URL"), read in \(c.readMs) ms")
                 } else {
                     Log.info("✍️ editor: no context (a private field, or Accessibility did not answer)")
                 }
-                w.onResult = { text, error in
-                    self.queue.async { self.release(w, once: once) }
-                    Log.info("✍️ editor timing: \(which) — \(w.lastTiming.map(String.init(describing:)) ?? "no timing")")
-                    guard let text, Self.acceptable(text, for: words, vocabulary: vocabulary) else {
-                        return finish(words, "edit refused (\(error ?? "not the same sentence: \(text?.prefix(80) ?? "")"))")
-                    }
-                    let edited = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    finish(edited, edited == words ? "unchanged" : "«\(words.prefix(120))» → «\(edited.prefix(120))»")
-                }
-                w.onExit = { [weak self] w in
-                    finish(words, "the editor exited — \(w.stderrTail)")
-                    self?.queue.async {
-                        guard let self else { return }
-                        if self.session === w { self.session = nil }
-                        self.warmLocked()
-                    }
-                }
                 let message = Self.message(words, context, vocabulary: vocabulary, user: Self.userName, language: language)
+                func ask(_ w: QuickAsk.Worker, once: Bool, which: String) {
+                    lock.lock(); asked += 1; lock.unlock()
+                    w.onResult = { text, error in
+                        self.queue.async { self.release(w, once: once) }
+                        Log.info("✍️ editor timing: \(which) — \(w.lastTiming.map(String.init(describing:)) ?? "no timing")")
+                        guard let text, Self.acceptable(text, for: words, vocabulary: vocabulary) else {
+                            return gaveUp("edit refused (\(error ?? "not the same sentence: \(text?.prefix(80) ?? "")"))")
+                        }
+                        lock.lock(); asked -= 1; lock.unlock()
+                        let edited = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        finish(edited, edited == words ? "unchanged" : "«\(words.prefix(120))» → «\(edited.prefix(120))»")
+                    }
+                    w.onExit = { [weak self] w in
+                        gaveUp("the editor exited — \(w.stderrTail)")
+                        self?.queue.async {
+                            guard let self else { return }
+                            if self.session === w { self.session = nil }
+                            self.warmLocked()
+                        }
+                    }
+                    w.send(message)
+                }
                 // **The whole message, as the model gets it** (2026-12-02, Victor: *"log
                 // the full message"*) — one line, its line breaks as ⏎.
                 Log.info("✍️ editor: message — \(Self.oneLine(message))")
-                w.send(message)
+                ask(w, once: once, which: which)
+                // **The hedge** (`hedgeAfter`): the session has not begun to answer —
+                // the spare gets the same message, the first acceptable answer wins.
+                guard !once, Self.hedgeAfter > 0, Self.hedgeAfter < budget else { return }
+                self.queue.asyncAfter(deadline: .now() + Self.hedgeAfter) {
+                    lock.lock(); let done = answered; lock.unlock()
+                    guard !done, !w.started, w.alive else { return }
+                    guard let h = self.takeSpare() else {
+                        return Log.info("✍️ editor: the session has not begun in \(Self.hedgeAfter) s — no spare to ask")
+                    }
+                    Log.info("✍️ editor: the session has not begun in \(Self.hedgeAfter) s — the spare is asked too")
+                    ask(h, once: true, which: "the hedge (spare, fresh)")
+                }
             }
         }
     }

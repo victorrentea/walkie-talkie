@@ -779,6 +779,11 @@ he hesitated**; what the agent does about it lives in CLAUDE.md, not in the tag.
   niciun caz"* — the subscription stays). A session silent 30 s is replaced. **Budget 4 s**
   (`WT_EDITOR_BUDGET`): past it the raw words go and the late edit is only logged. An edit of the wrong
   shape (empty, a tag echoed, a length an answer would have) is refused (`acceptable`).
+- **The hedge: the spare is asked too when the session has not begun in 2 s** (2026-12-11, `hedgeAfter`,
+  `WT_EDITOR_HEDGE`, 0 = off; `Worker.started`). First acceptable answer wins; a refusal waits for the other.
+  Why: the slow edits are the API's wait before the first event (0.95 of the total), not the session's
+  history (index −0.05, cache read −0.01) — journal, *The editor asks its spare too*. Do not shorten
+  `sessionTurns` or go fresh-per-sentence for latency; that was measured and ruled out.
 - Log: `✍️ editor: context … N above the field …`, **`✍️ editor: message — …` = the whole message the model
   gets, one line, line breaks as `⏎`** (2026-12-02), `✍️ editor: «raw» → «edited» in N ms`.
 - **Haiku copies the screen** (measured 2026-10-22, 21:40): with `in ziua doi, nu în ziua trei` on

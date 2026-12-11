@@ -17902,3 +17902,36 @@ standard, indiferent cum las eu Claude Desktop-ul înainte"*.
   put some gentle beeps that suggest that I need to wait, but still are not disturbing."*
   `claude-connecting.wav` is now one soft pip: a 140 ms sine at 784 Hz with half-sine fades, peak
   -33 dB, looping every 1.1 s. No noise in it.
+
+## 2026-12-11 — ✍️ The editor asks its spare too when the session has not begun in 2 s
+
+Victor (2026-12-04): *"Update-ăm constant…"* went out raw — the editor answered in 4022 ms, past
+the 4 s budget. Suspect then: the session's history (every sentence resends vocabulary, names,
+text above). **Measured on the 215 `✍️ editor timing` rows of 7–10 Dec, it is not:**
+
+- 18 of 215 (8 %) past 4 s, 35 past 3 s; median 1.6 s; worst 43.7 s (8 Dec 10:54).
+- Time to the first stream event explains the total (correlation 0.95); after the first word the
+  text streams in a median 267 ms.
+- The sentence's index in the session (−0.05) and the cache read (−0.01, up to 90k tokens at
+  sentence 30+) do not predict it; sentence 1 is as slow as sentence 30. The model never thought
+  first (0/215). A cold cache (13 rows) was never past 2.9 s.
+- The slow ones come in waves (9 Dec 15:11–15:14, 17:16–17:57): the API's wait.
+- The spare had never been used (no sentence found the session busy).
+- `api` in the timing row is `duration_api_ms` summed over the process's life, not this answer's;
+  read `claude`.
+
+So no fresh process per sentence, no shorter `sessionTurns`. **The hedge** (`hedgeAfter`,
+`WT_EDITOR_HEDGE`, 0 = off): when the session has not begun to stream in 2 s (`Worker.started`),
+the spare gets the same message; the first acceptable answer wins, a refusal or exit gives up
+only when it is the last process asked. Logged `the session has not begun in 2.0 s — the spare is
+asked too`, the loser `too late, the other process answered first`. Checked live with
+`WT_EDITOR_HEDGE=0.3` (throwaway in-process test): the spare won one sentence at 2.0 s against the
+session's 3.5 s. Unproven: whether the spare is also slow inside a wave — read the next days'
+rows. A fresh spare answers without the session's history: in the check it capitalised and closed
+with a period where the session had kept the lowercase.
+
+Jargon: after the 4 Dec dictionary, 0 hyphenated forms in 167 edited sentences (4 before) and 1 in
+273 raw prompts (`trace-uiască`). Added: draftuiesc/-uiește, traceuiesc/-uiască, cacheuiesc/-uite,
+refreshuiesc/-uiască, hashuiesc/hashui, each with its hyphenated `heard`. Replacements stay
+model-only on long sentences: no raw sentence since had a hyphenated form, and the list holds
+`two → 2`, `Minus → Monolith`, `crisp → Krisp`.
