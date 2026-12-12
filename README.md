@@ -93,16 +93,28 @@ wheel. The menu bar icon lists every action next to the gesture that does it.
 
 ## Install
 
+There is no release to download: it is built from source, on the Mac that runs it.
+
 ```bash
-./build-app.sh          # → /Applications/Walkie Talkie.app
+xcode-select --install            # once: the Swift toolchain (or full Xcode); skip if `swift --version` answers
+curl -fsSL https://claude.ai/install.sh | bash     # Claude Code, if it is not there yet
+git clone https://github.com/victorrentea/walkie-talkie.git ~/workspace/walkie-talkie
+cd ~/workspace/walkie-talkie
+./build-app.sh                    # → /Applications/Walkie Talkie.app (first build 2–10 min, silent while it compiles)
+mkdir -p ~/.local/bin && ln -sf "$PWD/helpers/walkie-reply" "$PWD/helpers/walkie-dict" ~/.local/bin/
+echo 'export WALKIE_SHOTS="$HOME/Library/Caches/ro.victorrentea.wispr-relay/shots"' >> ~/.zshrc
+open "/Applications/Walkie Talkie.app"
 ```
 
+- 🛠️ Builds with the Command Line Tools alone (Swift 6.3, checked on a clean macOS 26 on 2026-12-12) or with Xcode. The default branch is `master`.
+- 📂 The clone stays: the app runs `helpers/` from it, and the agent rules call `walkie-reply` / `walkie-dict` by bare name, hence the two links on `PATH` (`~/.local/bin`, where Claude Code's installer puts `claude` too).
 - 🍏 Apple silicon only: the vendored projectM libraries are arm64.
 - 📦 [`victor-mac-kit`](https://github.com/victorrentea/victor-mac-kit) is fetched from GitHub on the first build, unless it is checked out next to this folder (then that copy is used).
 - 🔏 Without `CODESIGN_IDENTITY` the app is signed ad hoc, and macOS forgets the Accessibility grant on every rebuild; any local self-signed code-signing certificate fixes that.
 - 🔐 Grant the permissions below when macOS asks.
-- 🗣️ Pick a recogniser from the menu: **ElevenLabs Scribe** (key in `~/.walkie-talkie/elevenlabs.env`), a **local Whisper** (`pip install mlx-whisper`, plus `ffmpeg`) or **Wispr Flow**.
-- 📜 **Agent rules — a required step, done by the app at every launch.** Walkie writes its standing instructions (when to run `walkie-reply`, when `walkie-dict`) once, where each agent reads its global instructions, so a dictation carries only data. Nothing to run by hand; what it needs from you is below, under [Agent rules](#agent-rules-the-instructions-live-in-the-agent-not-in-every-prompt).
+- 🗣️ Pick a recogniser from the menu: **ElevenLabs Scribe** (key in `~/.walkie-talkie/elevenlabs.env`), a **local Whisper** (`pip install mlx-whisper`, plus `ffmpeg`) or **Wispr Flow**. **The default is ElevenLabs**, so without a key nothing transcribes (the log says `⚠️ ElevenLabs: no API key`) until you pick 💻 Local in Engine.
+- 💻 **No account at all — the local Whisper:** `python3 -m pip install --user mlx-whisper` (Apple's own `/usr/bin/python3` is enough, ~3 min) and `ffmpeg` **at `/opt/homebrew/bin/ffmpeg` or `/usr/local/bin/ffmpeg`** — the app looks only there, not on your `PATH` (`brew install ffmpeg`; without Homebrew, a static arm64 build copied into `/usr/local/bin`, which needs `sudo`). The first pick of 💻 downloads `whisper-large-v3-turbo` (~1.6 GB, ~2 min).
+- 📜 **Agent rules — a required step, done by the app at every launch.** Walkie writes its standing instructions (when to run `walkie-reply`, when `walkie-dict`) once, where each agent reads its global instructions, so a dictation carries only data. Nothing to run by hand for Codex and Copilot. For Claude Code the short form needs the `walkie-inbox` mod, which lives in a **private** repository for now: without it every prompt reaches Claude Code in the long envelope, which carries the same rules itself — nothing breaks. Details under [Agent rules](#agent-rules-the-instructions-live-in-the-agent-not-in-every-prompt).
 
 ### Permissions
 
@@ -192,7 +204,7 @@ each time). They are now installed **once per agent**, and the envelope keeps on
 
 | agent | where the rules are installed | who installs them |
 |---|---|---|
-| Claude Code | a system-prompt section added by the `walkie-inbox` mod (`victor-skills-private/mods/walkie-inbox`), read from `~/.walkie-talkie/agent-rules.md` | **you enable the mod once** (`walkie-inbox@victor-skills-private` in `~/.claude/settings.json`); Walkie writes the file at launch |
+| Claude Code | a system-prompt section added by the `walkie-inbox` mod (`victor-skills-private/mods/walkie-inbox`), read from `~/.walkie-talkie/agent-rules.md` | **you enable the mod once** (`walkie-inbox@victor-skills-private` in `~/.claude/settings.json`; a private repo for now, so others get the long envelope); Walkie writes the file at launch |
 | Codex CLI | a marked block in `~/.codex/AGENTS.md` | Walkie, at launch |
 | Copilot CLI | a marked block in `~/.copilot/copilot-instructions.md` | Walkie, at launch |
 
@@ -354,7 +366,11 @@ Any agent that can tail a file can consume it. The Claude Code side is the `rela
 
 ## Loopback control
 
-The relay listens on the first free port of **8917–8919**:
+The relay listens on the first free port of **8917–8919** (the one it took is in `~/.walkie-talkie/test-port`). Every call carries the token the app writes at each launch, or it answers `{"error":"token"}`:
+
+```bash
+curl -s -H "X-Walkie-Token: $(cat ~/.walkie-talkie/test-token)" "http://127.0.0.1:$(cat ~/.walkie-talkie/test-port)/engine"
+```
 
 | route | |
 |---|---|

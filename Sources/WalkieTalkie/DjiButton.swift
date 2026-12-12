@@ -69,7 +69,7 @@ enum DjiButton {
             // so no matching notification comes — the mapping is put back here.
             NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didWakeNotification, object: nil, queue: nil) { _ in
-                DjiButton.queue.asyncAfter(deadline: .now() + 2.0) { if present() { apply(why: "wake") } }
+                DjiButton.queue.asyncAfter(deadline: .now() + 2.0) { if DjiButton.present() { DjiButton.apply(why: "wake") } }
             }
             IONotificationPortSetDispatchQueue(p, queue)
             guard let match = IOServiceMatching(kIOHIDDeviceKey) as NSMutableDictionary? else { return }

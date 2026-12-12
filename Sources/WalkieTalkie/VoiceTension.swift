@@ -60,7 +60,7 @@ enum VoiceTension {
     static func pitch(_ x: [Float]) -> [Float] {
         let n = x.count / 2
         guard n > window + longestLag else { return [] }
-        let y = (0..<n).map { (x[2 * $0] + x[2 * $0 + 1]) / 2 }
+        let y: [Float] = (0..<n).map { (i: Int) -> Float in (x[2 * i] + x[2 * i + 1]) / 2 }
         var a = [Float](repeating: 0, count: window), b = a
         var fit = [Float](repeating: 0, count: longestLag + 1)
         var out: [Float] = []
