@@ -1,5 +1,6 @@
 import AppKit
 import ImageIO
+import ScreenCaptureKit
 import VictorMacKit
 
 /// Screenshots the display under the cursor into `~/Library/Caches/…/shots`.
@@ -175,9 +176,12 @@ enum ScreenCapture {
     /// `rect` should go there*. Measured into the same pixels and remembered by
     /// path (`moveTarget(for:)`); the frame is still the one clean display and
     /// the cut-out is still `rect`'s, because that is the thing being moved.
+    ///
+    /// **`frozen`: the display as it stood at the wheel press** (2026-12-13,
+    /// `freeze(_:done:)`). When it is given, it is the frame — no `screencapture`.
     static func grabArea(_ rect: NSRect, on screen: NSScreen, offset: TimeInterval?,
                          index: Int? = nil, into folder: URL? = nil,
-                         movedTo: NSRect? = nil) -> Frame? {
+                         movedTo: NSRect? = nil, frozen: CGImage? = nil) -> Frame? {
         let dir = folder ?? Outbox.shotsDir
         let file = dir
             .appendingPathComponent(uniqueBase(stem(offset, index), in: dir) + "-original.jpg")
@@ -186,23 +190,34 @@ enum ScreenCapture {
             Permissions.hint(.screenRecording, every: 60)
             return nil
         }
-        let display = activeDisplayNumber(of: screen)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-x", "-t", "jpg", "-D", String(display), file.path]
-        do {
-            // The reply pop-up is in a screen share, never in these frames.
-            try ReplyPanel.outOfShot {
-                try process.run()
-                process.waitUntilExit()
+        if let frozen {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            guard let dest = CGImageDestinationCreateWithURL(file as CFURL, "public.jpeg" as CFString, 1, nil)
+            else { return nil }
+            CGImageDestinationAddImage(dest, frozen, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
+            guard CGImageDestinationFinalize(dest) else {
+                Log.error("✂️ could not write the frame frozen at the press to \(file.lastPathComponent)")
+                return nil
             }
-        } catch {
-            Log.error("screencapture failed: \(error)")
-            return nil
-        }
-        guard FileManager.default.fileExists(atPath: file.path) else {
-            Log.error("screencapture produced no file (Screen Recording permission?)")
-            return nil
+        } else {
+            let display = activeDisplayNumber(of: screen)
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            process.arguments = ["-x", "-t", "jpg", "-D", String(display), file.path]
+            do {
+                // The reply pop-up is in a screen share, never in these frames.
+                try ReplyPanel.outOfShot {
+                    try process.run()
+                    process.waitUntilExit()
+                }
+            } catch {
+                Log.error("screencapture failed: \(error)")
+                return nil
+            }
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                Log.error("screencapture produced no file (Screen Recording permission?)")
+                return nil
+            }
         }
         // **Under Victor Mac' ⌥⇧ zoom the frame is of its glass** (2026-11-27): the box was
         // drawn in desktop points, so it is carried to where the glass shows it before
@@ -231,6 +246,43 @@ enum ScreenCapture {
         }
         prune()
         return Frame(path: file.path, mouse: nil, area: px, size: pixelSize(of: file))
+    }
+
+    /// **The display as it stands right now, for a crop that is about to cover
+    /// it** (2026-12-13, Victor: *"când decupezi … ținând wheel-ul … mouse-ul să
+    /// rămână aparent unde credea că era"*). The crop's dimming panels take the
+    /// pointer from the app underneath, so a hover-only control (Gmail's row
+    /// buttons) is gone by the release, and the release is at the box's far
+    /// corner anyway — the frame taken then shows whatever row is under *that*.
+    /// So the frame is taken at the press, before the panels go up, and the box
+    /// is cut out of it at the release.
+    ///
+    /// ScreenCaptureKit, this app's windows left out (the chip, the halo, the
+    /// reply pop-up — and the dimming, should it win the race), no cursor.
+    /// `done` runs on any thread; nil on macOS 13, without the grant, or on error.
+    static func freeze(_ screen: NSScreen, done: @escaping (CGImage?) -> Void) {
+        guard #available(macOS 14.0, *),
+              let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        else { done(nil); return }
+        let size = screen.frame.size, scale = screen.backingScaleFactor
+        Task.detached(priority: .userInitiated) {
+            do {
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+                guard let display = content.displays.first(where: { $0.displayID == id }) else { done(nil); return }
+                let me = ProcessInfo.processInfo.processIdentifier
+                let filter = SCContentFilter(display: display,
+                                             excludingApplications: content.applications.filter { $0.processID == me },
+                                             exceptingWindows: [])
+                let config = SCStreamConfiguration()
+                config.width = Int((size.width * scale).rounded())
+                config.height = Int((size.height * scale).rounded())
+                config.showsCursor = false
+                done(try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config))
+            } catch {
+                Log.error("✂️ the frame at the press could not be taken — \(error.localizedDescription)")
+                done(nil)
+            }
+        }
     }
 
     /// **An image he copied while a prompt records** (2026-10-15, `AutoAttach`):

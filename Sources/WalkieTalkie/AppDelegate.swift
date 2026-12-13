@@ -11750,7 +11750,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let queued = kamikazeQueued.remove(serial) != nil
         guard !already else {
             if let old = kamikazeOffer { Log.info("☠️ kamikaze offer for \(old.destination) withdrawn — the newest prompt carried the word") }
-            if queued { Log.info("☠️ the kamikaze queued on the prompt to \(destination) dropped — the prompt already carried the word") }
+            if queued {
+                Log.info("☠️ the kamikaze queued on the prompt to \(destination) dropped — the prompt already carried the word")
+                overlay.clearFlash(Self.kamikazePending)
+            }
             kamikazeOffer = nil
             kamikazeSpent = serial
             return
@@ -11802,6 +11805,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// - **the offer** (`takeKamikazeOffer`).
     private var leavingPrompt: (serial: Int, since: Date)?
     private var kamikazeQueued: Set<Int> = []
+    /// The chip's word while a queued kamikaze waits for its prompt to land.
+    static let kamikazePending = "☠️ Kamikaze pending"
     private var promptSerial = 0
     /// The serial of the prompt whose `kamikaze` has already gone — with it or
     /// alone after it. A flick after that is not *no prompt*: it is a second
@@ -11847,7 +11852,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 kamikazeQueued.insert(s)
                 Log.info("☠️ kamikaze — queued on the prompt on its way; sent alone once it lands")
-                overlay.flash("☠️ Kamikaze — once it lands", duration: 1.5)
+                // **Up until it goes** (2026-12-13, Victor: *"Kamikaze pending, apoi
+                // Kamikaze sent"*): the next word on the chip replaces it —
+                // sent, taken back, not sent — or `offerKamikaze` takes it down.
+                overlay.flash(Self.kamikazePending, duration: Self.leavingCeiling)
                 DispatchQueue.main.asyncAfter(deadline: .now() + Self.leavingCeiling) { [weak self] in
                     self?.promptWentNowhere(s, why: "the prompt never landed")
                 }
@@ -13709,6 +13717,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // my selection"*). A drag means he is framing, not choosing; the
             // folder stays `~/workspace` unless one was already clicked.
             SpawnFolderMenu.hide()
+            // **The frame is taken at the press, the overlay goes up after it**
+            // (2026-12-13, Victor: *"elemente care apar la hover … dispar"*): the
+            // dimming takes the pointer from the app underneath and its hover
+            // controls vanish — `ScreenCapture.freeze`. Waited for at most
+            // `Self.freezeWait`; a frame later than that is not used (it may
+            // already be without the hover), and the release falls back to
+            // `screencapture` as before.
+            var frozen: CGImage?
+            var begun = false
+            let begin = {
+                guard !begun else { return }
+                begun = true
+                self.beginAreaOverlay(from: anchor, pressedAt: pressedAt, source: source, frozen: { frozen })
+            }
+            if let pressedOn = NSScreen.screens.first(where: { NSMouseInRect(anchor, $0.frame, false) }) {
+                let asked = CFAbsoluteTimeGetCurrent()
+                ScreenCapture.freeze(pressedOn) { image in
+                    DispatchQueue.main.async {
+                        let ms = Int((CFAbsoluteTimeGetCurrent() - asked) * 1000)
+                        if begun {
+                            Log.info("✂️ the frame at the press came after the overlay (\(ms) ms) — not used")
+                        } else if let image {
+                            frozen = image
+                            Log.info("✂️ frame frozen at the press in \(ms) ms (\(image.width)x\(image.height)px)")
+                        }
+                        begin()
+                    }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.freezeWait) { begin() }
+            } else {
+                begin()
+            }
+        }
+    }
+
+    /// How long the overlay waits for the frame at the press (`areaShot`).
+    /// A release before the panels is kept 0.5 s by the kit, so this stays well under.
+    private static let freezeWait: TimeInterval = 0.3
+
+    /// `areaShot`'s overlay, once the frame at the press is in (or given up on).
+    /// `frozen` is read at the release: the frame, if it is the release's screen.
+    private func beginAreaOverlay(from anchor: NSPoint, pressedAt: Date, source: String?,
+                                  frozen: @escaping () -> CGImage?) {
             CropSelectionOverlay.begin(button: .middle, from: anchor, style: Self.cropStyle) { selection in
                 // Both ways out of the drag — a rectangle or a cancel — come
                 // through here, which is why the resume sits above the branch.
@@ -13740,12 +13791,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 Log.info(String(format: "✂️ area released %.1f s after the press — placed at the release",
                                 takenAt.timeIntervalSince(pressedAt)))
+                // The frame at the press, if it is of the screen the box is on.
+                let pressedOn = NSScreen.screens.first(where: { NSMouseInRect(anchor, $0.frame, false) })
+                let still = pressedOn == selection.screen ? frozen() : nil
                 DispatchQueue.global(qos: .userInitiated).async {
                     self.fileArea(selection.rect, on: selection.screen,
-                                  takenAt: takenAt, source: source, movedTo: selection.movedTo)
+                                  takenAt: takenAt, source: source, movedTo: selection.movedTo,
+                                  frozen: still)
                 }
             }
-        }
     }
 
     /// The tail of `plusOneShot`, for a rectangle instead of a display: name it
@@ -13757,7 +13811,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// whole of what this needs.
     @discardableResult
     private func fileArea(_ rect: NSRect, on screen: NSScreen,
-                          takenAt: Date, source: String?, movedTo: NSRect? = nil) -> String? {
+                          takenAt: Date, source: String?, movedTo: NSRect? = nil,
+                          frozen: CGImage? = nil) -> String? {
         // A dragged rectangle is a picture in the same list and gets the same
         // marker; the gesture it belongs to is the release, which is here.
         let marker = reservePicture(at: takenAt)
@@ -13770,7 +13825,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let frame = ScreenCapture.grabArea(rect, on: screen,
                                                  offset: offset, index: marker,
                                                  into: Outbox.dictationDir(startedAt),
-                                                 movedTo: movedTo) else {
+                                                 movedTo: movedTo, frozen: frozen) else {
             DispatchQueue.main.async { self.overlay.flash("⚠️ area capture failed") }
             return nil
         }

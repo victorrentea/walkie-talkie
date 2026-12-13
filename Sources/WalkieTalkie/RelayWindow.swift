@@ -5264,6 +5264,9 @@ private let heardLabel = NSTextField(labelWithString: "")
         endFlash(message)
     }
 
+    /// Takes `message` down only if it is still the one showing.
+    func clearFlash(_ message: String) { endFlash(message) }
+
     /// A dictation started / stopped.
     /// **Wispr Flow's microphone is open on a sentence this app is not
     /// running** (2026-09-18) — the chip's one job here is to say so in colour.

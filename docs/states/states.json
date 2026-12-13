@@ -590,8 +590,8 @@
     "shape" : "flash",
     "slug" : "flash-kamikaze-queued",
     "title" : "Flash — kamikaze queued on a prompt on its way",
-    "when" : "1.5 s, on 🔼 ↓ after the words are done but before the prompt has landed — a spawn opening, a bound delivery still typing, a caret prompt still pressing Return (2026-10-10).",
-    "width" : 244
+    "when" : "On 🔼 ↓ after the words are done but before the prompt has landed — a spawn opening, a bound delivery still typing, a caret prompt still pressing Return (2026-10-10). **Up until the prompt lands** (2026-12-13), then `☠️ Kamikaze sent`.",
+    "width" : 191
   },
   {
     "alpha" : 0.80000000000000004,
