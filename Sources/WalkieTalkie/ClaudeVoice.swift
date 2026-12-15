@@ -251,6 +251,7 @@ final class ClaudeVoice {
             return
         }
         lock.unlock()
+        forgetPause()   // a new call: the paused one is not coming back
         setBusy(true)
         setPhase("opening")
         StartChime.startConnecting()   // static until its microphone opens (2026-12-11)
@@ -449,7 +450,6 @@ final class ClaudeVoice {
         // While muted: is voice mode still on the page (every 2 s; two misses in a row = gone).
         var lookedAt: CFAbsoluteTime = 0
         var misses = 0
-        var hwMuted: Bool? = Self.defaultInputMuted()
         lock.lock(); _callPid = pid; lock.unlock()
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "ro.victorrentea.wispr-relay.claude-voice.watch"))
         timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
@@ -462,13 +462,6 @@ final class ClaudeVoice {
             // trial): asked from this queue, its list came back empty 12 s into a running
             // call and the watch ended it as *Claude Desktop quit*.
             let alive = ProcessClock.isAlive(pid)
-            // **The DJI Link press is the receiver's own mute** (2026-12-15): its edge is the press.
-            let hw = Self.defaultInputMuted()
-            if self.inCall, let want = Self.followHardwareMute(was: hwMuted, now: hw, claudeMuted: self.isMuted) {
-                Log.info("🎙️☎️ the microphone's own mute went \(want ? "on" : "off") (DJI Link) — Claude's microphone follows")
-                self.queue.async { self.toggleMute() }
-            }
-            hwMuted = hw
             let muted = self.isMuted
             var voiceGone = false
             if muted, alive, now - lookedAt >= 2 {
@@ -607,37 +600,87 @@ final class ClaudeVoice {
         return true
     }
 
-    /// **His Link press arrives as the receiver's hardware mute, not as F20** (2026-12-15, Victor:
-    /// *"am apăsat butonul de link de pe DJI, dar nu s-a oprit conversația"*): no `DJI Link` line
-    /// in the whole log, while every `gain guard: Wireless Mic Rx is muted` (4 of 4, 12-14 and
-    /// 12-15) fell inside a call, and each call then ended ~30 s later on silence. So an edge of
-    /// the default input's own mute, during a call, is the press: muted → Claude's microphone off
-    /// (the pause), live again → on. Only an edge, and only when Claude's switch is not already
-    /// that way, so a click by hand in between is not fought. Nothing is written to the device.
-    /// The answer: the state Claude's microphone should go to, or nil.
-    static func followHardwareMute(was: Bool?, now: Bool?, claudeMuted: Bool) -> Bool? {
-        guard let was, let now, was != now, now != claudeMuted else { return nil }
-        return now
+    // MARK: - DJI Link: voice mode paused, then resumed in the same chat (2026-12-15)
+
+    /// **Link = leave voice-to-voice, Link again = back into it, where he was** (2026-12-15,
+    /// Victor: *"vreau să îmi faci doar pe Claude modul de voice-to-voice să se oprească … să iasă
+    /// din modul de voice to voice … și dacă-l apăs din nou să-l reia de unde eram … nu e de niciun
+    /// interes să opresc transcrierea … microfonul către Zoom"*). Supersedes 2026-12-14's microphone
+    /// switch: the pause presses voice mode's end button (`silence`, measured), which also stops
+    /// Claude mid-sentence; the call then ends as any call does and Walkie is free. The chat is
+    /// remembered (`pausedPid`), Clawd crossed out sits bottom-left, and the next press presses
+    /// `Use voice mode` on the page Claude Desktop shows — that same chat. No device is muted.
+    /// Forgotten after `pauseLasts`. Off main.
+    private var pausedPid: pid_t = 0
+    private var pausedAt: CFAbsoluteTime = 0
+    static let pauseLasts: CFAbsoluteTime = 30 * 60
+
+    var isPaused: Bool {
+        lock.lock(); let pid = pausedPid, at = pausedAt; lock.unlock()
+        return pid != 0 && CFAbsoluteTimeGetCurrent() - at < Self.pauseLasts && ProcessClock.isAlive(pid)
     }
 
-    /// The system default input's own mute (master element, then channel 1); nil = no mute control.
-    static func defaultInputMuted() -> Bool? {
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
-                                                 mScope: kAudioObjectPropertyScopeGlobal,
-                                                 mElement: kAudioObjectPropertyElementMain)
-        var device = AudioObjectID(0)
-        var size = UInt32(MemoryLayout<AudioObjectID>.size)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
-              device != 0 else { return nil }
-        for element in [kAudioObjectPropertyElementMain, 1] {
-            var mute = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute,
-                                                  mScope: kAudioDevicePropertyScopeInput, mElement: element)
-            guard AudioObjectHasProperty(device, &mute) else { continue }
-            var value: UInt32 = 0
-            var vs = UInt32(MemoryLayout<UInt32>.size)
-            if AudioObjectGetPropertyData(device, &mute, 0, nil, &vs, &value) == noErr { return value != 0 }
+    private func forgetPause() {
+        lock.lock(); let was = pausedPid; pausedPid = 0; lock.unlock()
+        if was != 0 { DispatchQueue.main.async { MicMuteHUD.shared.clearClaude() } }
+    }
+
+    /// The Link button's single press. True when it was Claude's (a call paused or resumed);
+    /// false leaves the press to the caller (the voice panel).
+    @discardableResult
+    func linkPress() -> Bool {
+        if inCall {
+            lock.lock(); var pid = _callPid; lock.unlock()
+            if pid == 0 { pid = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first?.processIdentifier ?? 0 }
+            Log.info("🎙️☎️ DJI Link in a call — voice mode paused")
+            guard silence() else { return true }
+            lock.lock(); pausedPid = pid; pausedAt = CFAbsoluteTimeGetCurrent(); lock.unlock()
+            DispatchQueue.main.async { MicMuteHUD.shared.showClaude(muted: true) }
+            flash("⏸ Claude paused — press Link to go on")
+            return true
         }
-        return nil
+        if isBusy { Log.info("🎙️☎️ DJI Link — Claude's voice mode is still opening; nothing done"); return true }
+        guard isPaused else { forgetPause(); return false }
+        resume()
+        return true
+    }
+
+    private func resume() {
+        lock.lock(); let pid = pausedPid; lock.unlock()
+        forgetPause()
+        setBusy(true)
+        setPhase("opening")
+        StartChime.startConnecting()
+        Log.info("🎙️☎️ DJI Link — resuming voice mode in the paused chat")
+        queue.async { [weak self] in
+            guard let self else { return }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 1.0)
+            var press: AXError = .failure
+            var tries = 0
+            let by = CFAbsoluteTimeGetCurrent() + Self.findWait
+            while press != .success, CFAbsoluteTimeGetCurrent() < by {
+                tries += 1
+                if let w = Self.mainWindow(of: app), let hit = Self.find(in: w, matching: Self.isStartButton) {
+                    press = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
+                    if press == .success { break }
+                }
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            guard press == .success else {
+                Log.info("🎙️☎️ ✗ resume — no \"Use voice mode\" to press after \(tries) look(s) (AXError \(press.rawValue))")
+                StartChime.stopConnecting()
+                self.flash("☎️ Claude voice: no voice button to resume")
+                self.setPhase("idle")
+                self.setBusy(false)
+                return
+            }
+            Log.info("🎙️☎️ ✓ resume — \"Use voice mode\" pressed (\(tries) look(s))")
+            self.setPhase("waiting for the call's microphone")
+            self.watch(from: CFAbsoluteTimeGetCurrent(), pid: pid) { event in
+                if case .ended(let why) = event { self.flash("☎️ Claude voice did not resume: \(why)") }
+            }
+        }
     }
 
     /// Voice mode is still on the page: its microphone switch or its end button.

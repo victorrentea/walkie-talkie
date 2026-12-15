@@ -17997,3 +17997,22 @@ microphone switch the same way (`followHardwareMute`, tests `ClaudeVoiceHardware
 (Clawd crossed out, no quiet end), live → listening. Nothing is written to the device, so the receiver
 stays muted while paused (Zoom hears nothing either). The F20 path stays for units that send Volume Up.
 Still unmeasured: Claude Desktop's label after the switch (`unmuteLabels`), logged at every press.
+
+## 2026-12-15 — ⏸ Link leaves Claude's voice mode and comes back to the same chat; Walkie owns the button
+
+Victor, minutes later: *"vreau să îmi faci doar pe Claude modul de voice-to-voice să se oprească. Vezi că îți
+lua Victor Mac butonul, dar de acum trebuie Walkie Talkie să asculte … să iasă din modul de voice to voice …
+dacă-l apăs din nou să-l reia de unde eram. Nu e de niciun interes să opresc transcrierea … microfonul către
+Zoom"*. **Supersedes both the 12-14 microphone switch and the hardware-mute follow above** (removed):
+- The receiver mute was **Victor Mac' `DjiLinkButton`** (seized HID, single press = input mute since
+  2026-11-16, ×2 = `POST /question/toggle`). It is no longer started; Volume Increment now reaches Walkie's
+  `hidutil` remap as F20.
+- **Link in a call** → `ClaudeVoice.linkPress`: voice mode's end button (`silence`, measured), so Claude
+  also stops mid-sentence; the chat's pid is remembered (`pausedPid`, 30 min, Clawd crossed out bottom-left)
+  and the call ends as any call does — Walkie dictates, the wake word listens. **Link again** → `Use voice
+  mode` pressed on the page Claude Desktop shows (that same chat), the ticks, the watch. A new "Hey Claude"
+  forgets the pause. Outside a call and not paused, Link is still the voice panel.
+- **Link ×2** → the ⚡ question (`onQuestionToggle`), as in Victor Mac; Walkie's `MicMute.toggle` on ×2 is
+  gone. Nothing in either app mutes the receiver now.
+- Not yet pressed live: F20's arrival after the unseize (a `🎙️ DJI Link button` log line is the proof).
+

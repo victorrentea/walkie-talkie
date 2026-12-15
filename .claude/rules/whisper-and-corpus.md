@@ -892,9 +892,9 @@ question, … să faci direct treaba într-un terminal nou"*.
     Desk: `POST /test/claude-voice {"mute": true}` (= the Link press in a call) · `{"hud": true|false,
     "png": path}` (the pill alone, no call). **Not yet seen live:** the unmute label, and whether Claude
     Desktop's input stops at all when muted.
-    **2026-12-15: his Link press never arrives as F20 — it is the receiver's own mute.** The watch reads
-    the default input's `kAudioDevicePropertyMute`; an edge during the call drives the same switch
-    (`followHardwareMute`). No `DJI Link` line in the log is normal for his unit.
+    **Superseded 2026-12-15:** the mute was Victor Mac' seized `DjiLinkButton`, now not started. Link in a
+    call = `ClaudeVoice.linkPress`: voice mode's end button (pause, chat remembered 30 min, Clawd crossed
+    out), Link again = `Use voice mode` on that chat. Link ×2 = the ⚡ question. No device mute anywhere.
   - **A `.candidate` opens nothing while it is on** — an app switch and a call cannot be taken back
     like a silent sentence; only `.wake` (confirmed, or unconfirmed with no candidate) starts it, and
     only when a sentence could start (`wakeOpenBusy`, `startBlocker`) and no call is on. Outcome

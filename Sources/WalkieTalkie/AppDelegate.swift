@@ -2908,20 +2908,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The DJI transmitter's Link button (2026-11-13): this app's voice panel, on / off —
         // **and in a "Hey Claude" call, Claude's microphone off / on** (2026-12-14,
         // `ClaudeVoice.toggleMute`): the call stays, Claude stops hearing the room.
+        // **2026-12-15: Walkie hears Link itself** (Victor Mac no longer seizes the receiver) — in a
+        // call Link leaves voice mode, the next Link resumes it in the same chat
+        // (`ClaudeVoice.linkPress`); nothing mutes the microphone.
         hotkeys.onDjiButton = {
-            if ClaudeVoice.shared.isBusy {
-                ClaudeVoice.shared.toggleMute()
-            } else {
-                VoiceDialog.shared.toggle()
-            }
+            if !ClaudeVoice.shared.linkPress() { VoiceDialog.shared.toggle() }
         }
-        // Link ×2 (2026-11-15): the microphone muted / live again, whatever
-        // is or is not open.
+        // **2026-12-15: Link ×2 = the ⚡ quick question**, as it was in Victor Mac (2026-11-25) —
+        // the device mute it was here is gone: *"nu e de niciun interes să opresc … microfonul"*.
         hotkeys.onDjiDouble = { [weak self] in
-            // What it did is the HUD's to say (`MicMuteHUD`); a failure is the chip's.
-            let words = MicMute.toggle()
-            MicMuteHUD.shared.sync()
-            if words.hasPrefix("⚠️") { DispatchQueue.main.async { self?.overlay.flash(words, duration: 4) } }
+            DispatchQueue.main.async { _ = self?.picker.onQuestionToggle?() }
         }
         MicMuteHUD.shared.start()
         // The bare 🔽 while the voice panel is up: a picture for the voice.

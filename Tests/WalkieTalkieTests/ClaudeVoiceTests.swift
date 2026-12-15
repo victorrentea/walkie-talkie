@@ -149,17 +149,3 @@ final class ClaudeVoiceSelectionTests: XCTestCase {
         XCTAssertEqual(ClaudeVoice.selectionBlock("x", in: nil), "Text I had selected:\n> x\n")
     }
 }
-
-/// The DJI Link press arrives as the receiver's own mute (2026-12-15).
-final class ClaudeVoiceHardwareMuteTests: XCTestCase {
-    func testAMuteEdgeTurnsClaudesMicrophoneOffAndAnUnmuteOn() {
-        XCTAssertEqual(ClaudeVoice.followHardwareMute(was: false, now: true, claudeMuted: false), true)
-        XCTAssertEqual(ClaudeVoice.followHardwareMute(was: true, now: false, claudeMuted: true), false)
-    }
-    func testNoEdgeNoUnknownAndNoFightWithAHandClick() {
-        XCTAssertNil(ClaudeVoice.followHardwareMute(was: true, now: true, claudeMuted: false))
-        XCTAssertNil(ClaudeVoice.followHardwareMute(was: nil, now: true, claudeMuted: false))
-        XCTAssertNil(ClaudeVoice.followHardwareMute(was: false, now: nil, claudeMuted: false))
-        XCTAssertNil(ClaudeVoice.followHardwareMute(was: false, now: true, claudeMuted: true))
-    }
-}
