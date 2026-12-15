@@ -151,6 +151,9 @@ enum StartChime {
     /// **A soft pip, not static** (same day, Victor: *"the radio squelch is really, really annoying
     /// … put some gentle beeps that suggest that I need to wait, but still are not disturbing"*):
     /// one 140 ms sine at 784 Hz (G5), half-sine fades, peak -33 dB, every 1.1 s.
+    /// **Fast ticks** (2026-12-15, Victor: *"bipuri tică-tică-tică rapide … la volum mai mic"*, no
+    /// phone-ring pauses): 35 ms tick/tock at 1320 / 990 Hz, 8 a second, peak -32 dB —
+    /// `helpers/make-connecting-ticks.py` writes the file.
     static let connectingFile = "claude-connecting.wav"
     private static let connecting: NSSound? = {
         let s = load(connectingFile)

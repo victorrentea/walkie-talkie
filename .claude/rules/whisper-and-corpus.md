@@ -854,7 +854,8 @@ question, … să faci direct treaba într-un terminal nou"*.
   - **2026-12-11, Victor: static until it listens; 🔼 ← stops its voice; no sidebar, one zoom.**
     *"un radio squelch până când … deschide microfonul"*: `StartChime.startConnecting()` at `start`
     loops `claude-connecting.wav` (**a soft pip, never static** — the hiss was *"really, really
-    annoying"* the same day: one 140 ms 784 Hz sine, peak -33 dB, every 1.1 s) until `.micOpened` (then the
+    annoying"* the same day; **since 2026-12-15 fast ticks**, *"tică-tică-tică rapide"*: 35 ms tick/tock
+    1320/990 Hz, 8/s, peak -32 dB, from `helpers/make-connecting-ticks.py`) until `.micOpened` (then the
     two-tone opening), a failure or the call's end (`stopConnecting`); `Start/Stop Sounds` tick.
     *"Un gest din mouse. Tot Cancel … să opresc vocea doar … să lucreze dacă dau taskuri"*: **🔼 ←
     while `isBusy`** (no Walkie sentence open) → `ClaudeVoice.silence()` presses voice mode's
