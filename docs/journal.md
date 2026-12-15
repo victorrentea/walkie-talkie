@@ -17967,3 +17967,10 @@ fără să-l opresc de tot, să-l pauzez"*.
   `ClaudeVoiceTests`.
 - Not tried in a live call (each saves a chat): the unmute label is guessed (`unmuteLabels`) and logged at
   every switch. The HUD was rendered on the installed build (`/test/claude-voice {"hud": …, "png"}`).
+
+## 2026-12-15 — 🔍 "Hey Claude" zooms Claude Desktop to 158 %
+
+Victor, three shots while pressing Zoom In/Out (189 % → 173 % → 158 %): *"fix pe mărimea asta să se
+pună automat Claude Desktop-ul când intră în modul"*. Each Claude Desktop `Zoom In` is half an Electron
+zoom level (×1.2^0.5 ≈ 1.095): 158 % = 1.2^2.5 = **5 steps** after `Actual Size`. `zoomSteps` default
+1 → 5, clamp 0…5 → 0…8 (6 ≈ 173 %, 7 ≈ 189 %). `WT_CLAUDE_VOICE_ZOOM` still overrides.

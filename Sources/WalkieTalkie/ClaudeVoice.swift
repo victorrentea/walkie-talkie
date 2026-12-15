@@ -653,10 +653,12 @@ final class ClaudeVoice {
         return (ok, notes.joined(separator: "; "))
     }
 
-    /// `WT_CLAUDE_VOICE_ZOOM` Zoom In steps after Actual Size (1 ≈ 110 %), 0…5.
+    /// `WT_CLAUDE_VOICE_ZOOM` Zoom In steps after Actual Size, 0…8. Each step is half an
+    /// Electron zoom level (×1.2^0.5): 1 ≈ 110 %, 3 ≈ 131 %, **5 = 158 % (the default since
+    /// 2026-12-15**, Victor, three shots at 189 / 173 / 158 %: *"fix pe mărimea asta"*), 6 ≈ 173 %.
     static var zoomSteps: Int {
         let raw = ProcessInfo.processInfo.environment["WT_CLAUDE_VOICE_ZOOM"] ?? ElevenLabsSource.fileValue("WT_CLAUDE_VOICE_ZOOM")
-        return raw.flatMap(Int.init).map { min(max($0, 0), 5) } ?? 1
+        return raw.flatMap(Int.init).map { min(max($0, 0), 8) } ?? 5
     }
 
     // MARK: - Maximized on the Retina (2026-12-10)

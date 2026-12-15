@@ -863,7 +863,7 @@ question, … să faci direct treaba într-un terminal nou"*.
     is answering* lets the answer finish as text. *"să nu se vadă bara de conversații … zoom-uit la
     o dimensiune standard"*: step 4b `prepareView` presses Claude Desktop's **View** menu by AX —
     `Hide Sidebar` (only when titled so; `Show Sidebar` = already hidden), `Actual Size`, `Zoom In`
-    × `WT_CLAUDE_VOICE_ZOOM` (1). Desk: `POST /test/claude-voice {"silence": true}` · `{"view": true}`.
+    × `WT_CLAUDE_VOICE_ZOOM` (**5 = 158 % since 2026-12-15**; each step ×1.2^0.5). Desk: `POST /test/claude-voice {"silence": true}` · `{"view": true}`.
     Live 2026-12-11: static on → mic 0.75 s after the press (3.1 s in all) → static off; `Stop`
     AXError 0, call over 3 s later.
   - **⏸ The DJI Link button pauses the call** (2026-12-14, Victor: *"doar atunci să funcționeze
