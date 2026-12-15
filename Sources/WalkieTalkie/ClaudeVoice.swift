@@ -449,6 +449,7 @@ final class ClaudeVoice {
         // While muted: is voice mode still on the page (every 2 s; two misses in a row = gone).
         var lookedAt: CFAbsoluteTime = 0
         var misses = 0
+        var hwMuted: Bool? = Self.defaultInputMuted()
         lock.lock(); _callPid = pid; lock.unlock()
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "ro.victorrentea.wispr-relay.claude-voice.watch"))
         timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
@@ -461,6 +462,13 @@ final class ClaudeVoice {
             // trial): asked from this queue, its list came back empty 12 s into a running
             // call and the watch ended it as *Claude Desktop quit*.
             let alive = ProcessClock.isAlive(pid)
+            // **The DJI Link press is the receiver's own mute** (2026-12-15): its edge is the press.
+            let hw = Self.defaultInputMuted()
+            if self.inCall, let want = Self.followHardwareMute(was: hwMuted, now: hw, claudeMuted: self.isMuted) {
+                Log.info("🎙️☎️ the microphone's own mute went \(want ? "on" : "off") (DJI Link) — Claude's microphone follows")
+                self.queue.async { self.toggleMute() }
+            }
+            hwMuted = hw
             let muted = self.isMuted
             var voiceGone = false
             if muted, alive, now - lookedAt >= 2 {
@@ -597,6 +605,39 @@ final class ClaudeVoice {
             Log.info("🎙️☎️ voice labels after the switch: \(labels.joined(separator: " | "))")
         }
         return true
+    }
+
+    /// **His Link press arrives as the receiver's hardware mute, not as F20** (2026-12-15, Victor:
+    /// *"am apăsat butonul de link de pe DJI, dar nu s-a oprit conversația"*): no `DJI Link` line
+    /// in the whole log, while every `gain guard: Wireless Mic Rx is muted` (4 of 4, 12-14 and
+    /// 12-15) fell inside a call, and each call then ended ~30 s later on silence. So an edge of
+    /// the default input's own mute, during a call, is the press: muted → Claude's microphone off
+    /// (the pause), live again → on. Only an edge, and only when Claude's switch is not already
+    /// that way, so a click by hand in between is not fought. Nothing is written to the device.
+    /// The answer: the state Claude's microphone should go to, or nil.
+    static func followHardwareMute(was: Bool?, now: Bool?, claudeMuted: Bool) -> Bool? {
+        guard let was, let now, was != now, now != claudeMuted else { return nil }
+        return now
+    }
+
+    /// The system default input's own mute (master element, then channel 1); nil = no mute control.
+    static func defaultInputMuted() -> Bool? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var device = AudioObjectID(0)
+        var size = UInt32(MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device) == noErr,
+              device != 0 else { return nil }
+        for element in [kAudioObjectPropertyElementMain, 1] {
+            var mute = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute,
+                                                  mScope: kAudioDevicePropertyScopeInput, mElement: element)
+            guard AudioObjectHasProperty(device, &mute) else { continue }
+            var value: UInt32 = 0
+            var vs = UInt32(MemoryLayout<UInt32>.size)
+            if AudioObjectGetPropertyData(device, &mute, 0, nil, &vs, &value) == noErr { return value != 0 }
+        }
+        return nil
     }
 
     /// Voice mode is still on the page: its microphone switch or its end button.

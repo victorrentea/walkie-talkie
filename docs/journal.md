@@ -17984,3 +17984,16 @@ sines at 1320 / 990 Hz, 8 a second, raised-cosine fades, peak -32 dB (mean -45),
 confirmed, and stops at `.micOpened` or the flow's failure. Asked in the same breath: the DJI Link pause
 (2026-12-14 above) — already built; first installed with the 158 % zoom build, still not tried in a live call.
 
+
+## 2026-12-15 — ⏸ His DJI Link press is the receiver's own mute: the pause follows it
+
+Victor, after a live call: *"am apăsat butonul de link de pe DJI, dar nu s-a oprit conversația cu Claude"*.
+The log has **no `DJI Link` line ever** — the `hidutil` remap holds (Volume Up → F20 reads back), yet his
+unit never sends Volume Up. Instead every `🎚️ gain guard: Wireless Mic Rx is muted` (12-14 11:17, 12-15
+17:30, 17:55, 18:10 — 4 of 4) fell inside a "Hey Claude" call, and each call then ended 11–31 s later on
+silence. So the press toggles the receiver's own input mute (CoreAudio `kAudioDevicePropertyMute`, the
+system default input). The call's 4 Hz watch now reads that mute; an edge during the call presses Claude's
+microphone switch the same way (`followHardwareMute`, tests `ClaudeVoiceHardwareMuteTests`): muted → paused
+(Clawd crossed out, no quiet end), live → listening. Nothing is written to the device, so the receiver
+stays muted while paused (Zoom hears nothing either). The F20 path stays for units that send Volume Up.
+Still unmeasured: Claude Desktop's label after the switch (`unmuteLabels`), logged at every press.
