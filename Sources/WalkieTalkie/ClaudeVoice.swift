@@ -84,6 +84,22 @@ final class ClaudeVoice {
         labels.contains { endLabels.contains(normalized($0)) }
     }
 
+    /// **Voice mode's microphone switch** (2026-12-14, the DJI Link button's mute). `Turn off
+    /// microphone` is the one measured (2026-12-09); the label it turns into is not, so its
+    /// likely spellings are here and each press logs the page's voice labels to hold the list
+    /// to what the app says. The label says the state: the button found is the truth even when
+    /// he clicked it by hand in between.
+    enum MicButton: Equatable { case mutes, unmutes }
+    static let muteLabels: Set<String> = ["turn off microphone", "turn off mic", "mute microphone", "mute mic", "mute"]
+    static let unmuteLabels: Set<String> = ["turn on microphone", "turn on mic", "unmute microphone", "unmute mic", "unmute"]
+    static func micButton(labels: [String]) -> MicButton? {
+        for l in labels.map(normalized) {
+            if muteLabels.contains(l) { return .mutes }
+            if unmuteLabels.contains(l) { return .unmutes }
+        }
+        return nil
+    }
+
     /// Worth listing in a report: any label that speaks of voice.
     static func isVoiceish(_ label: String) -> Bool {
         let n = normalized(label)
@@ -124,10 +140,28 @@ final class ClaudeVoice {
         }
 
         var onCall: Bool { micSeenAt != nil && !over }
+        private(set) var wasMuted = false
+        /// After an unmute the microphone gets this much more than `quietEnds` to come back.
+        static let unmuteGrace: Double = 3
 
-        mutating func tick(now: Double, mic: Bool, appRunning: Bool) -> Event? {
+        /// `muted`: he turned Claude's microphone off with the DJI Link button (2026-12-14) —
+        /// a microphone off then is the pause he asked for, not the call's end. `voiceGone`
+        /// (read only while muted): voice mode's own buttons are no longer on the page, so
+        /// the call was ended in Claude Desktop while it was paused.
+        mutating func tick(now: Double, mic: Bool, appRunning: Bool,
+                           muted: Bool = false, voiceGone: Bool = false) -> Event? {
             guard !over else { return nil }
             guard appRunning else { over = true; return .ended("Claude Desktop quit") }
+            if muted, micSeenAt != nil {
+                wasMuted = true
+                quietSince = nil
+                if voiceGone { over = true; return .ended("voice mode closed while its microphone was off") }
+                return nil
+            }
+            if wasMuted {
+                wasMuted = false
+                quietSince = now + Self.unmuteGrace
+            }
             guard micSeenAt != nil else {
                 if mic { micSeenAt = now; return .micOpened(after: now - startedAt) }
                 if now - startedAt >= openWithin {
@@ -139,7 +173,7 @@ final class ClaudeVoice {
             if mic { quietSince = nil; return nil }
             let since = quietSince ?? now
             quietSince = since
-            if now - since >= quietEnds {
+            if since <= now, now - since >= quietEnds {
                 over = true
                 return .ended(String(format: "its microphone has been off for %.1f s", quietEnds))
             }
@@ -155,15 +189,27 @@ final class ClaudeVoice {
     private var _phase = "idle"
     private var _last: [String: Any] = [:]
     private var watchTimer: DispatchSourceTimer?
+    private var _muted = false
+    private var _callPid: pid_t = 0
 
     /// From the flow's start to the call's end. Read from any thread.
     var isBusy: Bool { lock.lock(); defer { lock.unlock() }; return _busy }
+    /// The call is on — its microphone opened (muted or not since).
+    var inCall: Bool { lock.lock(); defer { lock.unlock() }; return _busy && _phase == "call" }
+    /// He paused the call with the DJI Link button: Claude does not hear him.
+    var isMuted: Bool { lock.lock(); defer { lock.unlock() }; return _muted }
+
+    private func setMuted(_ on: Bool) {
+        lock.lock(); let was = _muted; _muted = on; lock.unlock()
+        guard was != on else { return }
+        DispatchQueue.main.async { MicMuteHUD.shared.showClaude(muted: on) }
+    }
     /// Walkie's own sounds stay quiet while this is on.
     static var silencing: Bool { shared.isBusy }
 
     var describe: [String: Any] {
         lock.lock(); defer { lock.unlock() }
-        return ["enabled": Self.enabled, "busy": _busy, "phase": _phase, "last": _last]
+        return ["enabled": Self.enabled, "busy": _busy, "phase": _phase, "muted": _muted, "last": _last]
     }
 
     /// On main: the chip's flash.
@@ -177,6 +223,11 @@ final class ClaudeVoice {
         _busy = on
         lock.unlock()
         guard was != on else { return }
+        if !on {
+            // The call is over: no pause left to show.
+            lock.lock(); let wasMuted = _muted; _muted = false; _callPid = 0; lock.unlock()
+            if wasMuted { DispatchQueue.main.async { MicMuteHUD.shared.clearClaude() } }
+        }
         if on { WakeWord.shared.pause() } else { WakeWord.shared.resume() }
         Log.info(on ? "🎙️☎️ busy — the wake word is paused, Walkie's sounds and dictations wait for the call"
                     : "🎙️☎️ free again — the wake word listens, Walkie dictates")
@@ -395,6 +446,10 @@ final class ClaudeVoice {
         var told = false
         var objects: [AudioObjectID] = []
         var listedAt: CFAbsoluteTime = 0
+        // While muted: is voice mode still on the page (every 2 s; two misses in a row = gone).
+        var lookedAt: CFAbsoluteTime = 0
+        var misses = 0
+        lock.lock(); _callPid = pid; lock.unlock()
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "ro.victorrentea.wispr-relay.claude-voice.watch"))
         timer.schedule(deadline: .now() + 0.25, repeating: 0.25)
         timer.setEventHandler { [weak self] in
@@ -406,7 +461,14 @@ final class ClaudeVoice {
             // trial): asked from this queue, its list came back empty 12 s into a running
             // call and the watch ended it as *Claude Desktop quit*.
             let alive = ProcessClock.isAlive(pid)
-            guard let event = w.tick(now: now, mic: mic, appRunning: alive) else { return }
+            let muted = self.isMuted
+            var voiceGone = false
+            if muted, alive, now - lookedAt >= 2 {
+                lookedAt = now
+                misses = Self.voiceModeOnPage(pid: pid) ? 0 : misses + 1
+                voiceGone = misses >= 2
+            } else if !muted { misses = 0 }
+            guard let event = w.tick(now: now, mic: mic, appRunning: alive, muted: muted, voiceGone: voiceGone) else { return }
             switch event {
             case .micOpened(let after):
                 Log.info(String(format: "🎙️☎️ the call is on — Claude Desktop's microphone opened %.2f s after the press", after))
@@ -488,10 +550,62 @@ final class ClaudeVoice {
         let r = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
         Log.info("🎙️☎️ 🔼 ← — \"\(hit.label)\" pressed (AXError \(r.rawValue)): Claude stops talking, the chat goes on")
         guard r == .success else { flash("☎️ Claude's voice did not stop"); return false }
+        // Voice mode is gone: the quiet ends the call, not the pause's page check.
+        setMuted(false)
         StartChime.stopConnecting()
         VoiceDialog.chime(on: false)
         flash("🤫 Claude's voice stopped — the chat goes on")
         return true
+    }
+
+    // MARK: - DJI Link in a call: Claude stops listening, the call stays (2026-12-14)
+
+    /// **The DJI Link button pauses the call** (2026-12-14, Victor: *"doar atunci să funcționeze
+    /// butonul de link de pe DJI pe post de mut … doar pe Claude Desktop să nu ne asculte … ca să
+    /// pot să port o conversație cu oamenii … să-l pauzez cumva"*). Presses voice mode's own
+    /// microphone switch (`micButton`) — only Claude Desktop goes deaf, the device and every other
+    /// app keep hearing him. The button's label says which way it went; the HUD shows Clawd
+    /// crossed out until the next press. Off main. False when there is no switch to press.
+    @discardableResult
+    func toggleMute() -> Bool {
+        guard inCall else {
+            Log.info("🎙️☎️ DJI Link — no Claude Desktop call is on yet; nothing pressed")
+            return false
+        }
+        lock.lock(); var pid = _callPid; lock.unlock()
+        if pid == 0 { pid = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first?.processIdentifier ?? 0 }
+        guard pid != 0 else { flash("☎️ Claude Desktop is not running"); return false }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let window = Self.mainWindow(of: app) else { flash("☎️ No Claude Desktop window"); return false }
+        guard let hit = Self.find(in: window, matching: { Self.micButton(labels: $0) != nil }),
+              let kind = Self.micButton(labels: Self.labelsOf(hit.element)) else {
+            let labels = Self.labels(in: window, where: Self.isVoiceish)
+            Log.info("🎙️☎️ DJI Link — no microphone switch on Claude Desktop's page; voice labels: \(labels.joined(separator: " | "))")
+            flash("☎️ No microphone switch in Claude's voice mode")
+            return false
+        }
+        let r = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
+        Log.info("🎙️☎️ DJI Link — \"\(hit.label)\" pressed (AXError \(r.rawValue))")
+        guard r == .success else { flash("☎️ Claude's microphone did not switch"); return false }
+        let nowMuted = kind == .mutes
+        setMuted(nowMuted)
+        VoiceDialog.chime(on: !nowMuted)
+        // The label it turned into — the unmeasured half of `unmuteLabels`.
+        queue.asyncAfter(deadline: .now() + 0.6) {
+            let labels = Self.labels(in: Self.mainWindow(of: app) ?? window, where: Self.isVoiceish)
+            Log.info("🎙️☎️ voice labels after the switch: \(labels.joined(separator: " | "))")
+        }
+        return true
+    }
+
+    /// Voice mode is still on the page: its microphone switch or its end button.
+    static func voiceModeOnPage(pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        // No window to read is not proof it is gone.
+        guard let window = mainWindow(of: app) else { return true }
+        return find(in: window, matching: { micButton(labels: $0) != nil || isEndButton(labels: $0) }) != nil
     }
 
     // MARK: - No sidebar, a standard zoom (2026-12-11)
@@ -709,7 +823,7 @@ final class ClaudeVoice {
         return (attr(app, "AXWindows") as? [AXUIElement])?.first
     }
 
-    private static func labelsOf(_ e: AXUIElement) -> [String] {
+    static func labelsOf(_ e: AXUIElement) -> [String] {
         ["AXDescription", "AXTitle", "AXHelp"].compactMap { attr(e, $0) as? String }.filter { !$0.isEmpty }
     }
 

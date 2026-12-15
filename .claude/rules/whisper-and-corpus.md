@@ -866,6 +866,31 @@ question, … să faci direct treaba într-un terminal nou"*.
     × `WT_CLAUDE_VOICE_ZOOM` (1). Desk: `POST /test/claude-voice {"silence": true}` · `{"view": true}`.
     Live 2026-12-11: static on → mic 0.75 s after the press (3.1 s in all) → static off; `Stop`
     AXError 0, call over 3 s later.
+  - **⏸ The DJI Link button pauses the call** (2026-12-14, Victor: *"doar atunci să funcționeze
+    butonul de link de pe DJI pe post de mut … doar pe Claude Desktop să nu ne asculte … să pot să port
+    o conversație cu oamenii … să-l pauzez"*). While `ClaudeVoice.isBusy`, a single Link press goes to
+    `ClaudeVoice.toggleMute()`, **not** the voice panel (`VoiceDialog`); before the call's microphone
+    opened it does nothing. It presses voice mode's **own microphone switch** by AX (`micButton`:
+    `Turn off microphone` measured 2026-12-09; the label it turns into is **not measured** —
+    `unmuteLabels` guesses `Turn on microphone` / `Unmute …`; every switch logs `voice labels after the
+    switch:` to hold the list to the app). Only Claude Desktop goes deaf: the device, Zoom and the room's
+    transcription keep hearing him (Link ×2 is still the device's mute, `MicMute`). The label found says
+    the state, so a click by hand in between is not fought. `chat-voice-off/on.wav`.
+    **The sign is a quiet pill in the Retina's bottom-left corner** (`MicMuteHUD.showClaude`; same day,
+    Victor: *"să nu stea prea vizibilă … în stânga jos ca celelalte overlay-uri de Victor Mac …
+    persistentă … fără buton de dismiss"* — the first build used the 200 pt centred mute square):
+    34 pt tall, dark glass at 0.8, flush to the corner (Victor Mac' `BottomLeftBanner` placement, about
+    half its height), Clawd crossed out (`clawd(crossed:)` — Victor Effects' ⌘⌃Q geometry drawn here,
+    a red slash with a dark rim) + `Claude is not listening`. No button, click-through, out of screen
+    shares; gone when unpaused or when the call ends. Victor Mac's own pills can land on it for their
+    few seconds — the two apps do not coordinate.
+    **The watch knows the pause** (`CallWatch.tick(muted:voiceGone:)`): a microphone off while muted
+    never ends the call; every 2 s it checks voice mode is still on the page (`voiceModeOnPage`: the
+    switch or an end button), two misses = `voice mode closed while its microphone was off`; after an
+    unmute the microphone gets `unmuteGrace` 3 s + `quietEnds`. 🔼 ← (`silence`) clears the pause.
+    Desk: `POST /test/claude-voice {"mute": true}` (= the Link press in a call) · `{"hud": true|false,
+    "png": path}` (the pill alone, no call). **Not yet seen live:** the unmute label, and whether Claude
+    Desktop's input stops at all when muted.
   - **A `.candidate` opens nothing while it is on** — an app switch and a call cannot be taken back
     like a silent sentence; only `.wake` (confirmed, or unconfirmed with no candidate) starts it, and
     only when a sentence could start (`wakeOpenBusy`, `startBlocker`) and no call is on. Outcome

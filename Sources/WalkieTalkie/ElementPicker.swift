@@ -883,6 +883,21 @@ final class ElementPicker {
                 if body["silence"] as? Bool == true {
                     self?.respond(conn, 200, ["ok": ClaudeVoice.shared.silence(), "state": ClaudeVoice.shared.describe]); return
                 }
+                // `{"mute": true}` = the DJI Link button during the call (2026-12-14, `ClaudeVoice.toggleMute`).
+                if body["mute"] as? Bool == true {
+                    self?.respond(conn, 200, ["ok": ClaudeVoice.shared.toggleMute(), "state": ClaudeVoice.shared.describe]); return
+                }
+                // `{"hud": true|false, "png": path}` = the paused call's bottom-left pill alone,
+                // no call (true: up; false: gone).
+                if body.keys.contains("hud") {
+                    var out: [String: Any] = ["ok": true]
+                    DispatchQueue.main.sync {
+                        if let on = body["hud"] as? Bool { MicMuteHUD.shared.showClaude(muted: on) } else { MicMuteHUD.shared.clearClaude() }
+                        if let png = body["png"] as? String { out["png"] = MicMuteHUD.shared.writeClaudePNG(png) }
+                        out["hud"] = MicMuteHUD.shared.describe
+                    }
+                    self?.respond(conn, 200, out); return
+                }
                 if body["view"] as? Bool == true {
                     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: ClaudeVoice.bundleID).first else {
                         self?.respond(conn, 409, ["ok": false, "error": "Claude Desktop is not running"]); return

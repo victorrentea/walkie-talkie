@@ -75,6 +75,48 @@ final class ClaudeVoiceTests: XCTestCase {
         XCTAssertNotNil(w.tick(now: 9, mic: false, appRunning: true))
     }
 
+    // MARK: - 2026-12-14: the DJI Link button pauses the call
+
+    func testTheMicrophoneSwitchSaysWhichWayItGoes() {
+        XCTAssertEqual(ClaudeVoice.micButton(labels: ["Turn off microphone"]), .mutes)
+        XCTAssertEqual(ClaudeVoice.micButton(labels: ["", "turn ON  microphone"]), .unmutes)
+        XCTAssertEqual(ClaudeVoice.micButton(labels: ["Unmute"]), .unmutes)
+        XCTAssertNil(ClaudeVoice.micButton(labels: ["Stop"]))
+        XCTAssertNil(ClaudeVoice.micButton(labels: ["Use voice mode"]))
+        XCTAssertTrue(ClaudeVoice.muteLabels.isDisjoint(with: ClaudeVoice.unmuteLabels))
+        XCTAssertTrue(ClaudeVoice.muteLabels.isDisjoint(with: ClaudeVoice.endLabels))
+    }
+
+    func testAMutedMicrophoneDoesNotEndTheCall() {
+        var w = ClaudeVoice.CallWatch(startedAt: 0, quietEnds: 2)
+        _ = w.tick(now: 1, mic: true, appRunning: true)
+        for t in stride(from: 2.0, through: 120, by: 0.25) {
+            XCTAssertNil(w.tick(now: t, mic: false, appRunning: true, muted: true), "\(t)")
+        }
+        XCTAssertTrue(w.onCall)
+    }
+
+    func testUnmutedTheMicrophoneHasAGraceToComeBack() {
+        var w = ClaudeVoice.CallWatch(startedAt: 0, quietEnds: 2)
+        _ = w.tick(now: 1, mic: true, appRunning: true)
+        XCTAssertNil(w.tick(now: 10, mic: false, appRunning: true, muted: true))
+        XCTAssertNil(w.tick(now: 20, mic: false, appRunning: true))
+        XCTAssertNil(w.tick(now: 24.9, mic: false, appRunning: true), "grace + quietEnds not yet out")
+        XCTAssertNil(w.tick(now: 25.5, mic: true, appRunning: true), "it came back")
+        XCTAssertNil(w.tick(now: 26, mic: false, appRunning: true))
+        XCTAssertNotNil(w.tick(now: 28, mic: false, appRunning: true), "the ordinary quiet again")
+    }
+
+    func testVoiceModeClosedWhilePausedEndsTheCall() {
+        var w = ClaudeVoice.CallWatch(startedAt: 0)
+        _ = w.tick(now: 1, mic: true, appRunning: true)
+        XCTAssertNil(w.tick(now: 5, mic: false, appRunning: true, muted: true))
+        guard case .ended(let why)? = w.tick(now: 9, mic: false, appRunning: true, muted: true, voiceGone: true)
+        else { return XCTFail() }
+        XCTAssertTrue(why.contains("closed"))
+        XCTAssertEqual(ClaudeVoice.CallWatch(startedAt: 0).onCall, false)
+    }
+
     func testClaudeDesktopQuittingEndsItAtOnce() {
         var w = ClaudeVoice.CallWatch(startedAt: 0)
         _ = w.tick(now: 1, mic: true, appRunning: true)

@@ -2905,8 +2905,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.info("🔽 ← — nothing left to cancel")
             }
         }
-        // The DJI transmitter's Link button (2026-11-13): this app's voice panel, on / off.
-        hotkeys.onDjiButton = { VoiceDialog.shared.toggle() }
+        // The DJI transmitter's Link button (2026-11-13): this app's voice panel, on / off —
+        // **and in a "Hey Claude" call, Claude's microphone off / on** (2026-12-14,
+        // `ClaudeVoice.toggleMute`): the call stays, Claude stops hearing the room.
+        hotkeys.onDjiButton = {
+            if ClaudeVoice.shared.isBusy {
+                ClaudeVoice.shared.toggleMute()
+            } else {
+                VoiceDialog.shared.toggle()
+            }
+        }
         // Link ×2 (2026-11-15): the microphone muted / live again, whatever
         // is or is not open.
         hotkeys.onDjiDouble = { [weak self] in

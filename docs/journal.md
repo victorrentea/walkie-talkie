@@ -17944,3 +17944,26 @@ prompt in the turn, each labelled by a Haiku `claude -p`) were too much text. `T
 turn's single float, `💰 $x · <model> in <folder> — <task>`, which is alone and so waits for the pointer to move
 (2026-12-10). Each request's share is still logged, and `/test/turn-cost` still answers `requests`; `RequestLabel`
 and its Haiku call are gone.
+
+## 2026-12-14 — ⏸ The DJI Link button pauses a "Hey Claude" call
+
+Victor (dictated): *"vreau ca doar atunci să funcționeze butonul de link de pe DJI pe post de mut … doar pe
+Claude Desktop să nu ne asculte când apăs butonul de link și să-mi apară … iconița de Claude … în locul
+microfonului, dar tăiat … ca să pot să port o conversație cu oamenii și să pot să ies din modul voice to voice
+fără să-l opresc de tot, să-l pauzez"*.
+
+- **Link, single press, while `ClaudeVoice.isBusy`** → `toggleMute()`: voice mode's own microphone switch
+  pressed by AX (`Turn off microphone`, measured 2026-12-09). Outside a call Link is the voice panel, as
+  before; Link ×2 is still the device's mute. Chosen over `MicMute` (the device): he asked for Claude
+  Desktop alone to stop hearing — Zoom and the room's transcription keep him.
+- **The sign** (`MicMuteHUD.showClaude`): Clawd, drawn from Victor Effects' ⌘⌃Q geometry, with a red slash,
+  `Claude is not listening`. First in the 200 pt centred mute square; the same evening, Victor: *"să nu stea
+  prea vizibilă … overlay în stânga jos ca celelalte overlay-uri de Victor Mac … fără buton de dismiss"* — now
+  a 34 pt pill flush to the Retina's bottom-left corner, glass at 0.8, up while paused, gone at the unpause
+  or the call's end.
+- **The watch** used to end the call after 2 s of no input — a pause would have ended it. `CallWatch.tick`
+  takes `muted` (no quiet end) and `voiceGone` (voice mode's buttons gone from the page, two looks 2 s
+  apart = ended while paused); an unmute gets 3 s more for the microphone to come back. Tests in
+  `ClaudeVoiceTests`.
+- Not tried in a live call (each saves a chat): the unmute label is guessed (`unmuteLabels`) and logged at
+  every switch. The HUD was rendered on the installed build (`/test/claude-voice {"hud": …, "png"}`).
