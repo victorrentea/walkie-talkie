@@ -595,7 +595,20 @@ yields to `--label`).
   message).** Anchored = bare text, no blur, no rounded rect, no shadow, alpha 0.80, trailing the
   cursor. Panel = top-left of the current screen, blur, ✕ on hover, **not on screen until the hand reaches the atom** (below), entered by a
   prompt and **by nothing else since 2026-09-02**. → journal: *Two shapes: the chip and the panel*
-- **The prompt at rest is an atom in the corner; the dialog comes only under the hand** (2026-11-06,
+- **⚠️ No atom and no hover reveal: the dust wheel under the pointer is the held prompt; the dialog only with
+  `Prompt Preview` ticked** (2026-12-16, Victor: *"the loading wheel with dust in the corner should appear right
+  under the mouse … that means that the hovering it should no longer show the prompt preview window. That
+  should be under a checkbox, which if checked displays it in the corner, faded a bit. And then the spinning
+  wheel once done, it's gonna have this square around it moving to wherever that window goes"*). **Supersedes
+  the atom bullet below.** `RelayWindow.showsPreview` (defaults `promptPreview`, off; `WT_PROMPT_PREVIEW=0|1`
+  for a run; menu tick `Prompt Preview` under Autosend): off → the panel stays at alpha 0, click-through, and
+  `promptZone` is empty, so no reach reveals it or pauses Autosend (the spawn's held dialog too); on → it rests
+  at `previewRestAlpha` 0.75 and is solid under the hand as before. `syncPromptAtom` never shows the atom; it
+  holds the wheel (`CornerTunnel.hold`) for as long as a prompt is owned, a hand on the dialog included.
+  **The send's outline and the halo's dock leave from `restingFrame`**: the wheel's square
+  (`CornerTunnel.wheelFrame`), else the faded preview, else a wheel-sized square on the pointer.
+  `GET /test/state.prompt.preview`. The `prompt-atom` shot is gone; `PromptAtom` stays in the file.
+- **~~The prompt at rest is an atom in the corner; the dialog comes only under the hand~~** (2026-11-06,
   Victor: *"în loc de panoul acela din stânga sus semitransparent care mai mult îmi obscurează privirea,
   vreau să pui în loc o animație … elipse … suprapuse, albastru și albastru și roz … dacă dau cu mouse-ul
   pe el apare abia atunci … dialogul acela opac … el stă acolo atâta cât ar fi stat … dialogul"*).

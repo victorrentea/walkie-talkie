@@ -1412,6 +1412,27 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// How opaque the whole prompt panel is, with no hand on it: not at all, the
     /// atom stands in for it (2026-11-06, `PromptAtom`). 0.30 until then.
     private static let panelRestAlpha: CGFloat = 0
+
+    /// **No hover reveal: the dialog shows only with `Prompt Preview` ticked**
+    /// (2026-12-16, Victor: *"the loading wheel with dust … should appear right under
+    /// the mouse … that means that the hovering it should no longer show the prompt
+    /// preview window. That should be under a checkbox, which if checked displays it
+    /// in the corner, faded a bit"*). Unticked (the default) the corner stays empty
+    /// for the whole hold — no atom, no dialog under the hand; ticked, the dialog
+    /// rests there at `previewRestAlpha` and is solid under the hand, as before.
+    /// `WT_PROMPT_PREVIEW=0|1` wins for a run.
+    static let previewKey = "promptPreview"
+    static var showsPreview: Bool {
+        get {
+            if let forced = ProcessInfo.processInfo.environment["WT_PROMPT_PREVIEW"] { return forced == "1" }
+            return UserDefaults.standard.bool(forKey: previewKey)
+        }
+        set { UserDefaults.standard.set(newValue, forKey: previewKey) }
+    }
+    /// The ticked preview's opacity with no hand on it — *"faded a bit"*.
+    static let previewRestAlpha: CGFloat = 0.75
+    /// The rest opacity in force for this prompt.
+    private static var restAlpha: CGFloat { showsPreview ? previewRestAlpha : panelRestAlpha }
     /// The panel coming up under the pointer, and going back.
     private static let panelHandFade: TimeInterval = 0.12
 
@@ -5780,10 +5801,10 @@ private let heardLabel = NSTextField(labelWithString: "")
         promptPointerMoved = false
         // Out in one frame, not faded: the chip it was would otherwise cross the
         // screen as a ghost on the panel's slide in.
-        panelOpacityShown = Self.panelRestAlpha
+        panelOpacityShown = Self.restAlpha
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0
-            panel.animator().alphaValue = Self.panelRestAlpha
+            panel.animator().alphaValue = Self.restAlpha
         }
         applyTitleText()         // the first line names the recipient (`panelRecipient`)
         layoutContent(animated: true)
@@ -5864,8 +5885,10 @@ private let heardLabel = NSTextField(labelWithString: "")
     }
 
     /// `PromptAtom.zone`, for the state the prompt is in.
+    /// The panel itself with the preview ticked; nothing without it (2026-12-16) —
+    /// the corner is empty air then, and no reach for it holds the clock.
     private var promptZone: NSRect {
-        PromptAtom.zone(atom: promptAtomHome, panel: panel.frame, revealed: panelRevealed)
+        Self.showsPreview ? panel.frame : .zero
     }
     private var panelRevealed: Bool { panelOpacityShown == 1 }
 
@@ -5877,7 +5900,7 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// dialog answers its own question: it is inactive, and its pointer rule is its own.
     private var panelOpacity: CGFloat {
         let handOn = editingPrompt || (spawnPanelHeld ? pointerReadsSpawnPanel : pointerReachedPanel())
-        return handOn ? 1 : Self.panelRestAlpha
+        return handOn ? 1 : Self.restAlpha
     }
 
     /// The last target, because this runs on every pointer move and a write would
@@ -5915,12 +5938,11 @@ private let heardLabel = NSTextField(labelWithString: "")
         guard !Self.shooting else { return }
         let owned = sentPrompt != nil || spawnPanelHeld
         let resting = owned && !panelRevealed
-        if resting, cornerTunnel?.hold(true, atom: promptAtomHome) != true {
-            promptAtom.show(at: promptAtomHome, level: panel.level, sharing: panel.sharingType)
-        } else {
-            promptAtom.hide()
-            if !resting { cornerTunnel?.hold(false, atom: promptAtomHome) }
-        }
+        // **The wheel under the pointer stands for the held prompt; the corner holds
+        // no atom** (2026-12-16): the wheel is not where the dialog is, so a hand on
+        // the dialog no longer takes it down either.
+        promptAtom.hide()
+        cornerTunnel?.hold(owned, atom: promptAtomHome)
         if !owned { cornerTunnel?.release() }
         if !spawnPanelHeld, !spawnPanelFading { panel.ignoresMouseEvents = sentPrompt != nil && resting }
     }
@@ -6143,7 +6165,9 @@ private let heardLabel = NSTextField(labelWithString: "")
         // frame it was just read at. `releaseHeld` flies it to the terminal the
         // words were sent to. A cancel leaves nothing behind to fly.
         // At rest the flight leaves the atom: the dialog's rectangle is empty air.
-        promptFarewell = send ? (panelRevealed ? panel.frame : promptAtomHome) : nil
+        // **…the wheel's square since 2026-12-16** (Victor: *"the spinning wheel once done, it's
+        // gonna have this square around it moving to wherever that window goes"*).
+        promptFarewell = send ? (panelRevealed ? panel.frame : restingFrame) : nil
         // **Held for every send that has a flight to make, not only a spawn**
         // (Victor, 2026-09-07: *"când pleacă mesajul din dialog către terminal
         // existent, la fel … abia atunci începe să facă fade dialogul"*). The
@@ -6558,7 +6582,8 @@ private let heardLabel = NSTextField(labelWithString: "")
         var out: [String: Any] = ["held": true, "verb": sendVerb, "text": promptWords ?? prompt,
                                   "buttons": promptButtons, "editing": editingPrompt,
                                   "paused": promptHoverPaused,
-                                  "opacity": panelOpacityShown ?? Self.panelRestAlpha,
+                                  "opacity": panelOpacityShown ?? Self.restAlpha,
+                                  "preview": Self.showsPreview,
                                   "atom": promptAtom.frame != nil,
                                   "cornerTunnel": cornerTunnel?.report ?? NSNull(),
                                   "clickThrough": panel.ignoresMouseEvents]
@@ -6603,7 +6628,17 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// the effect would be the very thing over his page that the atom replaced.
     var sentPromptFrame: NSRect? {
         guard sentPrompt != nil, panel.isVisible else { return nil }
-        return panelRevealed ? laidOutFrame : promptAtomHome
+        return panelRevealed ? laidOutFrame : restingFrame
+    }
+
+    /// Where the held prompt stands when no hand is on it (2026-12-16): the wheel
+    /// under the pointer, else the faded preview, else a wheel-sized square on the
+    /// pointer — never the empty corner.
+    private var restingFrame: NSRect {
+        if let wheel = cornerTunnel?.wheelFrame { return wheel }
+        if Self.showsPreview { return laidOutFrame }
+        let m = NSEvent.mouseLocation
+        return CornerTunnel.frame(onAtom: NSRect(x: m.x, y: m.y, width: 0, height: 0))
     }
 }
 

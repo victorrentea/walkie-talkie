@@ -657,17 +657,9 @@ enum OverlayStates {
             },
 
             // ---- the panel: the held prompt --------------------------------
-            Shot(slug: "prompt-atom", group: "The held prompt", title: "The prompt at rest: an atom in the corner",
-                 when: "From the moment the words are ready until they have gone, with no hand on it (2026-11-06).",
-                 note: "Three tilted rings, two blue and one pink, each with a comet running along its ellipse, 170 pt in the corner the panel used to rest in, and nothing over the page: it ignores the mouse, and so does the dialog until the hand comes. Moving the pointer onto it brings the solid dialog, which stays until the pointer leaves it; under Autosend that also stops the clock. It stays up exactly as long as the dialog would have, including the hold after the send, and the send's outline leaves from it. This is one frame of an animation.",
-                 shape: "atom", alpha: 1.0) { o in
-                o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
-                o.showSentPrompt(transcript, hold: 6, words: transcript, heard: heard)
-            },
-
             Shot(slug: "prompt", group: "The held prompt", title: "The held prompt",
-                 when: "The pointer reached the atom, in the seconds between the model answering and the words reaching the agent.",
-                 note: "The one thing he must actually read: what the model heard, while Cancel can still stop it. The panel takes only the width the text needs, up to a third of the screen — a four-word dictation in a half-screen window is empty space parked over his work. The last two lines name the microphone that heard it and the engine that wrote it (2026-10-06) — what this sentence actually went through, so a local fallback or ⌘⌃X says so. The panel is not on screen at all until the hand reaches the atom (2026-11-06; at 30 % for a day before that).",
+                 when: "With Prompt Preview ticked, in the seconds between the model answering and the words reaching the agent: in the corner at 75 %, solid under the hand (2026-12-16).",
+                 note: "The one thing he must actually read: what the model heard, while Cancel can still stop it. The panel takes only the width the text needs, up to a third of the screen — a four-word dictation in a half-screen window is empty space parked over his work. The last two lines name the microphone that heard it and the engine that wrote it (2026-10-06) — what this sentence actually went through, so a local fallback or ⌘⌃X says so. Unticked (the default since 2026-12-16) the panel is never on screen: the dust wheel under the pointer stands for the prompt until it is sent, and the send's outline leaves from the wheel.",
                  shape: "panel", alpha: 1.0) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.showSentPrompt(transcript, hold: 6, words: transcript, heard: heard)

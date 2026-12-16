@@ -64,6 +64,16 @@ final class CornerTunnel {
         current?.redress()
     }
     static var off: Bool { dress == .atom }
+    /// **The wheel opens under the pointer, not in the corner** (2026-12-16, Victor:
+    /// *"the loading wheel with dust in the corner should appear right under the mouse,
+    /// exactly centered on the mouse, and the dust should actually literally start from
+    /// right under the mouse, fading quickly in and then rotating … so it doesn't
+    /// distract me by showing the spinning wheel in the corner"*). Centred where the
+    /// pointer was when the words started being transcribed, and it stays there — it
+    /// does not follow. `WT_WHEEL_AT_POINTER=0` puts it back in the corner for a run.
+    static var atPointer: Bool { ProcessInfo.processInfo.environment["WT_WHEEL_AT_POINTER"] != "0" }
+    /// The quick fade the wheel opens with, out of the pointer.
+    static let fadeIn: TimeInterval = 0.15
     /// The picture's square. The tunnel's ring is ~0.66 of it — the atom's rings are
     /// 0.88 of 170 pt, so 230 pt puts the two the same size.
     static let side: CGFloat = 230
@@ -98,6 +108,9 @@ final class CornerTunnel {
     private var home: NSRect?
     /// Bumped by every show and hide, so a late fade orders nothing out.
     private var turn = 0
+
+    /// The wheel's square while it turns — where the send's outline leaves from.
+    var wheelFrame: NSRect? { up && panel?.isVisible == true ? panel?.frame : nil }
 
     /// For `GET /test/state`.
     var report: [String: Any] {
@@ -223,8 +236,11 @@ final class CornerTunnel {
             let seconds = Double(samples.count) / 16000
             speed = Self.speed(takeSeconds: seconds, predicted: DecodeRate.predict(audio: seconds))
             takeFrom = CFAbsoluteTimeGetCurrent()
-            // Where the prompt will stand: the pointer's screen, as `showSentPrompt` picks it.
-            if let screen = RelayWindow.screenUnderMouse() ?? NSScreen.main {
+            if Self.atPointer {
+                let m = NSEvent.mouseLocation
+                home = NSRect(x: m.x, y: m.y, width: 0, height: 0)
+            } else if let screen = RelayWindow.screenUnderMouse() ?? NSScreen.main {
+                // Where the prompt will stand: the pointer's screen, as `showSentPrompt` picks it.
                 home = PromptAtom.home(in: screen.visibleFrame)
             }
             Log.info(String(format: "🌀 the corner tunnel: %.1f s of his voice, backwards at %.1f×", seconds, speed))
@@ -246,7 +262,7 @@ final class CornerTunnel {
                 return false
             }
             claimed = true
-            home = atom
+            if !Self.atPointer || home == nil { home = atom }
         }
         if holding != on { holding = on; sync() }
         return on
@@ -431,7 +447,14 @@ final class CornerTunnel {
         let fresh = !p.isVisible
         if fresh, built == .dust {
             pathTimer?.invalidate(); pathTimer = nil
-            p.alphaValue = 1
+            // Out of the pointer, fading quickly in (2026-12-16).
+            p.alphaValue = Self.atPointer ? 0 : 1
+            if Self.atPointer {
+                NSAnimationContext.runAnimationGroup { ctx in
+                    ctx.duration = Self.fadeIn
+                    p.animator().alphaValue = 1
+                }
+            }
         } else {
             if !p.isVisible { p.alphaValue = 0 }
             NSAnimationContext.runAnimationGroup { ctx in

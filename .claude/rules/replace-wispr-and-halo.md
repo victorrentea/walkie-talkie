@@ -914,6 +914,15 @@ fade out foarte repede, după ce dictarea s-a injectat cu succes. În timp cât 
   quiet settle had turned the frame off, and `setActive(false)` answers `onCaret(nil)` — no `pinAt`,
   `armed` false, the pin gone with the wave though `setDelivering` was on. The frame now stays active
   through the settle with `outlines = false`: it reads the caret every 0.2 s and draws no red line.
+- **⚠️ The wheel is under the pointer, not in the corner** (2026-12-16, Victor: *"the loading wheel with dust
+  in the corner should appear right under the mouse, exactly centered on the mouse, and the dust should
+  actually literally start from right under the mouse, fading quickly in and then rotating … so it doesn't
+  distract me by showing the spinning wheel in the corner"*). `CornerTunnel.atPointer` (`WT_WHEEL_AT_POINTER=0`
+  for the corner, one run): `settle(true)` centres `home` on `NSEvent.mouseLocation` at that moment and the
+  wheel stays there (it does not follow); `hold` keeps it (it moved it to the atom's corner until then). A
+  fresh dust wheel still opens out of its centre — the pointer — and now fades in over `fadeIn` 0.15 s. The
+  class keeps its name. Its square is where the send's outline leaves (`wheelFrame`, `overlay-chip.md`).
+  Not yet seen on his screen when written.
 - **The corner has three dresses; Dust is the default** (2026-11-13, Victor: *"I wanted to go back
   to the Atom. Or also maybe try the dust effect that moves like a loading icon, not perfectly
   regular … moving on a circle … within the area of the current reverse tunnel effect"*).
