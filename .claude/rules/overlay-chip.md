@@ -120,7 +120,11 @@ yields to `--label`).
   [Terminal] petclinic@main              ← the destination, last since 2026-10-26
   ```
 
-  **The quoted row is the exception to `×N`** (2026-09-14): it used to collapse to `×2` four
+  **The quoted row is `“ ×N`, the count alone, since 2026-12-16** (Victor: *"nu vreau să-mi arăți …
+  textul efectiv copiat în tooltip de acum înainte, ci doar câte citate s-au copiat"*) — highlights,
+  copies (Copy icon) and typed lines alike; the receipt for *which one* is the flight of its pixels
+  into the glyph (`screenshots-and-selection.md`, *The highlight flies into the `“`*). **Supersedes
+  the bullet below.** ~~**The quoted row is the exception to `×N`**~~ (2026-09-14): it used to collapse to `×2` four
   seconds after the newest highlight, so the chip would not carry a line of somebody else's code
   beside the cursor for the rest of the sentence. Victor weighed that against what it took away —
   *"ultimul citat selectat, textul selectat trebuie întotdeauna arătat … în fața lui va apărea ori

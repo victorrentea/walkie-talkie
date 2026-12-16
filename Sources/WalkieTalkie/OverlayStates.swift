@@ -352,8 +352,8 @@ enum OverlayStates {
             },
 
             Shot(slug: "listening-selection", group: "Dictating", title: "Dictating, carrying a highlight",
-                 when: "He had text selected when he started talking, or took a shot with a selection — for the four seconds after it lands.",
-                 note: "The quotation mark and the highlight on one line, truncated. It rides along as a receipt only — the panel at the end shows it quoted in full, and widening the chip mid-sentence would throw a half-screen window over the thing he is reading. Four seconds later it is the row below.",
+                 when: "He had text selected when he started talking, or highlighted something while he spoke.",
+                 note: "The quotation mark and the count, nothing else (2026-12-16, Victor: *\"nu vreau să-mi arăți … textul efectiv copiat în tooltip … ci doar câte citate s-au copiat\"*). The receipt is the flight: the highlight's piece of the screen shrinks into the `“` as it is caught (`SelectionFlight`) — a transition, so not on this page. The panel at the end shows every quote in full.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
@@ -374,7 +374,7 @@ enum OverlayStates {
 
             Shot(slug: "listening-typed", group: "Dictating", title: "A typed line: the keyboard, not a quote",
                  when: "After 🔽 ↓ while a prompt records, once the typing box sends its line.",
-                 note: "2026-10-29, Victor: *\"when I type something, there shouldn't be a quote at the beginning of that line, but the keyboard emoji … Keep the quote only when I select text\"*. A copy wears the Copy icon in the same column (`listening-change-pulse`).",
+                 note: "2026-10-29, Victor: *\"when I type something, there shouldn't be a quote at the beginning of that line, but the keyboard emoji … Keep the quote only when I select text\"*. A copy wears the Copy icon in the same column (`listening-change-pulse`). The count only, like every quote since 2026-12-16.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
@@ -382,9 +382,9 @@ enum OverlayStates {
                 o.setSelection(RelayWindow.typedLead + "use BigDecimal, not double", count: 1)
             },
 
-            Shot(slug: "listening-selection-multi", group: "Dictating", title: "A highlight, four seconds later",
-                 when: "Every highlight ends here — the words have had their seconds and the row is the running count alone. Three of them, here.",
-                 note: "`×3` and nothing else. A highlight is read once, at the moment it is caught; from then on the only open question is whether any of them fell out, and a line of somebody else's code beside the cursor for the rest of a two-minute sentence is the widest row on the chip restating something already checked. `×1` is written out too — the number is all that is left, so an empty row would read as a highlight that got lost.",
+            Shot(slug: "listening-selection-multi", group: "Dictating", title: "Three highlights",
+                 when: "Three highlights caught in one sentence.",
+                 note: "`×3`. `×1` is written out too — the number is all the row says, so an empty row would read as a highlight that got lost.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
@@ -395,7 +395,7 @@ enum OverlayStates {
 
             Shot(slug: "listening-selection-caught", group: "Dictating", title: "The shutter caught a highlight",
                  when: "For a beat after every side-button press that reads a new selection — including one in a Chrome page, which is where it used to read nothing at all.",
-                 note: "His own words back, on a row that was not there a moment ago — deliberately not a flash, since a flash is a panel and a shutter press must not throw one over the work he is photographing. It said `selecting` in front of them until 2026-09-09, when Victor had the verb removed: the row appearing is the receipt. It collapses to `×N` after four seconds, and it truncates at 34 characters.",
+                 note: "The count goes up and the row blinks; the highlight's pixels fly into the `“` from where it is on screen (the app's own bounds, else the drag that made it, else the pointer). His words are no longer on the row (2026-12-16) — the flight shows what was taken.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)

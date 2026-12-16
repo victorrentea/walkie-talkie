@@ -13055,6 +13055,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.overlay.setSelection(text, count: total)
         }
+        flySelectionIntoChip()
+    }
+
+    /// **The highlight's piece of the screen shrinks into the `“`** (2026-12-16,
+    /// `SelectionFlight`). Read where it is now, off main (one AX call, 0.3 s
+    /// ceiling); measure it on main, behind the `setSelection` just queued, so
+    /// the row is laid out; take its pixels off main; fly on main. No chip, no
+    /// flight; none while a film runs (*no other effect is drawn*).
+    private func flySelectionIntoChip() {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self else { return }
+            let ax = SelectionCapture.selectionBounds()
+            let drag = self.hotkeys.recentSelectionArea(within: SelectionFlight.dragWindow)
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.film == nil, self.overlay.selectionLanding != nil else { return }
+                let screens = NSScreen.screens.map(\.frame)
+                let primary = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
+                    ?? NSScreen.screens.first?.frame.height ?? 0
+                guard let box = SelectionFlight.source(ax: ax, drag: drag, pointer: NSEvent.mouseLocation,
+                                                       screens: screens, primaryHeight: primary),
+                      let (display, local) = SelectionFlight.display(for: box) else { return }
+                let from = ax != nil ? "its own bounds" : drag != nil ? "the drag" : "the pointer"
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    let picture = SelectionFlight.grab(display, local)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, self.film == nil, let target = self.overlay.selectionLanding else { return }
+                        Log.info("“ the highlight flies into the chip from \(from) — \(Int(box.width))×\(Int(box.height)) pt")
+                        CaptureFlash.flyIntoChip(picture, from: box, to: target)
+                    }
+                }
+            }
+        }
     }
 
     /// **One clock, two renderings** — and the arithmetic is done once, which is
@@ -13313,6 +13345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.async { [weak self] in
             self?.overlay.setSelection(RelayWindow.copiedLead + shown, count: total)
         }
+        flySelectionIntoChip()
     }
 
     /// The tail of `fileArea`, for an image off the pasteboard: a numbered

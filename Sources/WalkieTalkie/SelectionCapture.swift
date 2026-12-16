@@ -61,6 +61,33 @@ enum SelectionCapture {
         readViaAccessibility(timeout: 0.5)
     }
 
+    /// **Where the highlight is drawn, in global Quartz points (top-left origin)**
+    /// (2026-12-16) — the box the selection's flight into the chip leaves from.
+    /// `AXSelectedTextRange` handed back to `AXBoundsForRange`; nil wherever the
+    /// app does not answer (Chrome pages, IntelliJ's editor, an empty range).
+    static func selectionBounds() -> CGRect? {
+        let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.3)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let element = focused else { return nil }
+        let field = element as! AXUIElement
+        AXUIElementSetMessagingTimeout(field, 0.3)
+        var range: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &range) == .success,
+              let range, CFGetTypeID(range) == AXValueGetTypeID() else { return nil }
+        var cfRange = CFRange()
+        guard AXValueGetValue(range as! AXValue, .cfRange, &cfRange), cfRange.length > 0 else { return nil }
+        var bounds: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(field, kAXBoundsForRangeParameterizedAttribute as CFString,
+                                                         range, &bounds) == .success,
+              let bounds, CFGetTypeID(bounds) == AXValueGetTypeID() else { return nil }
+        var rect = CGRect.zero
+        guard AXValueGetValue(bounds as! AXValue, .cgRect, &rect),
+              rect.width >= 2, rect.height >= 2 else { return nil }
+        return rect
+    }
+
     static func frontmostAppName() -> String? {
         NSWorkspace.shared.frontmostApplication?.localizedName
     }

@@ -1713,6 +1713,18 @@ private let heardLabel = NSTextField(labelWithString: "")
         return panel.frame
     }
 
+    /// **Where a caught highlight flies into** (`SelectionFlight`, 2026-12-16):
+    /// the quote row's glyph (`“`, the Copy icon, ⌨️), the chip when that row is
+    /// not up, nil when no chip is on screen.
+    var selectionLanding: CGRect? {
+        guard panel.isVisible, panel.alphaValue > 0.05, !veiled else { return nil }
+        let glyph: NSView = selectionCopyGlyph.isHidden ? selectionGlyph : selectionCopyGlyph
+        if !selectionRow.isHidden, glyph.window === panel {
+            return panel.convertToScreen(glyph.convert(glyph.bounds, to: nil))
+        }
+        return panel.frame
+    }
+
     /// **The chip is pinned to the pointer on every event, full stop.**
     ///
     /// It had a second state until 2026-09-07 — *settled*: 0.25s of stillness
@@ -2094,7 +2106,12 @@ private let heardLabel = NSTextField(labelWithString: "")
             // a different way. The space is in the head, not the join:
             // `applySelectionText` concatenates the two and an empty head must
             // not indent the quote.
-            selectionHead = selectionCount > 1 ? "×\(selectionCount - 1) + " : ""
+            // **The count alone since 2026-12-16** (Victor: *"nu vreau să-mi arăți
+            // … textul efectiv copiat în tooltip de acum înainte, ci doar câte
+            // citate s-au copiat"*) — the picture of the highlight flying into the
+            // `“` (`SelectionFlight`) is what says *this one was caught* now, so
+            // the words, kept beside the cursor since 2026-09-14, go.
+            selectionHead = "×\(selectionCount)"
             let lead = Self.selectionLeads.first { selection.hasPrefix($0) }
             if let lead = lead {
                 selectionCopyGlyph.image = lead == Self.copiedLead ? Self.copySymbol
@@ -2102,7 +2119,7 @@ private let heardLabel = NSTextField(labelWithString: "")
             }
             selectionCopyGlyph.isHidden = lead == nil
             selectionGlyph.isHidden = lead != nil
-            selectionBody = Self.fitHead(singleLine(String(selection.dropFirst(lead?.count ?? 0))), 34)
+            selectionBody = ""
             applySelectionText()
             // Off the label rather than the font: the mark is in the icon column
             // now, so the text is plain `hintFont` — but it is set as an

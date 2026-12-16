@@ -123,9 +123,24 @@ Covers the shutter: what a shot is named, what travels to the agent, the on-scre
 - **The shutter takes the picture and posts nothing into the front app — Accessibility only (`readQuiet`)** (2026-10-16, reverses the bullet below). Victor: *"Facă poză și atât … îmi dispar dialogele, se închid tooltip-urile."* The ⌘C fallback was a keystroke into the app under his hand even with nothing selected, and a key event closes a tooltip, a popover or a hover menu — the thing he was photographing (Chrome's window-tile popover, 14:59:47). A Chrome page's highlight now rides *Anything I Copy* (his own ⌘C) or ⌘⇧-click. → journal: *2026-10-16 — the shutter takes the picture and nothing else*
 - ~~**The shutter reads with `SelectionCapture.read()`: Accessibility, then a synthetic ⌘C with the clipboard snapshotted and restored.**~~ (until 2026-10-16) It was AX-only (`readQuiet`) until 2026-08-31 and the result was that the feature did not work where he actually uses it: a highlight in a Chrome *page* is exactly the case AX cannot see, so every shot over one filed nothing, silently. The ⌘C is a price he asked to pay; with nothing selected the probe is a no-op. → journal: *The shutter also takes the selection*
 - **Extras ride the outbox as `selections`** (`[{at: "0:31", seconds: 31, text: …, in: "<window>"}]`) while `selection` keeps carrying the first one, so nothing reading the queue has to learn a key. `at` keeps the `m:ss` it shipped with and `seconds`/`in` were added on 2026-09-13. → journal: *The shutter also takes the selection*
-- **`fileSelection(announceOnRepeat:)` is shared with the watcher.** A **press** that found a highlight already carried still earns the `“ selecting …` receipt (a shutter that says nothing reads as one that missed); a **poll** that finds the same text has found nothing. The chip shows the words for four seconds, then `“ ×N`. → journal: *The shutter also takes the selection*
+- **`fileSelection(announceOnRepeat:)` is shared with the watcher.** A **press** that found a highlight already carried still earns the `“ selecting …` receipt (a shutter that says nothing reads as one that missed); a **poll** that finds the same text has found nothing. The chip shows `“ ×N` (the words for four seconds until 2026-12-16). → journal: *The shutter also takes the selection*
 
 - **Every touch of the general pasteboard goes through `Clipboard`'s lock** (2026-10-09). The crash at 14:24:51 that day was `-[NSPasteboard changeCount]` → `_NSPasteboardOwnersCollection handleOwnershipChange` faulting on main (`PasteboardTimeline.tick`) while the drag-release probe's ⌘C wait loop called the same thing on `selectionQueue`: `changeCount` prunes the owners set after another app takes the board, and two threads did it at once. NSPasteboard is not thread-safe and this app reaches it from four kinds of thread; never call `NSPasteboard.general` directly, and never hold the lock across a sleep or a keystroke. Lock order: `Clipboard` before `PasteboardTimeline`'s own lock.
+
+## The highlight flies into the `“` (2026-12-16, `SelectionFlight`)
+
+Victor: *"când selectez text și textul ajunge în tooltip … să se vadă o animație cum se vede când tai
+o poză … iei bucata aia de ecran unde este selecția … și mi-l tragi ca pătrat … să se vadă clar că
+l-ai luat"*. Every highlight `fileSelection` announces (new, or a shutter press over one already
+carried) and every copied text `fileCopiedText` files → `AppDelegate.flySelectionIntoChip`: the box is
+the app's own `AXBoundsForRange` of `AXSelectedTextRange` (`SelectionCapture.selectionBounds`), else
+the drag or double click that made it in the last 10 s (`HotkeyTap.recentSelectionArea`, Quartz
+points), else a 160×28 box at the pointer; padded 4 pt, cut to its screen; its pixels taken once
+(`CGDisplayCreateImage(_:rect:)` inside `outOfShot`) and flown by `CaptureFlash.flyIntoChip` onto
+`RelayWindow.selectionLanding`. No chip, no flight; none while a film runs. Log `“ the highlight flies
+into the chip from its own bounds|the drag|the pointer`. The chip's row is `“ ×N` alone
+(`overlay-chip.md`). **Not seen on his screen yet; which apps answer `AXBoundsForRange` (PowerPoint?)
+is unmeasured.** Tests `SelectionFlightTests` (the order and the flip).
 
 ## The selection: watcher (2026-09-09)
 

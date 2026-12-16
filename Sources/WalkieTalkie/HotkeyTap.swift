@@ -1467,6 +1467,16 @@ final class HotkeyTap {
     /// Written from the tap thread, read from main at the dictation gesture, so
     /// unlike `leftDownAt` and `leftDownPoint` beside it this one takes the lock.
     private var lastSelectionGestureAt: CFTimeInterval = 0
+    /// The last drag (or double click) that selected, in global Quartz points,
+    /// and when — under `stateLock`, read off the tap thread.
+    private var lastSelectionArea: (CGRect, CFTimeInterval)?
+
+    /// That box, if it was made within `seconds`.
+    func recentSelectionArea(within seconds: TimeInterval) -> CGRect? {
+        stateLock.lock(); let last = lastSelectionArea; stateLock.unlock()
+        guard let (area, at) = last, CACurrentMediaTime() - at <= seconds else { return nil }
+        return area
+    }
 
     /// Three gestures stamp it, and the two silent ones are the *better*
     /// witnesses: a drag can be a window being moved, but a double-click and a
@@ -1527,7 +1537,18 @@ final class HotkeyTap {
         // something in the last few seconds*. A double- or triple-click selects
         // a word or a line without moving, so it fails the slop test and is a
         // better witness than the drag that passes it.
-        if dragged || clicks >= 2 { noteSelectionGesture() }
+        if dragged || clicks >= 2 {
+            noteSelectionGesture()
+            // **The box the hand swept** (2026-12-16) — where the selection's
+            // flight leaves from when the app will not say where its highlight
+            // is (`SelectionFlight`). A double/triple click swept nothing: a
+            // line's height round the click.
+            let area = dragged
+                ? CGRect(x: min(from.x, point.x), y: min(from.y, point.y),
+                         width: abs(point.x - from.x), height: abs(point.y - from.y))
+                : CGRect(x: point.x - 60, y: point.y - 11, width: 120, height: 22)
+            stateLock.lock(); lastSelectionArea = (area, CACurrentMediaTime()); stateLock.unlock()
+        }
         guard dictating, dragged else { return }
         DispatchQueue.global().async { [weak self] in self?.onSelectionDragEnded?() }
     }
