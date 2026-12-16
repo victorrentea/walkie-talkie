@@ -189,6 +189,14 @@ the terms on this"*) — not *answer panel*; logs say `💬 the reply pop-up's �
   behind it are `~/.walkie-talkie/reply-queue.json`, rewritten at every change (`ReplyPanel.saveQueue`);
   2 s after launch `ReplyPanel.restore()` shows them again, in order. ⚡ quick answers are never kept.
   Log `💬 N reply pop-up(s) from before the restart — shown again`.
+- **…and the reply pop-up's terminal slides there, linear, 0.5 s** (2026-12-16, Victor: *"slide over fast in
+  less than a second from whatever it is on the other monitor into the screen without any acceleration, just
+  linear, half a second, get under my mouse"*). `presentAtPointer(tty:slide: true)` — the pop-up's name and
+  walkie only (`ReplyPanel.onPresent`); the folder menu's 🤲 and the 💀 resume still jump. The AppleScript
+  shrinks it in place if it must, selects the tab and raises it where it is, answering `ok ox oy x y`; then
+  `slide` moves the AX window (`kAXPosition`, picked by its old top-left) at ~60 Hz, each step's place read
+  off the clock (`slideSeconds` 0.5), the last step exact. AX refusing a move → `set bounds` at once. Log
+  `🪟 ttysNNN centred on the pointer …, slid from (x, y) in 0.5 s, …`.
 - **That click drops the same terminal's waiting answers** (2026-11-13, Victor: *"the terminal did
   come forward. The reply did remain on the screen. It should hide once the respective terminal pops
   under the mouse"*). The pop-up had closed; the session's second answer, queued behind it, opened

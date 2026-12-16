@@ -1729,18 +1729,7 @@ final class TerminalBinding {
         // no main window leaves him looking at a front with no caret in it.
         var chosen: AXUIElement?
         if let at = windowAt {
-            var list: CFTypeRef?
-            if AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &list) == .success,
-               let windows = list as? [AXUIElement] {
-                chosen = windows.first { w in
-                    var value: CFTypeRef?
-                    var p = CGPoint.zero
-                    guard AXUIElementCopyAttributeValue(w, kAXPositionAttribute as CFString, &value) == .success,
-                          let value, CFGetTypeID(value) == AXValueGetTypeID(),
-                          AXValueGetValue(value as! AXValue, .cgPoint, &p) else { return false }
-                    return abs(p.x - at.x) <= 2 && abs(p.y - at.y) <= 2
-                }
-            }
+            chosen = axWindow(of: element, at: at)
             if chosen == nil { Log.info("🪟 no window of pid \(pid) at (\(Int(at.x)), \(Int(at.y))) — raising the focused one") }
         }
         if chosen == nil {
@@ -1757,12 +1746,65 @@ final class TerminalBinding {
         return (activated, axFront)
     }
 
+    /// The AX window of an application whose top-left is `at` (AppleScript's
+    /// `bounds` space: top-left of the primary, y down — the same as `kAXPosition`).
+    private static func axWindow(of app: AXUIElement, at: CGPoint) -> AXUIElement? {
+        var list: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &list) == .success,
+              let windows = list as? [AXUIElement] else { return nil }
+        return windows.first { w in
+            var value: CFTypeRef?
+            var p = CGPoint.zero
+            guard AXUIElementCopyAttributeValue(w, kAXPositionAttribute as CFString, &value) == .success,
+                  let value, CFGetTypeID(value) == AXValueGetTypeID(),
+                  AXValueGetValue(value as! AXValue, .cgPoint, &p) else { return false }
+            return abs(p.x - at.x) <= 2 && abs(p.y - at.y) <= 2
+        }
+    }
+
+    /// **Slides a window to `to`, linearly, over `seconds`** (2026-12-16, Victor:
+    /// *"slide over fast in less than a second from whatever it is on the other
+    /// monitor into the screen without any acceleration, just linear, half a
+    /// second, get under my mouse"*). The real window, moved through AX at ~60 Hz
+    /// on the caller's (background) thread; each frame's place is read off the
+    /// clock, so a slow AX call drops frames, never stretches the half second.
+    /// The last step is the exact target. Answers false when AX refused a move.
+    private static func slide(_ window: AXUIElement, from: CGPoint, to: CGPoint, seconds: Double) -> Bool {
+        func place(_ p: CGPoint) -> Bool {
+            var p = p
+            guard let v = AXValueCreate(.cgPoint, &p) else { return false }
+            return AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, v) == .success
+        }
+        let start = CFAbsoluteTimeGetCurrent()
+        let frame = 1.0 / 60
+        while true {
+            let u = (CFAbsoluteTimeGetCurrent() - start) / seconds
+            if u >= 1 { break }
+            let p = CGPoint(x: (from.x + (to.x - from.x) * u).rounded(), y: (from.y + (to.y - from.y) * u).rounded())
+            guard place(p) else { return false }
+            let next = start + (floor(u * seconds / frame) + 1) * frame
+            let wait = next - CFAbsoluteTimeGetCurrent()
+            if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+        }
+        return place(to)
+    }
+
     /// `"ok <x> <y>"` from a script that answered a window's top-left.
     private static func topLeft(_ answer: String) -> CGPoint? {
         let parts = answer.split(separator: " ")
         guard parts.count >= 3, let x = Double(parts[1]), let y = Double(parts[2]) else { return nil }
         return CGPoint(x: x, y: y)
     }
+
+    /// `"ok <ox> <oy> <x> <y>"`: the place a sliding window is going to.
+    private static func slideTarget(_ answer: String) -> CGPoint? {
+        let parts = answer.split(separator: " ")
+        guard parts.count >= 5, let x = Double(parts[3]), let y = Double(parts[4]) else { return nil }
+        return CGPoint(x: x, y: y)
+    }
+
+    /// How long the reply pop-up's terminal takes to slide under the pointer.
+    static let slideSeconds = 0.5
 
     /// **The Terminal window showing this tty, in front and centred on the
     /// pointer — at once, no flight** (2026-10-29, Victor, of the reply
@@ -1775,8 +1817,13 @@ final class TerminalBinding {
     /// that screen's visible frame when the pointer is near an edge.
     ///
     /// Off the main thread — `osascript`. Returns whether the window was found.
+    ///
+    /// **`slide`: from where it is, linearly, in `slideSeconds`** (2026-12-16, the
+    /// reply pop-up's name and walkie): the window is raised first, at its old
+    /// place (shrunk there if it had to be), then slid under the pointer — from the
+    /// other monitor too. Without it, it jumps there, as since 2026-10-29.
     @discardableResult
-    static func presentAtPointer(tty: String) -> Bool {
+    static func presentAtPointer(tty: String, slide sliding: Bool = false) -> Bool {
         let (mouse, screen, primary) = DispatchQueue.main.sync { () -> (NSPoint, NSScreen?, NSScreen?) in
             let m = NSEvent.mouseLocation
             return (m, NSScreen.screens.first { NSMouseInRect(m, $0.frame, false) } ?? NSScreen.main, NSScreen.screens.first)
@@ -1807,10 +1854,19 @@ final class TerminalBinding {
                             if y + hh > \(bottom) then set y to \(bottom) - hh
                             if x < \(left) then set x to \(left)
                             if y < \(top) then set y to \(top)
+                            \(sliding ? """
+                            set ox to item 1 of b
+                            set oy to item 2 of b
+                            set bounds of w to {ox, oy, ox + ww, oy + hh}
+                            set selected of t to true
+                            set index of w to 1
+                            return "ok " & ox & " " & oy & " " & x & " " & y
+                            """ : """
                             set bounds of w to {x, y, x + ww, y + hh}
                             set selected of t to true
                             set index of w to 1
                             return "ok " & x & " " & y
+                            """)
                         end if
                     end repeat
                 end try
@@ -1826,7 +1882,34 @@ final class TerminalBinding {
                 .first?.processIdentifier,
               let raised = raise(pid: pid, windowAt: topLeft(answer)) else { return false }
         let (activated, axFront) = raised
-        Log.info("🪟 \(tty) centred on the pointer (\(px), \(py)) on \(screen.localizedName) and brought forward (activate=\(activated), AXFrontmost=\(axFront.rawValue))")
+        var how = "at once"
+        if sliding, let from = topLeft(answer), let to = slideTarget(answer) {
+            if hypot(to.x - from.x, to.y - from.y) < 2 {
+                how = "already there"
+            } else if let window = axWindow(of: AXUIElementCreateApplication(pid), at: from),
+                      slide(window, from: from, to: to, seconds: slideSeconds) {
+                how = "slid from (\(Int(from.x)), \(Int(from.y))) in \(slideSeconds) s"
+            } else {
+                // AX would not move it: put it there the old way.
+                _ = osascript("""
+                tell application "Terminal"
+                    repeat with w in windows
+                        try
+                            repeat with t in tabs of w
+                                if tty of t is "\(escape(devicePath(tty)))" then
+                                    set b to bounds of w
+                                    set bounds of w to {\(Int(to.x)), \(Int(to.y)), \(Int(to.x)) + (item 3 of b) - (item 1 of b), \(Int(to.y)) + (item 4 of b) - (item 2 of b)}
+                                    return "ok"
+                                end if
+                            end repeat
+                        end try
+                    end repeat
+                end tell
+                """)
+                how = "jumped — AX would not slide it"
+            }
+        }
+        Log.info("🪟 \(tty) centred on the pointer (\(px), \(py)) on \(screen.localizedName), \(how), brought forward (activate=\(activated), AXFrontmost=\(axFront.rawValue))")
         return true
     }
 

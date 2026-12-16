@@ -1667,7 +1667,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         ReplyPanel.onPresent = { [weak self] tty in
             DispatchQueue.global(qos: .userInitiated).async {
-                if TerminalBinding.presentAtPointer(tty: tty) { return }
+                if TerminalBinding.presentAtPointer(tty: tty, slide: true) { return }
                 // Not a Terminal.app tab (an IDE's terminal, a tmux pane): its
                 // window cannot be moved from here — brought forward where it is.
                 guard let target = self?.terminal.resolve(tty: tty) else {
