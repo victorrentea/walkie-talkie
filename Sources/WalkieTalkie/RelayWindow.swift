@@ -248,6 +248,41 @@ private let heardLabel = NSTextField(labelWithString: "")
     private let selectionPulse = ChangePulse()
     /// `📻 Ready for more` flashes when it comes up (2026-10-22) — see `readyRow`.
     private let readyPulse = ChangePulse()
+
+    /// **The tally: one row of badges under `Prompting`** (2026-12-16, Victor:
+    /// *"sub prompting să se strângă într-un singur rând … foto ori unu, apoi …
+    /// selecție de text ori unu … ca niște badge-uri … unul lângă altul pe același
+    /// rând … să se îngălbenească când se ia ceva nou. Lucrurile copiate în
+    /// clipboard, separat … și numărul de videouri înregistrate, separat"*).
+    /// One grey bubble each, in this order: 📸 pictures, `“` highlights, the Copy
+    /// icon for copied text, ⌨️ typed lines, the red dot for screen recordings —
+    /// each `×N`, each only when N > 0, each flashing yellow when it goes up.
+    /// Supersedes the stacked `📸 ×N` / `“ ×N` / film rows read down the column.
+    private let tallyRow = NSView()
+    private let shotsBadge = TallyBadge()
+    private let quoteBadge = TallyBadge()
+    private let copyBadge = TallyBadge()
+    private let typedBadge = TallyBadge()
+    private let filmBadge = TallyBadge()
+    private var allBadges: [TallyBadge] { [shotsBadge, quoteBadge, copyBadge, typedBadge, filmBadge] }
+    private let copyPulse = ChangePulse()
+    private let typedPulse = ChangePulse()
+    private let filmPulse = ChangePulse()
+    private let copyGlyph = NSImageView()
+    private let typedGlyph = NSImageView()
+    private let copyInfo = NSTextField(labelWithString: "")
+    private let typedInfo = NSTextField(labelWithString: "")
+    private static let badgeGap: CGFloat = 5
+
+    /// What the sentence carries as quoted text, counted by kind — `AppDelegate`
+    /// counts its envelope and hands the three numbers over (`setQuotes`).
+    struct Quotes: Equatable {
+        var highlights = 0
+        var copies = 0
+        var typed = 0
+    }
+    enum QuoteKind { case highlight, copy, typed }
+    private(set) var quotes = Quotes()
     private var changePulseTimer: Timer?
     /// The pictures of the states page hold the flash at its brightest.
     private var changePulsePinned = false
@@ -418,21 +453,7 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// it must never be written. Fires exactly once per prompt.
     var onPromptResolved: ((Bool, String?) -> Void)?
 
-    private(set) var selection: String?
 
-    /// How many highlights the dictation is carrying, frozen one included. Zero
-    /// when there is no selection row at all.
-    private var selectionCount = 0
-    /// The row has given the highlight its seconds and collapsed to `×N`.
-    ///
-    /// **The words are dropped, not shortened.** A highlight is read once, at
-    /// the moment it is caught — *did this catch the thing I meant?* — and from
-    /// then on the only open question is whether any of them fell out, which a
-    /// count answers on its own. Carrying 34 characters of somebody's code for
-    /// the rest of a two-minute sentence spends the widest row on the chip
-    /// restating something already checked, an inch from what he is reading.
-    private var selectionSettled = false
-    private var selectionAnnounceWork: DispatchWorkItem?
     private var listening = false
     private var hovering = false
 
@@ -1001,6 +1022,39 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// The gesture legend keeps its own switch (`showsGestureHints`, off) and
     /// still owns the row when it is on: it is a legend, and a legend replaces
     /// the count rather than sharing the line with it.
+    /// The badges up right now, in order, each with its `×N` (2026-12-16).
+    /// Pictures only while a sentence gathers (as `📸 ×N` always was); the
+    /// quotes and the films for as long as the sentence carries them.
+    private var tallyBadges: [(TallyBadge, String)] {
+        var out: [(TallyBadge, String)] = []
+        if gathering, shotCount > 0 { out.append((shotsBadge, "×\(shotCount)")) }
+        if quotes.highlights > 0 { out.append((quoteBadge, "×\(quotes.highlights)")) }
+        if quotes.copies > 0 { out.append((copyBadge, "×\(quotes.copies)")) }
+        if quotes.typed > 0 { out.append((typedBadge, "×\(quotes.typed)")) }
+        let films = filmsCarried.count + (filming ? 1 : 0)
+        if films > 0 { out.append((filmBadge, "×\(films)")) }
+        return out
+    }
+
+    /// One badge laid out at `height`: air, the glyph in its box, the count, air;
+    /// its grey bubble the badge's size less a point top and bottom. Answers its width.
+    private func layoutBadge(_ badge: TallyBadge, height h: CGFloat) -> CGFloat {
+        guard let glyph = badge.glyph, let label = badge.label else { return 0 }
+        label.sizeToFit()
+        centre(glyph, inRowOfHeight: h)
+        glyph.frame.origin.x += TallyBadge.air
+        let x = TallyBadge.air + glyphBox + TallyBadge.gap
+        // Off the fitted frame: the quote's label truncates its tail, and its
+        // intrinsic width came out short — `…` where `×3` should be.
+        let w = ceil(max(label.frame.width, label.intrinsicContentSize.width))
+        centre(label, x: x, width: w, inRowOfHeight: h)
+        let width = x + w + TallyBadge.air
+        badge.frame.size = NSSize(width: width, height: h)
+        let bh = max(0, h - 2)
+        badge.band.frame = NSRect(x: 0, y: ((h - bh) / 2).rounded(), width: width, height: bh)
+        return width
+    }
+
     private var shotsText: NSAttributedString? {
         if Self.showsGestureHints, listening { return Self.shotHintText(font: hintFont) }
         guard gathering, shotCount > 0 else { return nil }
@@ -1564,6 +1618,25 @@ private let heardLabel = NSTextField(labelWithString: "")
         selectionLabel.isHidden = false
         root.addSubview(selectionRow)
 
+        // The tally's badges take the glyphs and labels the stacked rows had
+        // (re-parented out of `recordRow`, `selectionRow`, `filmRow`).
+        copyGlyph.image = Self.copySymbol
+        copyGlyph.imageScaling = .scaleProportionallyUpOrDown
+        typedGlyph.image = Glyphs.emoji("⌨️", ink: iconInk)
+        typedGlyph.imageScaling = .scaleProportionallyUpOrDown
+        for label in [copyInfo, typedInfo] {
+            label.font = hintFont
+            label.textColor = .secondaryLabelColor
+        }
+        shotsBadge.install(pulse: shotsPulse, glyph: shotGlyph, label: recordInfo)
+        quoteBadge.install(pulse: selectionPulse, glyph: selectionGlyph, label: selectionLabel)
+        copyBadge.install(pulse: copyPulse, glyph: copyGlyph, label: copyInfo)
+        typedBadge.install(pulse: typedPulse, glyph: typedGlyph, label: typedInfo)
+        filmBadge.install(pulse: filmPulse, glyph: filmGlyph, label: filmInfo, under: filmGlow)
+        for badge in allBadges { tallyRow.addSubview(badge) }
+        tallyRow.isHidden = true
+        root.addSubview(tallyRow)
+
         // Both truncate rather than wrap: they are context for the words below,
         // and a two-line answer to "where was I" pushes the thing he actually has
         // to approve further down a panel with a clock running on it.
@@ -1707,19 +1780,23 @@ private let heardLabel = NSTextField(labelWithString: "")
     /// that row is not up, nil when the chip is not on screen at all.
     var shotLanding: CGRect? {
         guard panel.isVisible, panel.alphaValue > 0.05, !veiled else { return nil }
-        if !recordRow.isHidden, shotGlyph.window === panel {
+        if !tallyRow.isHidden, !shotsBadge.isHidden, shotGlyph.window === panel {
             return panel.convertToScreen(shotGlyph.convert(shotGlyph.bounds, to: nil))
         }
         return panel.frame
     }
 
     /// **Where a caught highlight flies into** (`SelectionFlight`, 2026-12-16):
-    /// the quote row's glyph (`“`, the Copy icon, ⌨️), the chip when that row is
+    /// its badge's glyph (`“`, the Copy icon, ⌨️), the chip when that badge is
     /// not up, nil when no chip is on screen.
-    var selectionLanding: CGRect? {
+    func selectionLanding(_ kind: QuoteKind) -> CGRect? {
         guard panel.isVisible, panel.alphaValue > 0.05, !veiled else { return nil }
-        let glyph: NSView = selectionCopyGlyph.isHidden ? selectionGlyph : selectionCopyGlyph
-        if !selectionRow.isHidden, glyph.window === panel {
+        let (badge, glyph): (TallyBadge, NSView) = switch kind {
+            case .highlight: (quoteBadge, selectionGlyph)
+            case .copy: (copyBadge, copyGlyph)
+            case .typed: (typedBadge, typedGlyph)
+        }
+        if !tallyRow.isHidden, !badge.isHidden, glyph.window === panel {
             return panel.convertToScreen(glyph.convert(glyph.bounds, to: nil))
         }
         return panel.frame
@@ -1996,11 +2073,12 @@ private let heardLabel = NSTextField(labelWithString: "")
         // visibly off-centre around its own icon.
         // A resting logo stands *in place of* the walkie (`layoutTitleRow`), so it
         // takes the icon column — wider than the column if the logo is.
-        let titleWidth = ceil(titleLabel.frame.width)
-            + (boundLabel != nil || spawnIcon != nil
-               ? max(glyphColumn, restingLogo.map { logoWidth($0) } ?? 0)
-                 + (spawnFlightLogo.map { logoWidth($0) + recordDotGap } ?? 0)
-                 + (titleLabel.stringValue.isEmpty ? 0 : recordDotGap) : 0)
+        // A new session's logo stands in the column and its ✨ after it.
+        let column: CGFloat = max(glyphColumn, (restingLogo ?? spawnFlightLogo).map { logoWidth($0) } ?? 0)
+        let star: CGFloat = spawnFlightLogo != nil ? Self.sparkleGlyph.size.width + recordDotGap : 0
+        let words: CGFloat = titleLabel.stringValue.isEmpty ? 0 : recordDotGap
+        let titleWidth: CGFloat = ceil(titleLabel.frame.width)
+            + (boundLabel != nil || spawnIcon != nil ? column + star + words : 0)
         // A row's width only counts while that row is actually there. It used to
         // be reserved permanently to keep the overlay from jumping sideways when
         // dictation starts, but that reservation is exactly the empty space that
@@ -2038,16 +2116,20 @@ private let heardLabel = NSTextField(labelWithString: "")
         // Asked of the label rather than of the font: this row is an attributed
         // string with a smaller, lowered glyph in it, and `measure` knows only
         // one font. Same reason the ⌘-pick row has always measured this way.
+        // The tally's badges, written and measured here; placed with the rows.
+        let tally = tallyBadges
         var recordWidth: CGFloat = 0
-        if let shots = shotsText {
-            recordInfo.attributedStringValue = shots
-            recordInfo.sizeToFit()
-            recordWidth = glyphColumn + recordDotGap + ceil(recordInfo.frame.width)
+        for (badge, count) in tally {
+            if badge === quoteBadge {
+                selectionHead = count
+                selectionBody = ""
+                applySelectionText()
+            } else {
+                badge.label?.stringValue = count
+            }
+            recordWidth += layoutBadge(badge, height: recordRowHeight)
         }
-        // The film row asks for its width too.
-        if filming || !filmsCarried.isEmpty {
-            recordWidth = max(recordWidth, glyphColumn + recordDotGap + ceil(filmAttributed().size().width))
-        }
+        if !tally.isEmpty { recordWidth += Self.badgeGap * CGFloat(tally.count - 1) }
         // The emoji rows (`☠️ Kamikaze`, `📋 Re-paste ⌘⇧P`) ask for their
         // width like the recording row does. The paste row is often the only
         // row on the chip, and a chip measured without it is a chip 0 wide.
@@ -2082,52 +2164,8 @@ private let heardLabel = NSTextField(labelWithString: "")
         // O…`: three words short of saying anything. Left unclamped it would be
         // the width of a whole file. A fixed budget of characters is what "as
         // much as fits comfortably" means in a row that has to stay a receipt.
-        var selectionWidth: CGFloat = 0
-        if let selection = selection {
-            // **The last quote stays, and the number counts what came before it**
-            // (2026-09-14, Victor: *"ultimul citat selectat, textul selectat
-            // trebuie întotdeauna arătat … în fața lui va apărea ori unu plus,
-            // ori doi plus, în sensul de a arăta câte citate au fost în trecut,
-            // plus citatul ultimul selectat, care trebuie să rămână mereu
-            // vizibil"*).
-            //
-            // A deliberate reversal of the collapse-to-`×N` above. That was
-            // written so the chip would not carry a line of somebody else's code
-            // beside the cursor for the rest of the sentence — a real cost, and
-            // he has weighed it against the thing it took away: with the text
-            // gone there was no way to see *which* highlight the relay had, only
-            // how many, and a count is no use when the question is whether it
-            // caught the right one. `1+` is one earlier quote and this one.
-            // **`×2 + `**, in the tally's own notation (2026-09-14, Victor:
-            // *"înainte de numărul de citate deja capturate … aș mai vrea să am
-            // semnul X … apoi spațiu, plus și spațiu și textul"*). The `×N` is
-            // what every other row in the icon column says for a count, so the
-            // quoted row saying `2+` was the one place the same idea was written
-            // a different way. The space is in the head, not the join:
-            // `applySelectionText` concatenates the two and an empty head must
-            // not indent the quote.
-            // **The count alone since 2026-12-16** (Victor: *"nu vreau să-mi arăți
-            // … textul efectiv copiat în tooltip de acum înainte, ci doar câte
-            // citate s-au copiat"*) — the picture of the highlight flying into the
-            // `“` (`SelectionFlight`) is what says *this one was caught* now, so
-            // the words, kept beside the cursor since 2026-09-14, go.
-            selectionHead = "×\(selectionCount)"
-            let lead = Self.selectionLeads.first { selection.hasPrefix($0) }
-            if let lead = lead {
-                selectionCopyGlyph.image = lead == Self.copiedLead ? Self.copySymbol
-                    : Glyphs.emoji(lead.trimmingCharacters(in: .whitespaces), ink: iconInk)
-            }
-            selectionCopyGlyph.isHidden = lead == nil
-            selectionGlyph.isHidden = lead != nil
-            selectionBody = ""
-            applySelectionText()
-            // Off the label rather than the font: the mark is in the icon column
-            // now, so the text is plain `hintFont` — but it is set as an
-            // attributed string, and asking the label is what every other
-            // attributed row here does.
-            selectionLabel.sizeToFit()
-            selectionWidth = glyphColumn + recordDotGap + ceil(selectionLabel.frame.width)
-        }
+        // The quote row's width went into the tally (2026-12-16).
+        let selectionWidth: CGFloat = 0
         // No ✕ at rest means no room kept for one: the chip is exactly its text.
         let reserve = anchored ? 0 : closeReserve
         // The two buttons are a row like any other and have to be measured like
@@ -2273,29 +2311,23 @@ private let heardLabel = NSTextField(labelWithString: "")
         // Then what the message is carrying: while he is talking this is the row
         // that changes, and the one he glances down at to check that the shot he
         // just took landed.
-        if let shots = shotsText {
-            recordInfo.attributedStringValue = shots
-            recordInfo.sizeToFit()
-            layoutGlyphRow(recordRow, glyph: shotGlyph, label: recordInfo, width: innerWidth)
-            recordRow.isHidden = false
-            rows.append((recordRow, recordRowHeight))
-        } else {
-            recordRow.isHidden = true
-        }
-
-        // **And the recording, under it.** Only while it runs: once it is stopped
-        // the frames are part of what the sentence carries and the shots row's
-        // argument applies — but there is nothing left to *watch*, and a row that
-        // stayed up would be the second place the same count is written.
-        if filming || !filmsCarried.isEmpty {
-            filmInfo.attributedStringValue = filmAttributed()
-            filmInfo.sizeToFit()
-            layoutGlyphRow(filmRow, glyph: filmGlyph, label: filmInfo, width: innerWidth)
+        // **The tally, one row of badges** (2026-12-16) — see `tallyRow`.
+        recordRow.isHidden = true
+        filmRow.isHidden = true
+        if !tally.isEmpty {
+            var x: CGFloat = 0
+            for badge in allBadges {
+                guard tally.contains(where: { $0.0 === badge }) else { badge.isHidden = true; continue }
+                badge.frame.origin = NSPoint(x: x, y: 0)
+                badge.isHidden = false
+                x += badge.frame.width + Self.badgeGap
+            }
+            tallyRow.frame.size = NSSize(width: innerWidth, height: recordRowHeight)
             placeFilmGlow()
-            filmRow.isHidden = false
-            rows.append((filmRow, recordRowHeight))
+            tallyRow.isHidden = false
+            rows.append((tallyRow, recordRowHeight))
         } else {
-            filmRow.isHidden = true
+            tallyRow.isHidden = true
         }
 
         if modelSwitch != nil {
@@ -2344,20 +2376,8 @@ private let heardLabel = NSTextField(labelWithString: "")
         // at the shutter, it rides out with the words, and it goes when they do —
         // so it sits with the frames above it. (The ⌘⇧ pick row under it went
         // with the Chrome extension, 2026-11-20.)
-        if selection != nil {
-            // The strings were written with the widths above. **The row is the
-            // same 22 as its neighbours**, and the 26pt mark simply overhangs
-            // its box the way the 30pt mice overhang theirs — nothing here
-            // clips. That equality is the whole point: an extra six points of
-            // height read as deliberate air above the quotation, in the one
-            // shape that is meant to be a flat stack of one-line facts.
-            layoutGlyphRow(selectionRow, glyph: selectionCopyGlyph.isHidden ? selectionGlyph : selectionCopyGlyph,
-                           label: selectionLabel, width: innerWidth)
-            selectionRow.isHidden = false
-            rows.append((selectionRow, selectionRowHeight))
-        } else {
-            selectionRow.isHidden = true
-        }
+        // The quote row went into the tally (2026-12-16).
+        selectionRow.isHidden = true
 
         // **No title row while nothing is bound.** The line names where the words
         // go, and unbound there is nowhere — it used to read `🤖 /`, the launch
@@ -3096,7 +3116,7 @@ private let heardLabel = NSTextField(labelWithString: "")
             ?? Self.walkieIdleGlyph ?? Self.micGlyph
         titleGlyph.image = collapsed ? restGlyph
             : panelSpawning ? (spawnIcon ?? Self.sparkleGlyph)
-            : (spawnIcon ?? boundFlightLogo ?? boundIcon ?? Self.pinGlyph)
+            : (spawnFlightLogo ?? spawnIcon ?? boundFlightLogo ?? boundIcon ?? Self.pinGlyph)
         titleRow.frame.size = NSSize(width: width, height: titleRowHeight)
         let column = bound ? glyphColumn : 0
         let gap = bound ? recordDotGap : 0
@@ -3106,7 +3126,11 @@ private let heardLabel = NSTextField(labelWithString: "")
         if bound { centre(titleGlyph, inRowOfHeight: titleRowHeight) }
         // The logo sits where the walkie would: centred in the icon column (or
         // flush left when wider than it), at the walkie's height and midline.
-        projectGlyph.image = restingLogo ?? spawnFlightLogo
+        // **A new session: the project's logo first, then the ✨, then the name**
+        // (2026-12-16, Victor: *"pune iconița de proiect, apoi steluță și numele
+        // proiectului. Dacă e new, altfel fără steluță, dacă e bounded"*) — the ✨
+        // stood first until then, the logo after it.
+        projectGlyph.image = restingLogo ?? (spawnFlightLogo != nil ? Self.sparkleGlyph : nil)
         projectGlyph.isHidden = projectGlyph.image == nil
         // **As tall as the walkie, on the walkie's own midline** (2026-11-23,
         // Victor: *"v-centered și dimensionat cu aceeași înălțime ca iconul
@@ -3121,13 +3145,15 @@ private let heardLabel = NSTextField(labelWithString: "")
             projectGlyph.frame = NSRect(x: max(0, ((glyphBox - w) / 2).rounded()),
                                         y: (walkie.midY - h / 2).rounded(), width: w, height: h)
             labelX = max(column, w) + gap
-        } else if let logo = spawnFlightLogo, logo.size.height > 0 {
-            // After the ✨, at the ✨'s height and midline.
-            let mark = titleGlyph.frame
-            let h = mark.height > 0 ? mark.height : logo.size.height
-            let w = (logo.size.width * h / logo.size.height).rounded()
-            projectGlyph.frame = NSRect(x: column + gap, y: (mark.midY - h / 2).rounded(), width: w, height: h)
-            labelX = column + gap + w + gap
+        } else if spawnFlightLogo != nil {
+            let star = Self.sparkleGlyph
+            // The ✨ after the logo, at the logo's midline; a logo wider than the
+            // column pushes it right.
+            let logo = titleGlyph.frame
+            let x = max(column, logo.maxX) + gap
+            projectGlyph.frame = NSRect(x: x, y: (logo.midY - star.size.height / 2).rounded(),
+                                        width: star.size.width, height: star.size.height)
+            labelX = x + star.size.width + gap
         }
         centre(titleLabel, x: labelX,
                width: max(0, width - labelX), inRowOfHeight: titleRowHeight)
@@ -3779,6 +3805,17 @@ private let heardLabel = NSTextField(labelWithString: "")
             selectionLabel.shadow = Self.halo()
             selectionLabel.textColor = .white
             selectionGlyph.shadow = Self.halo()
+            // The tally's two new badges (2026-12-16), the same ink.
+            for label in [copyInfo, typedInfo] {
+                label.wantsLayer = true
+                label.shadow = Self.halo()
+                label.textColor = .white
+            }
+            for glyph in [copyGlyph, typedGlyph] {
+                glyph.wantsLayer = true
+                glyph.shadow = Self.halo()
+            }
+            copyGlyph.contentTintColor = .white
             applySelectionText()
             // **The same row the selection was, and left out for the same
             // reason.** `preparing`, `transcribing…` and the mouse hints all
@@ -3829,6 +3866,12 @@ private let heardLabel = NSTextField(labelWithString: "")
             selectionLabel.shadow = Self.halo()
             selectionLabel.textColor = .secondaryLabelColor
             selectionGlyph.shadow = nil
+            for label in [copyInfo, typedInfo] {
+                label.shadow = nil
+                label.textColor = .secondaryLabelColor
+            }
+            for glyph in [copyGlyph, typedGlyph] { glyph.shadow = nil }
+            copyGlyph.contentTintColor = .secondaryLabelColor
             applySelectionText()
         }
         // Last, and after both branches: the ramp is a *modifier* of whichever
@@ -4660,70 +4703,21 @@ private let heardLabel = NSTextField(labelWithString: "")
 
     // MARK: - Public API (main thread)
 
-    /// `count` is how many highlights this dictation is now carrying, the frozen
-    /// one included. The row shows the **newest** for `selectionHold` seconds and
-    /// then collapses to `×N` — the same reading `📸 ×N` and `🎯 ×N` already use,
-    /// and for the same reason: what he can check at a glance is *that* the last
-    /// gesture landed, and the running total is what says none of the earlier
-    /// ones fell out. `×1` included, unlike the count on those rows: here the
-    /// number is what is left when the words go, so a row that showed nothing at
-    /// all for the first highlight would read as one that lost it. The row stays
-    /// one line; a stack of them would push the chip over the work it is riding
-    /// on.
-    ///
-    /// **A highlight the shutter just caught is not announced in words** — the
-    /// row carrying his own words back *is* the receipt, and it appears where
-    /// there was nothing a moment ago. It said `selecting` in front of them
-    /// until 2026-09-09; Victor had the verb removed, and the row is the same
-    /// row either way, so nothing here now distinguishes a highlight the
-    /// shutter read from one the opening probe found.
-    ///
-    /// It is deliberately **not** a flash: a flash is a panel, and the rule that
-    /// keeps the shot receipt out of one — taking a picture mid-sentence must
-    /// not throw a window across his work — applies with equal force to a
-    /// highlight caught by the same press.
-    func setSelection(_ text: String?, count: Int = 1) {
-        let changed = text?.isEmpty == false && (text != selection || count > selectionCount)
-        defer { if changed { flashChange(selectionPulse) } }
-        selection = (text?.isEmpty == false) ? text : nil
-        selectionCount = selection == nil ? 0 : max(1, count)
-
-        selectionAnnounceWork?.cancel()
-        selectionAnnounceWork = nil
-        // **Every highlight gets the same seconds, announced or not.** The
-        // opening probe's is as new to him as one the shutter read — it is
-        // whatever he happened to have selected when he started talking — so
-        // there is no reading on which one of them deserves to be shown and the
-        // other does not.
-        selectionSettled = false
-        if selection != nil {
-            let settle = DispatchWorkItem { [weak self] in
-                guard let self = self, self.selection != nil else { return }
-                self.selectionSettled = true
-                self.layoutContent()
-            }
-            selectionAnnounceWork = settle
-            DispatchQueue.main.asyncAfter(deadline: .now() + Self.selectionHold, execute: settle)
+    /// **The quoted text this sentence carries, by kind** (2026-12-16) — one
+    /// badge each in the tally. `pulse` names the badge that just went up (or
+    /// was caught again by a shutter press), which blinks yellow once.
+    func setQuotes(_ q: Quotes, pulse: QuoteKind? = nil) {
+        quotes = q
+        layoutContent()
+        guard let pulse else { return }
+        switch pulse {
+        case .highlight: flashChange(selectionPulse)
+        case .copy: flashChange(copyPulse)
+        case .typed: flashChange(typedPulse)
         }
-        layoutContent()
     }
 
-    /// Long enough to read a phrase beside a moving cursor — Victor's number,
-    /// *"nu știu, 5-3 secunde"* — and short enough to be gone before the next
-    /// highlight of the same sentence lands on top of it.
-    private static let selectionHold: TimeInterval = 4
-
-    /// `OverlayStates` sets a state up and photographs it in the same
-    /// millisecond, so the four seconds above never pass there. This is the row
-    /// after they have — the same reason `pinListenWarmth` exists.
-    func pinSelectionSettled() {
-        selectionAnnounceWork?.cancel()
-        selectionAnnounceWork = nil
-        selectionSettled = selection != nil
-        layoutContent()
-    }
-
-    func clearSelection() { setSelection(nil, count: 0) }
+    func clearSelection() { setQuotes(Quotes()) }
 
     /// Start (or restart) one row's yellow flash — see `shotsPulse`.
     /// **Picture zero has landed** (2026-10-22, Victor: *"când începe dictarea
@@ -4755,8 +4749,11 @@ private let heardLabel = NSTextField(labelWithString: "")
         // **`Ready` alone is washed on its row** (2026-10-23, Victor: *"să pui
         // highlight … cuvântul ready, nu și ready for more"*) — `lead` is the
         // part of the label the wash covers; nil, the whole label.
-        for (pulse, row, label, lead) in [(shotsPulse, recordRow, recordInfo, nil),
-                                          (selectionPulse, selectionRow, selectionLabel, nil),
+        for (pulse, row, label, lead) in [(shotsPulse, shotsBadge, recordInfo, nil),
+                                          (selectionPulse, quoteBadge, selectionLabel, nil),
+                                          (copyPulse, copyBadge, copyInfo, nil),
+                                          (typedPulse, typedBadge, typedInfo, nil),
+                                          (filmPulse, filmBadge, filmInfo, nil),
                                           (readyPulse, readyRow, readyInfo, Self.readyLead)] as [(ChangePulse, NSView, NSTextField, String?)] {
             guard let t0 = pulse.startedAt, !row.isHidden else { pulse.isHidden = true; continue }
             let age = now - t0
@@ -4807,7 +4804,7 @@ private let heardLabel = NSTextField(labelWithString: "")
                 bands[ObjectIdentifier(row)] = pair
                 return pair
             }()
-            guard on, row !== promptScroll, row !== contextShotView else {
+            guard on, row !== promptScroll, row !== contextShotView, row !== tallyRow else {
                 pair.glyph.isHidden = true
                 pair.words.isHidden = true
                 continue
@@ -4843,13 +4840,13 @@ private let heardLabel = NSTextField(labelWithString: "")
         changePulsePinned = false
         changePulseTimer?.invalidate()
         changePulseTimer = nil
-        for pulse in [shotsPulse, selectionPulse, readyPulse] { pulse.startedAt = nil; pulse.isHidden = true }
+        for pulse in [shotsPulse, selectionPulse, copyPulse, typedPulse, filmPulse, readyPulse] { pulse.startedAt = nil; pulse.isHidden = true }
     }
 
     /// The states page: every tally row on screen wears its flash at full.
     func pinChangePulse() {
         changePulsePinned = true
-        for pulse in [shotsPulse, selectionPulse, readyPulse] { pulse.startedAt = CACurrentMediaTime() }
+        for pulse in [shotsPulse, selectionPulse, copyPulse, typedPulse, filmPulse, readyPulse] { pulse.startedAt = CACurrentMediaTime() }
         placeChangePulses()
     }
 
@@ -5518,7 +5515,6 @@ private let heardLabel = NSTextField(labelWithString: "")
     func setFilming(_ on: Bool) {
         guard filming != on else { return }
         filming = on
-        filmStartedAt = on ? Date() : nil
         filmGlow.isHidden = !on
         if on {
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -5537,82 +5533,12 @@ private let heardLabel = NSTextField(labelWithString: "")
         } else {
             filmGlow.layer?.removeAnimation(forKey: "pulse")
         }
-        if on {
-            // One tick a second, and the row is a fixed string plus a clock, so
-            // only the seconds label is touched — this must never reach
-            // `layoutContent`, which re-measures every row while the chip is
-            // following the cursor.
-            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.applyFilmText() }
-            RunLoop.main.add(t, forMode: .common)
-            filmTick = t
-        } else {
-            filmTick?.invalidate()
-            filmTick = nil
-        }
         layoutContent()
+        // A recording more: the badge's count went up (2026-12-16).
+        if on { flashChange(filmPulse) }
     }
 
-    private var filmStartedAt: Date?
-    private var filmTick: Timer?
 
-    /// **Every recording this sentence carries, on one row** (2026-09-18) —
-    /// since 2026-09-29 `🎞️ ×2(∑5s/25×📸) + 1s/5×📸 🔴`, Victor's own format:
-    /// the finished clips summed (how many, total seconds, total frames), then
-    /// the live one. Since 2026-10-16 the 🎞️ is a red dot and the trailing 🔴
-    /// is gone: the dot glows while the screen is recording (`filmGlow`).
-    ///
-    /// **Both numbers, because they answer different questions.** The seconds are
-    /// what he *spent*; the frames are what he *got*, and the second is not
-    /// derivable from the first — the encoder drops a frame when it falls behind,
-    /// so six seconds is *about* thirty frames. A recording that quietly caught
-    /// half of what he thinks it did is the failure this row exists to make
-    /// impossible.
-    ///
-    /// **One row for all of them**, not a row each: they are one kind of thing,
-    /// the icon column is read downwards, and a chip that grew a row per
-    /// recording would push the rows he actually reads out of his attention. The
-    /// live one is last, still counting.
-    ///
-    /// **The camera goes in as a picture, never as a character** — this label
-    /// carries a halo (`refreshChrome`), and a raw emoji in an attributed string
-    /// on a haloed label draws the emoji and turns *every other glyph fully
-    /// transparent*. That trap has cost this app a whole row twice, which is why
-    /// `inline(Glyphs.emoji(…))` exists.
-    private func filmAttributed() -> NSAttributedString {
-        let out = NSMutableAttributedString()
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: filmFont,
-            .foregroundColor: filmInfo.textColor ?? NSColor.white,
-        ]
-        func text(_ t: String) { out.append(NSAttributedString(string: t, attributes: attrs)) }
-        func shot() { out.append(Self.inline(Self.shotMarkGlyph, font: filmFont)) }
-        if !filmsCarried.isEmpty {
-            let seconds = filmsCarried.reduce(0) { $0 + $1.seconds }
-            let frames = filmsCarried.reduce(0) { $0 + $1.frames }
-            text(String(format: "×%d(∑%.0fs/%d×", filmsCarried.count, seconds, frames))
-            shot()
-            text(")")
-        }
-        if filming {
-            if !filmsCarried.isEmpty { text(" + ") }
-            text(String(format: "%.0fs/%d×", Date().timeIntervalSince(filmStartedAt ?? Date()), filmFrames?() ?? 0))
-            shot()
-        }
-        return out
-    }
-
-    private var filmFont: NSFont {
-        NSFont.monospacedDigitSystemFont(ofSize: hintFont.pointSize, weight: .regular)
-    }
-
-    /// The 📸 that rides inside the row's text, at the text's own size and not
-    /// the icon column's — here it is punctuation, not a row's subject.
-    private static let shotMarkGlyph = Glyphs.emoji("📸", ink: 13)
-
-    /// **The frame count, pulled not pushed** — `MicRecorder.voicedSeconds`'
-    /// arrangement, and its reason: the overlay asks when it is about to draw
-    /// and never learns what a recorder is.
-    var filmFrames: (() -> Int)?
 
     /// The finished recordings this sentence is carrying, oldest first.
     private var filmsCarried: [(seconds: TimeInterval, frames: Int)] = []
@@ -5632,22 +5558,6 @@ private let heardLabel = NSTextField(labelWithString: "")
         guard !filmsCarried.isEmpty else { return }
         filmsCarried = []
         layoutContent()
-    }
-
-    /// **The once-a-second tick, and it relayouts only when the row got wider.**
-    ///
-    /// A per-tick timer must never re-measure every row of a chip that is
-    /// following the cursor. The seconds alone would have been free — tabular
-    /// digits — but the frame count crosses `9 → 10` and `99 → 100`, and a row
-    /// left at its old width clips the last digit. So the width is asked of the
-    /// string's length, which changes two or three times in a whole recording,
-    /// and `layoutContent` is reached on exactly those ticks.
-    private func applyFilmText() {
-        guard filming else { return }
-        let next = filmAttributed()
-        let grew = next.string.count != filmInfo.attributedStringValue.string.count
-        filmInfo.attributedStringValue = next
-        if grew { layoutContent() }
     }
 
     /// Three dots across, centred on the dot. It spills out of the row on every
@@ -5827,10 +5737,9 @@ private let heardLabel = NSTextField(labelWithString: "")
         // by the panel opening.
         promptWarning = warning
         promptHeard = heard?.nilIfEmpty
-        // The narrow overlay's own truncated `↪ …` receipt goes: this panel shows
-        // the same selection, quoted and at the top, and two of them is one too
-        // many.
-        self.selection = nil
+        // The chip's quote badges go: this panel shows every quote in full, and
+        // two of them is one too many.
+        self.quotes = Quotes()
         // **It unfolds out of the cursor, not out of the corner.** Parking at the
         // top-left first and then growing there put the panel somewhere Victor was
         // not looking, with nothing linking it to the gesture that produced it —
@@ -6925,6 +6834,35 @@ final class RowBand: NSView {
     override func draw(_ dirty: NSRect) {
         NSColor.black.withAlphaComponent(0.3).setFill()
         NSBezierPath(roundedRect: bounds, xRadius: 4, yRadius: 4).fill()
+    }
+}
+
+/// **One badge of the tally** (2026-12-16): a grey bubble (`RowBand`'s look),
+/// its yellow flash, an optional glow under the glyph (the film's), the glyph
+/// and its `×N`. Laid out by `RelayWindow.layoutBadge`.
+final class TallyBadge: NSView {
+    let band = RowBand()
+    private(set) weak var glyph: NSView?
+    private(set) weak var label: NSTextField?
+    static let air: CGFloat = 4
+    static let gap: CGFloat = 3
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        isHidden = true
+        band.isHidden = false
+        addSubview(band)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func install(pulse: ChangePulse, glyph: NSView, label: NSTextField, under extra: NSView? = nil) {
+        addSubview(pulse)
+        if let extra { addSubview(extra) }
+        addSubview(glyph)
+        addSubview(label)
+        self.glyph = glyph
+        self.label = label
     }
 }
 

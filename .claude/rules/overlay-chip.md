@@ -110,7 +110,22 @@ yields to `--label`).
   height less 2, two per row (the icon column and the words are two things), behind the pulses and
   washes. Only on the anchored chip while `gathering`, with no prompt panel and no flash. Every
   dictating state on the page shows them.
-- **The tally is the icon column read downwards**, each count two characters wide:
+- **The tally is one row of badges under the dictation's row** (2026-12-16, Victor: *"sub prompting să
+  se strângă într-un singur rând … ca niște badge-uri în tooltip unul lângă altul … să se îngălbenească
+  când se ia ceva nou. Lucrurile copiate în clipboard, separat … numărul de videouri înregistrate,
+  separat"*; then *"și grupează"*). `RelayWindow.tallyRow` / `TallyBadge` / `layoutBadge`, in this
+  order: 📸 pictures, `“` highlights, the Copy icon (copied text), ⌨️ typed lines, the red dot
+  (recordings, the running one included, glowing while it runs) — each `×N` in its own grey bubble
+  (`RowBand`'s look, so the row takes no bands of its own), each only when N > 0, each with its own
+  `ChangePulse`. `AppDelegate.quoteCountsLocked` counts the envelope by kind → `setQuotes(_:pulse:)`.
+  The film badge lost its seconds and frames (the `● REC` corner counts down). Flights land on their
+  badge's glyph (`shotLanding`, `selectionLanding(kind)`). **Supersedes the column below and the
+  `🔴 ×2(∑5s/…)` film row.** States `listening-everything`, `listening-change-pulse`, `listening-filming`.
+- **A new session's destination row is `<logo> ✨ <folder>`** (2026-12-16, Victor: *"pune iconița de
+  proiect, apoi steluță și numele proiectului. Dacă e new, altfel fără steluță, dacă e bounded"*) — the
+  logo in the icon column, the ✨ after it (`✨ <logo> folder` from 2026-11-26). Bound: `<logo> name`,
+  unchanged. No logo: `✨ folder` as before. Shot `spawn-folder-logo`.
+- ~~**The tally is the icon column read downwards**~~, each count two characters wide:
 
   ```
   🔴 Listening... [HQ] (2m)

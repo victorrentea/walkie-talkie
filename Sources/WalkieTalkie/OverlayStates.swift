@@ -100,13 +100,12 @@ enum OverlayStates {
 
             Shot(slug: "listening-filming", group: "Dictating", title: "Recording the screen",
                  when: "🔽 ↑ while a dictation is open — bound, unbound, or headed for a folder that does not exist yet.",
-                 note: "**A row of its own, under the shots**, and it carries two numbers because they answer different questions. `0:04` is what he is *spending* — the thing that says when to stop. `21` is what he has *got*, and it is not derivable from the seconds: the encoder drops a frame when it falls behind, so a recording that quietly caught half of what he thinks it did is exactly what this makes impossible. The row **stays after he stops**, with the finished pair on it — the sentence is carrying the film by then, and `📸 ×3` does not vanish when the shutter stops either. It goes when the sentence does. The recording stops itself at 30 s, and ends with the sentence if he never presses the gesture again.",
+                 note: "**A badge in the tally, `🔴 ×N`** (2026-12-16; a row of its own with seconds and frames until then) — the recordings this sentence carries, the running one included; the dot glows while the screen is recorded, and the badge blinks yellow when one starts. The seconds left are on the `● REC` corner. It goes when the sentence does; the recording stops itself at 30 s.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.pinListenWarmth(1)
                 o.setShotCount(3)
-                o.filmFrames = { 10 }
                 o.addFilmCarried(seconds: 3.1, frames: 15)
                 o.addFilmCarried(seconds: 2.2, frames: 10)
                 o.setFilming(true)
@@ -228,8 +227,7 @@ enum OverlayStates {
                 o.setSpawnDestination("caret", icon: RelayWindow.pinGlyph)
                 o.setListening(true)
                 o.setShotCount(2)
-                o.setSelection(selection, count: 2)
-                o.pinSelectionSettled()
+                o.setQuotes(.init(highlights: 2))
             },
 
             Shot(slug: "typing", group: "At rest", title: "He started typing",
@@ -258,7 +256,7 @@ enum OverlayStates {
 
             Shot(slug: "spawn-folder-logo", group: "Dictating", title: "…a new session in a project with a logo",
                  when: "A picked folder whose project has a logo — here `petclinic`.",
-                 note: "**✨ then the logo** (2026-11-26): the ✨ says *a new session*, the logo which project. A bound sentence has the logo alone, so the ✨ in front is the whole difference between a new conversation and an existing one.",
+                 note: "**The logo, then ✨, then the name** (2026-12-16, Victor: *\"pune iconița de proiect, apoi steluță și numele proiectului. Dacă e new\"*; ✨ then the logo from 2026-11-26): the logo says which project, the ✨ *a new session*. A bound sentence has the logo alone, so the ✨ is the whole difference between a new conversation and an existing one.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "walkie-talkie", folder: "walkie-talkie@master", title: "✳ walkie-talkie", icon: terminal)
                 o.setSpawnDestination("petclinic", mark: "✨", icon: RelayWindow.sparkleGlyph,
@@ -358,17 +356,17 @@ enum OverlayStates {
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(1)
-                o.setSelection(selection)
+                o.setQuotes(.init(highlights: 1))
             },
 
             Shot(slug: "listening-change-pulse", group: "Dictating", title: "Something just changed: the row flashes yellow",
                  when: "For under half a second after a tally row's value changes — a new picture (the automatic first frame excepted), a highlight or a copy. One short blink (2026-10-23; three until then).",
-                 note: "2026-10-22, Victor: *\"când se modifică vreo valoare, de exemplu o poză nouă sau un clipboard copiat sau o selecție … pune un fundal flashing … ceva ce să se vadă că se modifică ceva acolo\"*. Amber behind the icon and the words (`ChangePulse`), never in them, like the brick wash on `Listening...`; the copy lands on the quote row as `📋 …` instead of flashing over the whole chip. Shown here at its brightest, on every row at once — in the app only the row that changed blinks.",
+                 note: "2026-10-22, Victor: *\"când se modifică vreo valoare, de exemplu o poză nouă sau un clipboard copiat sau o selecție … pune un fundal flashing … ceva ce să se vadă că se modifică ceva acolo\"*. Amber over the badge's grey (`ChangePulse`), behind its ink. Since 2026-12-16 a copy has its own badge (the Copy icon), apart from the highlights' `“`. Shown here at its brightest, on every badge at once — in the app only the one that went up blinks.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(2)
-                o.setSelection("📋 git push --force-with-lease", count: 2)
+                o.setQuotes(.init(highlights: 1, copies: 1))
                 o.pinChangePulse()
             },
 
@@ -379,7 +377,7 @@ enum OverlayStates {
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(1)
-                o.setSelection(RelayWindow.typedLead + "use BigDecimal, not double", count: 1)
+                o.setQuotes(.init(typed: 1))
             },
 
             Shot(slug: "listening-selection-multi", group: "Dictating", title: "Three highlights",
@@ -389,8 +387,7 @@ enum OverlayStates {
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(1)
-                o.setSelection(selection, count: 3)
-                o.pinSelectionSettled()
+                o.setQuotes(.init(highlights: 3))
             },
 
             Shot(slug: "listening-selection-caught", group: "Dictating", title: "The shutter caught a highlight",
@@ -400,17 +397,17 @@ enum OverlayStates {
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(1)
-                o.setSelection(selection, count: 2)
+                o.setQuotes(.init(highlights: 2))
             },
 
             Shot(slug: "listening-everything", group: "Dictating", title: "Dictating, everything at once",
                  when: "Rare, and the widest the chip ever gets: three frames taken, a highlight riding along.",
-                 note: "Five rows beside the cursor. This is the state to look at when a row is added — it is the one that says how much of his screen the chip can cover. **The counts line up in the icon column**, which is the overview Victor asked for — `📸 ×3`, the quotation, read downwards — rather than another row restating them. (The Chrome picks row that stood last went with the extension, 2026-11-20.)",
+                 note: "This is the state to look at when a row is added — it is the one that says how much of his screen the chip can cover. **What the sentence carries is one row of badges** under `Prompting` (2026-12-16, Victor: *\"să se strângă într-un singur rând … ca niște badge-uri … unul lângă altul\"*) — 📸, `“`, copied, ⌨️, 🔴, each `×N` in its own grey bubble, each only when it has something.",
                  shape: "chip", alpha: 0.80) { o in
                 o.setBound(label: "petclinic", folder: "petclinic@main", title: "✳ petclinic — Fix the tax rounding", icon: terminal)
                 o.setListening(true)
                 o.setShotCount(3)
-                o.setSelection(selection, count: 2)
+                o.setQuotes(.init(highlights: 2))
                 o.pinListenElapsed(2)
             },
 
@@ -1005,7 +1002,6 @@ enum OverlayStates {
         o.unpinChangePulse()
         o.setFilming(false)
         o.clearFilmsCarried()
-        o.filmFrames = nil
         // **Pinned to Wispr's logo, so the page cannot change with a menu
         // setting** (2026-09-18; a letter until 2026-09-22). `AppDelegate` pushes the live engine's mark
         // into the overlay at launch, which would otherwise make every

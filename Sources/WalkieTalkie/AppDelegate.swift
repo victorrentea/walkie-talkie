@@ -3826,7 +3826,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // so far. Asked when the row is about to be drawn — see
         // `ScreenFilm.frameCount` for why it counts what is on disk rather than
         // what was captured.
-        overlay.filmFrames = { [weak self] in self?.film?.frameCount ?? 0 }
 
         picker.start()
         // The same seam the chip's warmth ramp is fed through one line up, and
@@ -8818,7 +8817,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.info("demo mode — driving the UI with canned content")
         let selection = "public Order placeOrder(Cart cart) {"
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
-            self?.overlay.setSelection(selection)
+            self?.overlay.setQuotes(.init(highlights: 1))
             self?.overlay.setListening(true)
         }
         // The automatic context shot, then one taken with the back button — the two ways the
@@ -13024,6 +13023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pendingExtraSelections.append((at: offset, text: text, source: source, marker: marker))
         }
         let total = (pendingSelection != nil ? 1 : 0) + pendingExtraSelections.count
+        let quotes = quoteCountsLocked()
         stateLock.unlock()
 
         // **Said into the recogniser's ear, never under the lock.** `mark` waits
@@ -13053,9 +13053,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // that the shutter grabbed the right paragraph arrived in the terminal,
         // a sentence too late to reselect.
         DispatchQueue.main.async { [weak self] in
-            self?.overlay.setSelection(text, count: total)
+            self?.overlay.setQuotes(quotes, pulse: .highlight)
         }
-        flySelectionIntoChip()
+        flySelectionIntoChip(.highlight)
+    }
+
+    /// **The tally's three quote badges, counted off the envelope** (2026-12-16):
+    /// the frozen highlight and every extra by its source — copied, typed, or
+    /// a highlight. Under `stateLock`.
+    private func quoteCountsLocked() -> RelayWindow.Quotes {
+        var q = RelayWindow.Quotes()
+        if pendingSelection != nil { q.highlights += 1 }
+        for extra in pendingExtraSelections {
+            if extra.source == Self.typedSource { q.typed += 1 }
+            else if Self.copiedWindow(extra.source) != nil { q.copies += 1 }
+            else { q.highlights += 1 }
+        }
+        return q
     }
 
     /// **The highlight's piece of the screen shrinks into the `“`** (2026-12-16,
@@ -13063,13 +13077,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// ceiling); measure it on main, behind the `setSelection` just queued, so
     /// the row is laid out; take its pixels off main; fly on main. No chip, no
     /// flight; none while a film runs (*no other effect is drawn*).
-    private func flySelectionIntoChip() {
+    private func flySelectionIntoChip(_ kind: RelayWindow.QuoteKind) {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let ax = SelectionCapture.selectionBounds()
             let drag = self.hotkeys.recentSelectionArea(within: SelectionFlight.dragWindow)
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.film == nil, self.overlay.selectionLanding != nil else { return }
+                guard let self, self.film == nil, self.overlay.selectionLanding(kind) != nil else { return }
                 let screens = NSScreen.screens.map(\.frame)
                 let primary = NSScreen.screens.first(where: { $0.frame.origin == .zero })?.frame.height
                     ?? NSScreen.screens.first?.frame.height ?? 0
@@ -13080,7 +13094,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                     let picture = SelectionFlight.grab(display, local)
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.film == nil, let target = self.overlay.selectionLanding else { return }
+                        guard let self, self.film == nil, let target = self.overlay.selectionLanding(kind) else { return }
                         Log.info("“ the highlight flies into the chip from \(from) — \(Int(box.width))×\(Int(box.height)) pt")
                         CaptureFlash.flyIntoChip(picture, from: box, to: target)
                     }
@@ -13194,7 +13208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let offset = moment.timeIntervalSince(opened)
         let marker = reserveMarkerLocked(.selection, at: moment)
         pendingExtraSelections.append((at: offset, text: text, source: Self.typedSource, marker: marker))
-        let total = (pendingSelection != nil ? 1 : 0) + pendingExtraSelections.count
+        let quotes = quoteCountsLocked()
         stateLock.unlock()
         if let marker = marker { speakMarker(.selection, marker) }
         Log.info("⌨️ typed at \(Self.stamp(offset)) — \(text.count) chars"
@@ -13203,7 +13217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // rămână acea tastare ce am tastat cu afișare în rând"*) — a copy's
         // treatment (`📋 …`): the 1.5 s flash took the chip over and then left
         // nothing behind to say the note was attached.
-        overlay.setSelection(RelayWindow.typedLead + text, count: total)
+        overlay.setQuotes(quotes, pulse: .typed)
     }
 
     // MARK: - Copied while a prompt records (2026-10-15, `AutoAttach.clipboard`)
@@ -13338,14 +13352,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // **On the quote row, not a flash** (2026-10-22): a flash takes the chip
         // over and hides the very rows that count what he is gathering; the row
         // keeps the copy, and its yellow pulse is the *something changed*.
-        let shown = receipt ?? text
         stateLock.lock()
-        let total = (pendingSelection != nil ? 1 : 0) + pendingExtraSelections.count
+        let quotes = quoteCountsLocked()
         stateLock.unlock()
         DispatchQueue.main.async { [weak self] in
-            self?.overlay.setSelection(RelayWindow.copiedLead + shown, count: total)
+            self?.overlay.setQuotes(quotes, pulse: .copy)
         }
-        flySelectionIntoChip()
+        flySelectionIntoChip(.copy)
     }
 
     /// The tail of `fileArea`, for an image off the pasteboard: a numbered
