@@ -272,6 +272,7 @@ private let heardLabel = NSTextField(labelWithString: "")
     private let typedGlyph = NSImageView()
     private let copyInfo = NSTextField(labelWithString: "")
     private let typedInfo = NSTextField(labelWithString: "")
+    private let quoteInfo = NSTextField(labelWithString: "")
     private static let badgeGap: CGFloat = 5
 
     /// What the sentence carries as quoted text, counted by kind — `AppDelegate`
@@ -1041,9 +1042,22 @@ private let heardLabel = NSTextField(labelWithString: "")
     private func layoutBadge(_ badge: TallyBadge, height h: CGFloat) -> CGFloat {
         guard let glyph = badge.glyph, let label = badge.label else { return 0 }
         label.sizeToFit()
-        centre(glyph, inRowOfHeight: h)
-        glyph.frame.origin.x += TallyBadge.air
-        let x = TallyBadge.air + glyphBox + TallyBadge.gap
+        // **The count right after the icon's ink, not after the icon column**
+        // (2026-12-16, Victor: *"redu spațiul dintre iconița de cameră și
+        // înmulțit … să încapă mai ușor badge-urile"*): the glyph at its own
+        // width — the `“` especially, a narrow mark centred in a 17 pt box.
+        if let mark = glyph as? NSTextField {
+            let size = mark.intrinsicContentSize
+            // Its ink leans past its advance on the left: 2 pt more each side,
+            // centred, or the curl is cut.
+            // Its side bearings are wide too: pulled left, and the count pulled in.
+            mark.frame = NSRect(x: TallyBadge.air - 3, y: ((h - ceil(size.height)) / 2).rounded(),
+                                width: ceil(size.width) + 4, height: ceil(size.height))
+        } else {
+            centre(glyph, inRowOfHeight: h)
+            glyph.frame.origin.x = TallyBadge.air
+        }
+        let x = glyph.frame.maxX + TallyBadge.gap - (glyph is NSTextField ? 2 : 0)
         // Off the fitted frame: the quote's label truncates its tail, and its
         // intrinsic width came out short — `…` where `×3` should be.
         let w = ceil(max(label.frame.width, label.intrinsicContentSize.width))
@@ -1624,12 +1638,12 @@ private let heardLabel = NSTextField(labelWithString: "")
         copyGlyph.imageScaling = .scaleProportionallyUpOrDown
         typedGlyph.image = Glyphs.emoji("⌨️", ink: iconInk)
         typedGlyph.imageScaling = .scaleProportionallyUpOrDown
-        for label in [copyInfo, typedInfo] {
+        for label in [copyInfo, typedInfo, quoteInfo] {
             label.font = hintFont
             label.textColor = .secondaryLabelColor
         }
         shotsBadge.install(pulse: shotsPulse, glyph: shotGlyph, label: recordInfo)
-        quoteBadge.install(pulse: selectionPulse, glyph: selectionGlyph, label: selectionLabel)
+        quoteBadge.install(pulse: selectionPulse, glyph: selectionGlyph, label: quoteInfo)
         copyBadge.install(pulse: copyPulse, glyph: copyGlyph, label: copyInfo)
         typedBadge.install(pulse: typedPulse, glyph: typedGlyph, label: typedInfo)
         filmBadge.install(pulse: filmPulse, glyph: filmGlyph, label: filmInfo, under: filmGlow)
@@ -2120,13 +2134,8 @@ private let heardLabel = NSTextField(labelWithString: "")
         let tally = tallyBadges
         var recordWidth: CGFloat = 0
         for (badge, count) in tally {
-            if badge === quoteBadge {
-                selectionHead = count
-                selectionBody = ""
-                applySelectionText()
-            } else {
-                badge.label?.stringValue = count
-            }
+            if badge === quoteBadge { applySelectionText() }   // the `“`'s ink
+            badge.label?.stringValue = count
             recordWidth += layoutBadge(badge, height: recordRowHeight)
         }
         if !tally.isEmpty { recordWidth += Self.badgeGap * CGFloat(tally.count - 1) }
@@ -3806,7 +3815,7 @@ private let heardLabel = NSTextField(labelWithString: "")
             selectionLabel.textColor = .white
             selectionGlyph.shadow = Self.halo()
             // The tally's two new badges (2026-12-16), the same ink.
-            for label in [copyInfo, typedInfo] {
+            for label in [copyInfo, typedInfo, quoteInfo] {
                 label.wantsLayer = true
                 label.shadow = Self.halo()
                 label.textColor = .white
@@ -3866,7 +3875,7 @@ private let heardLabel = NSTextField(labelWithString: "")
             selectionLabel.shadow = Self.halo()
             selectionLabel.textColor = .secondaryLabelColor
             selectionGlyph.shadow = nil
-            for label in [copyInfo, typedInfo] {
+            for label in [copyInfo, typedInfo, quoteInfo] {
                 label.shadow = nil
                 label.textColor = .secondaryLabelColor
             }
@@ -4750,7 +4759,7 @@ private let heardLabel = NSTextField(labelWithString: "")
         // highlight … cuvântul ready, nu și ready for more"*) — `lead` is the
         // part of the label the wash covers; nil, the whole label.
         for (pulse, row, label, lead) in [(shotsPulse, shotsBadge, recordInfo, nil),
-                                          (selectionPulse, quoteBadge, selectionLabel, nil),
+                                          (selectionPulse, quoteBadge, quoteInfo, nil),
                                           (copyPulse, copyBadge, copyInfo, nil),
                                           (typedPulse, typedBadge, typedInfo, nil),
                                           (filmPulse, filmBadge, filmInfo, nil),
@@ -6844,8 +6853,9 @@ final class TallyBadge: NSView {
     let band = RowBand()
     private(set) weak var glyph: NSView?
     private(set) weak var label: NSTextField?
-    static let air: CGFloat = 4
-    static let gap: CGFloat = 3
+    static let air: CGFloat = 3
+    /// A label already draws ~2 pt in from its frame, so 0 here still leaves air.
+    static let gap: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
