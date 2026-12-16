@@ -43,7 +43,7 @@ final class ClaudeVoice {
 
     /// **`WT_CLAUDE_VOICE`** (environment, then `elevenlabs.env`). **On** unless one says off.
     /// **No menu row since 2026-12-16** (Victor: *"I don't need two entries … merge"*): the wake
-    /// row alone, `Wake on "Hey Claude" → Claude Desktop voice`. The row's old default
+    /// row alone, `Wake on "Hey Claude / Santa" → Claude Desktop voice`. The row's old default
     /// (`wakeOpensClaudeVoice`) is no longer read — a stale *off* there had the wake word
     /// open a Claude Code session behind a menu that no longer says so.
     static var enabled: Bool {

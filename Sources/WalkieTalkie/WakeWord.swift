@@ -87,10 +87,13 @@ final class WakeWord {
     /// One row since 2026-12-16 (Victor: *"merge these two menu entries … Wake on Hey Claude,
     /// and Hey Claude opens Claude Desktop voice"*) — the `Hey Claude opens Claude Desktop voice`
     /// row is gone. `WT_CLAUDE_VOICE=0` still sends the wake to a new Claude Code session; the
-    /// title says so then. No 👂 (Victor 2026-12-04).
+    /// title says so then. No 👂 (Victor 2026-12-04). Both phrases named again the same evening
+    /// (Victor: *"trebuie în continuare să ai ca wake word Hey Santa … pun în meniu Hey Claude
+    /// slash Santa"*): the one-row title had dropped Santa, and with the wake held on battery
+    /// it read as if Santa had stopped working.
     static var menuTitle: String {
-        ClaudeVoice.enabled ? "Wake on \"Hey Claude\" → Claude Desktop voice"
-                            : "Wake on \"Hey Claude\" → new Claude Code session"
+        ClaudeVoice.enabled ? "Wake on \"Hey Claude / Santa\" → Claude Desktop voice"
+                            : "Wake on \"Hey Claude / Santa\" → new Claude Code session"
     }
 
     /// `WT_WAKE_THRESHOLD`, 0…1. 0.5 is the model card's; fitted to his voice
