@@ -1996,7 +1996,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     /// The device, monochrome, at every state (2026-11-05; its orange disc from
     /// 2026-09-28). `walkie-bound.png` stays the app's and the extension's icon.
-    private static let boundIcon = Glyphs.walkie(height: 18)
+    private static let boundIcon = MenuBarInk.baked(Glyphs.walkie(height: 18))
 
     /// Where the words are going: the bound session's `folder@branch`, behind the
     /// destination app's own icon.
