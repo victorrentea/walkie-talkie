@@ -18016,3 +18016,25 @@ Zoom"*. **Supersedes both the 12-14 microphone switch and the hardware-mute foll
   gone. Nothing in either app mutes the receiver now.
 - Not yet pressed live: F20's arrival after the unseize (a `🎙️ DJI Link button` log line is the proof).
 
+## 2026-12-16 — 🖱️ A film carries the clicks too
+
+Victor, dictating over a film: *"When I record the screen recording … not only record the keystrokes,
+but the clicks on the mouse, and on what position did I click, at what point in time, and you pass
+this in the prompt. Right click, left click, whatever I did should be recorded and passed because it
+could be relevant. I was clicking right now in a screen and I wanted to tell the agent that I've
+clicked here and there and nothing happened. For the video only."*
+
+The 2026-12-10 key list had the same blind spot for the mouse: a click on a button that does nothing
+leaves a still screen, and a still screen is exactly the bug. The tap already received every left and
+right press (they are in its mask for the bind chord and the trackpad), so the click joins `FilmKeys`'
+list — one list, one clock, the four places the keys already go (envelope row, sheet strip, `keys.txt`,
+subtitle track) — plus a ring on the sheet's cell where it landed.
+
+- **The position is in the frame's own pixels**, because those are the numbers the agent can check
+  against `frame-NNNN.jpg`; global points would need the display layout and the scale to read.
+- **A drag is a click whose release travelled ≥ 5 pt**; a double/triple click folds into one entry
+  (`clickState`). The middle button is left out (the wheel's crop and the film-the-box gesture are
+  made with it during a film), and so are the trackpad chord's clicks (gestures).
+- Desk: the shoot harness's `WT_SHOOT_FILM_KEYS` adds a click, a right click and a drag; the sheet
+  rings them on cells #6, #8, #11. Tests: `FilmKeysTests` (pixels, folding, drag, the tap's `handle`).
+

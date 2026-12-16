@@ -3123,6 +3123,15 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
                       autorepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
     }
 
+    private func noteFilmClick(_ type: CGEventType, _ event: CGEvent) {
+        let stamp = event.getIntegerValueField(.eventSourceUserData)
+        guard stamp != Self.trackpadStamp, stamp != Self.backButtonStamp, stamp != Self.replayStamp else { return }
+        FilmKeys.noteMouse(button: type == .rightMouseDown ? .right : .left,
+                           down: type != .leftMouseUp,
+                           location: event.location, flags: event.flags,
+                           clicks: Int(event.getIntegerValueField(.mouseEventClickState)))
+    }
+
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         // Re-enable after a system timeout disable, else the tap dies silently.
         if type.rawValue == 0xFFFFFFFE || type.rawValue == 0xFFFFFFFF {
@@ -3166,6 +3175,12 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
         // (2026-12-10, `FilmKeys`) — every key-down, whoever takes it afterwards,
         // while failing open too. Not this app's own posts.
         if type == .keyDown, FilmKeys.recording { noteFilmKey(event) }
+        // …and so is a click, with where it landed (2026-12-16) — watched, never
+        // taken; not the trackpad's chord clicks (gestures), not this app's posts.
+        if FilmKeys.recording, !padChordDown,
+           type == .leftMouseDown || type == .leftMouseUp || type == .rightMouseDown {
+            noteFilmClick(type, event)
+        }
         // The wheel's own press, as this tap saw it — in both modes and while
         // failing open, so a release is never missed here (`haloDial`).
         if type == .otherMouseDown || type == .otherMouseUp,

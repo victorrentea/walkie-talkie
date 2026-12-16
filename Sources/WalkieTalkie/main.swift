@@ -129,6 +129,22 @@ if let spec = ProcessInfo.processInfo.environment["WT_SHOOT_FILM"] {
             FilmKeys.note(code: 0x04, flags: [], characters: "h", autorepeat: false)
             FilmKeys.note(code: 0x22, flags: [], characters: "i", autorepeat: false)
         }
+        // …and clicks where the pointer is (2026-12-16): a left click at 1.0 s, a
+        // right one at 1.4 s, a left drag 120 pt right at 2.0 s — handed to
+        // `FilmKeys` as the tap would, nothing posted.
+        let at = CGEvent(source: nil)?.location ?? .zero
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            FilmKeys.noteMouse(button: .left, down: true, location: at, flags: [], clicks: 1)
+            FilmKeys.noteMouse(button: .left, down: false, location: at, flags: [], clicks: 1)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            FilmKeys.noteMouse(button: .right, down: true, location: at, flags: [], clicks: 1)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            FilmKeys.noteMouse(button: .left, down: true, location: at, flags: [], clicks: 1)
+            FilmKeys.noteMouse(button: .left, down: false, location: CGPoint(x: at.x + 120, y: at.y),
+                               flags: [], clicks: 1)
+        }
     }
     // The run loop, not `Thread.sleep`: every frame's grab hops to main.
     RunLoop.main.run(until: Date().addingTimeInterval(seconds))

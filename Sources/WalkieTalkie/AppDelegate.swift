@@ -12182,11 +12182,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// words an agent needs no rule for — the short row is keyed by the film's
     /// token, the long one says it whole.
     static func filmKeysRow(_ keys: [FilmKeys.Press], film n: Int) -> String {
-        "[\(ShotMarker.Token.key(film: n)) keys I pressed, at m:ss.t of the recording: \(FilmKeys.line(keys))]"
+        FilmKeys.hasClicks(keys)
+            ? "[\(ShotMarker.Token.key(film: n)) keys I pressed and where I clicked (x,y = pixels of that frame), "
+              + "at m:ss.t of the recording: \(FilmKeys.line(keys))]"
+            : "[\(ShotMarker.Token.key(film: n)) keys I pressed, at m:ss.t of the recording: \(FilmKeys.line(keys))]"
     }
 
     static func filmKeysNote(_ keys: [FilmKeys.Press]) -> String {
-        "[Keys I pressed during the recording, at m:ss.t from its start (also under the sheet's cells): "
+        (FilmKeys.hasClicks(keys)
+            ? "[Keys I pressed and where I clicked during the recording, at m:ss.t from its start (also under "
+              + "the sheet's cells, each click ringed there; x,y = pixels of the frame-NNNN.jpg it fell on): "
+            : "[Keys I pressed during the recording, at m:ss.t from its start (also under the sheet's cells): ")
             + FilmKeys.line(keys) + "]"
     }
 

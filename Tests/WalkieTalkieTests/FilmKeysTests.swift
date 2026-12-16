@@ -89,4 +89,81 @@ final class FilmKeysTests: XCTestCase {
                        "[🎦1 keys I pressed, at m:ss.t of the recording: 0:01.2 ⌃Space · 0:01.9 ⌃Space]")
         XCTAssertTrue(AppDelegate.filmKeysNote(keys).hasSuffix("0:01.2 ⌃Space · 0:01.9 ⌃Space]"))
     }
+
+    // MARK: - Clicks (2026-12-16)
+
+    func testTheTapNotesClicksAndLetsThemThrough() {
+        let tap = HotkeyTap()
+        let main = CGDisplayBounds(CGMainDisplayID())
+        let p = CGPoint(x: main.midX, y: main.midY)
+        func mouse(_ t: CGEventType, _ b: CGMouseButton) -> CGEvent {
+            CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: b)!
+        }
+        let keys = FilmKeys.begin()
+        let zero = CACurrentMediaTime()
+        XCTAssertFalse(tap.takesForTesting(.leftMouseDown, mouse(.leftMouseDown, .left)), "the click reaches the app")
+        XCTAssertFalse(tap.takesForTesting(.leftMouseUp, mouse(.leftMouseUp, .left)))
+        XCTAssertFalse(tap.takesForTesting(.rightMouseDown, mouse(.rightMouseDown, .right)))
+        XCTAssertFalse(tap.takesForTesting(.rightMouseUp, mouse(.rightMouseUp, .right)))
+        FilmKeys.end(keys)
+        _ = tap.takesForTesting(.leftMouseDown, mouse(.leftMouseDown, .left))
+        _ = tap.takesForTesting(.leftMouseUp, mouse(.leftMouseUp, .left))
+        let out = keys.presses(zero: zero, duration: 30)
+        XCTAssertEqual(out.map(\.kind), ["left click", "right click"], "after the film: not noted")
+        XCTAssertNotNil(out[0].point)
+    }
+
+    func testAClickIsPlacedInTheFramesPixels() {
+        // A Retina display at (-1728, 0) points, scale 2: the frame is its pixels.
+        let d = CGRect(x: -1728, y: 0, width: 1728, height: 1117)
+        XCTAssertEqual(FilmKeys.framePixel(CGPoint(x: -1628, y: 50), display: d, scale: 2, crop: nil),
+                       CGPoint(x: 200, y: 100))
+        // An area film: the box's own pixels, nil outside it.
+        let box = CGRect(x: 100, y: 40, width: 300, height: 200)
+        XCTAssertEqual(FilmKeys.framePixel(CGPoint(x: -1528, y: 90), display: d, scale: 2, crop: box),
+                       CGPoint(x: 200, y: 100))
+        XCTAssertNil(FilmKeys.framePixel(CGPoint(x: -1700, y: 90), display: d, scale: 2, crop: box))
+    }
+
+    func testClicksAreRecordedFoldedAndDragged() {
+        let main = CGDisplayBounds(CGMainDisplayID())
+        let p = CGPoint(x: main.midX, y: main.midY)
+        let keys = FilmKeys.begin()
+        defer { FilmKeys.end(keys) }
+        FilmKeys.noteMouse(button: .left, down: true, location: p, flags: [], clicks: 1, now: 10.0)
+        FilmKeys.noteMouse(button: .left, down: false, location: p, flags: [], clicks: 1, now: 10.05)
+        FilmKeys.noteMouse(button: .left, down: true, location: p, flags: [], clicks: 2, now: 10.2)
+        FilmKeys.noteMouse(button: .left, down: false, location: p, flags: [], clicks: 2, now: 10.25)
+        FilmKeys.noteMouse(button: .right, down: true, location: p, flags: .maskCommand, clicks: 1, now: 11.0)
+        FilmKeys.noteMouse(button: .left, down: true, location: p, flags: [], clicks: 1, now: 12.0)
+        FilmKeys.noteMouse(button: .left, down: false, location: CGPoint(x: p.x + 40, y: p.y),
+                           flags: [], clicks: 1, now: 12.4)
+        // The trackpad's chord is a gesture, not a click.
+        FilmKeys.noteMouse(button: .left, down: true, location: p,
+                           flags: [.maskControl, .maskAlternate, .maskCommand], clicks: 1, now: 12.6)
+        let out = keys.presses(zero: 9.0, duration: 5)
+        XCTAssertEqual(out.map(\.kind), ["double-click", "⌘ right click", "left drag"])
+        XCTAssertTrue(out.allSatisfy(\.click))
+        XCTAssertTrue(out[0].label.hasPrefix("double-click at "), out[0].label)
+        XCTAssertTrue(out[2].label.hasPrefix("left drag "), out[2].label)
+        XCTAssertTrue(out[2].label.contains("→"), out[2].label)
+        XCTAssertEqual(out[0].at, 1.0, accuracy: 0.001, "at the first press")
+        XCTAssertEqual(FilmKeys.cellLabel(out), "clicks: double-click · ⌘ right click · left drag")
+        XCTAssertTrue(FilmKeys.file(out).contains("pixels of the frame-NNNN.jpg"))
+    }
+
+    func testAClickOutsideTheFilmedAreaSaysSo() {
+        XCTAssertEqual(FilmKeys.clickLabel(kind: "left click", from: nil, to: nil, outside: true),
+                       "left click outside the filmed area")
+        XCTAssertEqual(FilmKeys.clickLabel(kind: "left click", from: CGPoint(x: 3, y: 4), to: nil, outside: false),
+                       "left click at 3,4")
+    }
+
+    func testKeysAndClicksShareTheCellsStrip() {
+        let mixed = [FilmKeys.Press(at: 0.1, label: "⌃Space"),
+                     FilmKeys.Press(at: 0.2, label: "left click at 1,2", click: true,
+                                    point: CGPoint(x: 1, y: 2), kind: "left click")]
+        XCTAssertEqual(FilmKeys.cellLabel(mixed), "⌃Space · left click")
+        XCTAssertEqual(FilmKeys.line(mixed), "0:00.1 ⌃Space · 0:00.2 left click at 1,2")
+    }
 }

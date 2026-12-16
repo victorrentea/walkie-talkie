@@ -132,8 +132,41 @@ enum FilmSheet {
             if let thumb = thumbs[n] {
                 let scale = min(cellWidth / CGFloat(thumb.width), cellHeight / CGFloat(thumb.height))
                 let w = CGFloat(thumb.width) * scale, h = CGFloat(thumb.height) * scale
-                ctx.draw(thumb, in: CGRect(x: imageRect.midX - w / 2, y: imageRect.midY - h / 2,
-                                           width: w, height: h))
+                let drawn = CGRect(x: imageRect.midX - w / 2, y: imageRect.midY - h / 2, width: w, height: h)
+                ctx.draw(thumb, in: drawn)
+                // **Each click ringed where it landed** (2026-12-16, `FilmKeys`): its
+                // x,y are the full frame's pixels; the thumbnail is that frame scaled.
+                if let full = pixelWidth(frame.url), full > 0 {
+                    for p in cellKeys[n] where p.click {
+                        guard let at = p.point else { continue }
+                        let k = w / full
+                        let c = CGPoint(x: drawn.minX + at.x * k, y: drawn.maxY - at.y * k)
+                        guard drawn.insetBy(dx: -2, dy: -2).contains(c) else { continue }
+                        if let end = p.end {
+                            let e = CGPoint(x: drawn.minX + end.x * k, y: drawn.maxY - end.y * k)
+                            ctx.setLineCap(.round)
+                            for (width, color) in [(4.0, NSColor.black.withAlphaComponent(0.7)),
+                                                   (2.0, NSColor.systemYellow)] {
+                                ctx.setLineWidth(width)
+                                ctx.setStrokeColor(color.cgColor)
+                                ctx.move(to: c); ctx.addLine(to: e); ctx.strokePath()
+                            }
+                            ctx.setFillColor(NSColor.systemYellow.cgColor)
+                            ctx.fillEllipse(in: CGRect(x: e.x - 3, y: e.y - 3, width: 6, height: 6))
+                        }
+                        let r: CGFloat = 7
+                        let ring = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+                        ctx.setLineWidth(3.5)
+                        ctx.setStrokeColor(NSColor.black.withAlphaComponent(0.7).cgColor)
+                        ctx.strokeEllipse(in: ring)
+                        ctx.setLineWidth(2)
+                        ctx.setStrokeColor((p.kind.contains("right") ? NSColor.systemOrange
+                                                                    : NSColor.systemYellow).cgColor)
+                        ctx.strokeEllipse(in: ring)
+                        ctx.setFillColor(NSColor.systemYellow.cgColor)
+                        ctx.fillEllipse(in: CGRect(x: c.x - 1.5, y: c.y - 1.5, width: 3, height: 3))
+                    }
+                }
             } else {
                 // A frame that could not be read is drawn as a hole rather than
                 // skipped: the grid's positions are the timeline, and a missing
@@ -187,6 +220,14 @@ enum FilmSheet {
         else { return nil }
         CGImageDestinationAddImage(dest, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         return CGImageDestinationFinalize(dest) ? url : nil
+    }
+
+    /// The frame's own width in pixels, read from its header — no decode.
+    private static func pixelWidth(_ url: URL) -> CGFloat? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? NSNumber else { return nil }
+        return CGFloat(w.doubleValue)
     }
 
     /// **Thumbnailed by ImageIO, never by decoding the full frame first.**

@@ -213,7 +213,7 @@ final class ScreenFilm {
         else { FilmBorder.show(on: screen) }
         film.video = FilmVideo.start(displayID: film.displayID, screen: screen, crop: crop,
                                      to: dir.appendingPathComponent("video.mov"))
-        film.keys = FilmKeys.begin()
+        film.keys = FilmKeys.begin(display: crop != nil ? film.displayID : nil, crop: crop)
         film.begin()
         return film
     }

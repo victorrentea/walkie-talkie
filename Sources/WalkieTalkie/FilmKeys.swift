@@ -17,6 +17,15 @@ import AppKit
 /// **What is not here:** this app's own posts (stamped), the side buttons'
 /// ⌃⌥⌘F-keys (gestures, not keys), bare modifiers, and anything typed under
 /// macOS Secure Input (a password field) — the tap is never handed those.
+///
+/// **And the clicks, with where they landed** (2026-12-16). Victor: *"not only
+/// record the keystrokes, but the clicks on the mouse, and on what position did I
+/// click, at what point in time … I was clicking right now in a screen and I wanted
+/// to tell the agent that I've clicked here and there and nothing happened."* A
+/// left or right press (double/triple folded in, a left press that travelled
+/// ≥ 5 pt a drag) is an entry in the same list, its position in the pixels of the
+/// frame it fell on (`frame-NNNN.jpg`, top-left origin) — the numbers an agent can
+/// look up in the picture. The sheet rings the spot on the cell.
 final class FilmKeys {
 
     struct Press: Equatable {
@@ -28,6 +37,17 @@ final class FilmKeys {
         var text = false
         /// The key repeated while held down.
         var held = false
+        /// A mouse press: `label` is `left click at 812,440`, `right click …`,
+        /// `left drag 812,440→900,500`, `left click outside the filmed area`.
+        var click = false
+        /// Where it landed (a drag: where it began), in the frame's own pixels,
+        /// top-left origin; nil outside the filmed area.
+        var point: CGPoint? = nil
+        /// A drag's end, in the same pixels; nil for a click or outside the area.
+        var end: CGPoint? = nil
+        /// `left click`, `⌘ right click`, `double-click`, `left drag` — `label` without
+        /// its position, for the sheet's cell (the ring there shows where).
+        var kind = ""
     }
 
     // MARK: - Recording
@@ -38,10 +58,16 @@ final class FilmKeys {
     private(set) static var recording = false
 
     private var raw: [(at: CFTimeInterval, press: Press)] = []
+    /// **An area film's display and box** (its points, top-left origin) — a click
+    /// is placed in that box's pixels. Nil films the display under the pointer.
+    private var area: (display: CGDirectDisplayID, crop: CGRect)?
+    /// The left press still down: its entry and where it went down (global points).
+    private var leftDown: (index: Int, at: CGPoint)?
 
     /// A new list, and the tap starts filling it. One film at a time.
-    static func begin() -> FilmKeys {
+    static func begin(display: CGDirectDisplayID? = nil, crop: CGRect? = nil) -> FilmKeys {
         let keys = FilmKeys()
+        if let display, let crop { keys.area = (display, crop) }
         lock.lock(); current = keys; recording = true; lock.unlock()
         return keys
     }
@@ -64,6 +90,100 @@ final class FilmKeys {
         }
         guard let press = press(code: code, flags: flags, characters: characters) else { return }
         keys.raw.append((now, press))
+    }
+
+    enum Button { case left, right }
+
+    /// One mouse press or left release from the tap, any thread. `location` is the
+    /// event's (global points, top-left of the main display); `clicks` its
+    /// `mouseEventClickState`.
+    static func noteMouse(button: Button, down: Bool, location: CGPoint, flags: CGEventFlags,
+                          clicks: Int, now: CFTimeInterval = CACurrentMediaTime()) {
+        // The trackpad's chord (left ⌃⌥⌘) makes its clicks gestures, not clicks.
+        if flags.contains(.maskControl), flags.contains(.maskAlternate), flags.contains(.maskCommand) { return }
+        lock.lock(); defer { lock.unlock() }
+        guard let keys = current else { return }
+        let where_ = keys.place(location)
+        if !down {
+            // Only a left release, and only to tell a drag from a click.
+            guard button == .left, let d = keys.leftDown else { return }
+            keys.leftDown = nil
+            guard d.index < keys.raw.count,
+                  hypot(location.x - d.at.x, location.y - d.at.y) >= dragFloor else { return }
+            var p = keys.raw[d.index].press
+            p.kind = p.kind.replacingOccurrences(of: "click", with: "drag")
+                .replacingOccurrences(of: "double-drag", with: "drag")
+            p.end = where_.point
+            p.label = Self.clickLabel(kind: p.kind, from: p.point, to: where_.point,
+                                      outside: where_.outside && p.point == nil)
+            keys.raw[d.index].press = p
+            return
+        }
+        let mods = modifiers(flags)
+        let side = button == .left ? "left" : "right"
+        // A double or triple press folds into the press before it, same button.
+        if clicks >= 2, let last = keys.raw.indices.last, keys.raw[last].press.click,
+           keys.raw[last].press.kind.contains("right") == (button == .right),
+           !keys.raw[last].press.kind.contains("drag"),
+           now - keys.raw[last].at < 1.0 {
+            var p = keys.raw[last].press
+            let fold = (clicks == 2 ? "double" : clicks == 3 ? "triple" : "\(clicks)×") + "-click"
+            p.kind = (mods.isEmpty ? "" : mods + " ") + (button == .left ? fold : "right " + fold)
+            p.label = clickLabel(kind: p.kind, from: p.point, to: nil, outside: p.point == nil)
+            keys.raw[last].press = p
+            if button == .left { keys.leftDown = (last, location) }
+            return
+        }
+        let kind = (mods.isEmpty ? "" : mods + " ") + side + " click"
+        let p = Press(at: 0, label: clickLabel(kind: kind, from: where_.point, to: nil, outside: where_.outside),
+                      click: true, point: where_.point, kind: kind)
+        keys.raw.append((now, p))
+        if button == .left { keys.leftDown = (keys.raw.count - 1, location) }
+    }
+
+    /// A left press that travelled this far (points) before its release is a drag.
+    static let dragFloor: CGFloat = 5
+
+    /// `location` (global points) in the pixels of the frame being filmed.
+    private func place(_ location: CGPoint) -> (point: CGPoint?, outside: Bool) {
+        var id: CGDirectDisplayID = 0
+        var n: UInt32 = 0
+        guard CGGetDisplaysWithPoint(location, 1, &id, &n) == .success, n > 0 else { return (nil, true) }
+        if let area, area.display != id { return (nil, true) }
+        let bounds = CGDisplayBounds(id)
+        let scale = CGDisplayCopyDisplayMode(id).map { CGFloat($0.pixelWidth) / CGFloat(max(1, $0.width)) } ?? 1
+        let p = Self.framePixel(location, display: bounds, scale: scale, crop: area?.crop)
+        return (p, p == nil)
+    }
+
+    /// **Pure**: a global point as a pixel of the frame — the display's own pixels,
+    /// or the area's (`crop`, the display's points from its top-left). Nil outside the area.
+    static func framePixel(_ p: CGPoint, display: CGRect, scale: CGFloat, crop: CGRect?) -> CGPoint? {
+        var local = CGPoint(x: p.x - display.minX, y: p.y - display.minY)
+        if let crop {
+            guard crop.contains(local) else { return nil }
+            local = CGPoint(x: local.x - crop.minX, y: local.y - crop.minY)
+        }
+        return CGPoint(x: (local.x * scale).rounded(.down), y: (local.y * scale).rounded(.down))
+    }
+
+    /// `left click at 812,440`, `left drag 812,440→900,500`, `right click outside the filmed area`.
+    static func clickLabel(kind: String, from: CGPoint?, to: CGPoint?, outside: Bool) -> String {
+        func xy(_ p: CGPoint) -> String { "\(Int(p.x)),\(Int(p.y))" }
+        guard let from else { return kind + (outside ? " outside the filmed area" : "") }
+        if kind.contains("drag") {
+            return kind + " " + xy(from) + "→" + (to.map(xy) ?? "outside the filmed area")
+        }
+        return kind + " at " + xy(from)
+    }
+
+    private static func modifiers(_ flags: CGEventFlags) -> String {
+        var mods = ""
+        if flags.contains(.maskControl) { mods += "⌃" }
+        if flags.contains(.maskAlternate) { mods += "⌥" }
+        if flags.contains(.maskShift) { mods += "⇧" }
+        if flags.contains(.maskCommand) { mods += "⌘" }
+        return mods
     }
 
     /// The list, rebased on the film's first frame and cut at its length, with
@@ -110,11 +230,7 @@ final class FilmKeys {
         let chord = flags.contains(.maskControl) || flags.contains(.maskCommand)
         if flags.contains(.maskControl), flags.contains(.maskAlternate), flags.contains(.maskCommand),
            HotkeyTap.gestureNames[code] != nil { return nil }
-        var mods = ""
-        if flags.contains(.maskControl) { mods += "⌃" }
-        if flags.contains(.maskAlternate) { mods += "⌥" }
-        if flags.contains(.maskShift) { mods += "⇧" }
-        if flags.contains(.maskCommand) { mods += "⌘" }
+        let mods = modifiers(flags)
         if let name = named[code] {
             // A bare space is typing; every other named key is a key.
             if name == "Space", mods.isEmpty { return Press(at: 0, label: " ", text: true) }
@@ -166,9 +282,15 @@ final class FilmKeys {
         return parts.joined(separator: " · ")
     }
 
-    /// `keys.txt`: one key a line, the whole list.
+    /// Any mouse press in the list.
+    static func hasClicks(_ presses: [Press]) -> Bool { presses.contains { $0.click } }
+
+    /// `keys.txt`: one key or click a line, the whole list.
     static func file(_ presses: [Press]) -> String {
-        "# keys pressed during the recording — m:ss.t from its first frame\n"
+        (hasClicks(presses)
+            ? "# keys pressed and mouse clicks made during the recording — m:ss.t from its first frame;\n"
+              + "# a click's x,y are pixels of the frame-NNNN.jpg it fell on, top-left origin\n"
+            : "# keys pressed during the recording — m:ss.t from its first frame\n")
             + presses.map { clock($0.at) + "  " + say($0) }.joined(separator: "\n") + "\n"
     }
 
@@ -185,14 +307,16 @@ final class FilmKeys {
         return cells
     }
 
-    /// A cell's strip: `keys: ⌃Space ×3 · ⌘S`.
+    /// A cell's strip: `keys: ⌃Space ×3 · ⌘S`; a click by its kind alone
+    /// (`left click ×2`), the cell's ring showing where.
     static func cellLabel(_ presses: [Press]) -> String {
         var runs: [(String, Int)] = []
         for p in presses {
-            let s = say(p)
+            let s = p.click ? p.kind : say(p)
             if let last = runs.last, last.0 == s { runs[runs.count - 1].1 += 1 } else { runs.append((s, 1)) }
         }
-        return "keys: " + runs.map { $0.1 > 1 ? "\($0.0) ×\($0.1)" : $0.0 }.joined(separator: " · ")
+        let head = presses.allSatisfy(\.click) ? "clicks: " : hasClicks(presses) ? "" : "keys: "
+        return head + runs.map { $0.1 > 1 ? "\($0.0) ×\($0.1)" : $0.0 }.joined(separator: " · ")
     }
 
     /// The same list as subtitles, for the video: each key shown until the next

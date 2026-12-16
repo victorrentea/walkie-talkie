@@ -418,6 +418,35 @@ Spațiu."* → journal: *⌨️ The keys pressed during a film travel with it*
 - **Not proven: his real keyboard through the installed tap during a real film**, and whether a
   shortcut another app registered system-wide (⌃Space as macOS's input-source switch) reaches the tap.
 
+### 🖱️ …and the clicks, with where they landed (2026-12-16)
+
+Victor: *"not only record the keystrokes, but the clicks on the mouse, and on what position did I
+click, at what point in time … I was clicking right now in a screen and I wanted to tell the agent
+that I've clicked here and there and nothing happened."* → journal: *🖱️ A film carries the clicks too*
+
+- **`HotkeyTap.handle` hands left down/up and right down to `FilmKeys.noteMouse`** while a film runs,
+  next to the key hook — watched, never taken (`FilmKeysTests.testTheTapNotesClicksAndLetsThemThrough`).
+  Not noted: this app's stamped posts, clicks under the trackpad's left ⌃⌥⌘ (`padChordDown` / the
+  three flags — gestures), the middle button (the wheel's crop and film gestures), the side buttons.
+- **One list with the keys** (`Press.click`, `point`, `end`, `kind`): `left click at 812,440`,
+  `⌘ right click at …`, `double-click at …` (a press with `clickState` ≥ 2 folds into the one before,
+  same button, < 1 s), `left drag 812,440→900,500` (a left press whose release is ≥ `dragFloor` 5 pt
+  away), `left click outside the filmed area` (an area film, the press off its box or display).
+- **x,y are the pixels of the `frame-NNNN.jpg` it fell on**, top-left origin (`FilmKeys.framePixel`,
+  pure): the display under the press in its own pixels (`CGDisplayCopyDisplayMode` pixel/point ratio),
+  or for an area film the box's pixels (`begin(display:crop:)`). Measured at the press, on the tap
+  thread — the frame a beat later is the same display, since a whole-display film follows the pointer.
+- **Where it shows**: the same row as the keys, worded `keys I pressed and where I clicked (x,y = pixels
+  of that frame)` when there is a click (`AppDelegate.filmKeysRow` / `filmKeysNote`); `keys.txt` (its
+  header says the coordinates); the video's subtitle track; **the sheet's cell strip** (`clicks: left
+  click`, or mixed with keys without a prefix) **and a ring on the cell's thumbnail** where it landed —
+  yellow (orange for a right click), a line and a dot to a drag's end (`FilmSheet.write`).
+  `AgentRules` unchanged: the row says what it is.
+- Desk: `WT_SHOOT_FILM=3 WT_SHOOT_FILM_KEYS=1 .build/debug/WalkieTalkie` adds a left click (1.0 s), a
+  right click (1.4 s) and a 120 pt left drag (2.0 s) at the pointer — handed to `FilmKeys`, nothing posted.
+- **Not proven: his real mouse through the installed tap during a real film**; no agent eval like
+  `evals/film-keys/` for clicks.
+
 ## The whole display's `● REC` is top-right only (2026-12-10)
 
 Victor: *"bula aia de rec doar în colțul dreapta sus, nu pe toate patru colțurile. Când înregistrez
