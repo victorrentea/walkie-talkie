@@ -87,6 +87,17 @@ CONFIRM = {
 # The decoder is told the three phrases: without it "Gepetto" comes back as "Japitong",
 # "the peto", "Chipotle" (7 of 60 `say` takes heard; 60 of 60 with it).
 HINT = "Hey Santa. Hey Gepetto. Hey Claude."
+# **A decode that loops is not a wake** (2026-12-16): the 10:14 misfire passed on "Hey Santa. Hey
+# Santa. …" ×20 — the decoder echoing its HINT over room sound — and opened Claude Desktop's voice.
+# Of 40 confirmed wakes in the log, every one he said holds the phrases at most twice
+# ("Hey Claude. Hey Santa."); three or more is the loop, and rejected.
+_ANY_PHRASE = re.compile(_HEY + r"(santas?|[gj]h?[eia]p+[eia]t+[oa]s?|claude|claud|clod|cloud|clawed|klaus|claus)\b", re.I)
+LOOP_AT = 3
+
+
+def confirms(word: str, heard: str) -> bool:
+    """The decode ends in *hey <word>*, and is not the decoder looping on its prompt."""
+    return bool(CONFIRM[word].search(heard)) and len(_ANY_PHRASE.findall(heard)) < LOOP_AT
 
 #: `InputDevice.neverRecord`, the same needle: never a microphone this helper opens.
 NEVER_RECORD = ("wh-1000",)
@@ -479,7 +490,7 @@ def main():
                 t0 = time.time()
                 try:
                     heard_text = heard_in(list(ring))
-                    ok = bool(CONFIRM[candidate["word"]].search(heard_text))
+                    ok = confirms(candidate["word"], heard_text)
                 except Exception as e:
                     heard_text, ok = f"(decode failed: {e})", True
                 took = round(time.time() - t0, 2)

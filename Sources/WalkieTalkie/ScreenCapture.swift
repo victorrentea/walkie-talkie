@@ -270,9 +270,17 @@ enum ScreenCapture {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == id }) else { done(nil); return }
                 let me = ProcessInfo.processInfo.processIdentifier
+                // **But this app's own open menu stays in** (2026-12-16, Victor: a crop of the
+                // menu bar menu came out with Docker Desktop's menu and without Walkie's —
+                // *"I just couldn't grab the screenshot of the menu of Walkie Talkie itself"*).
+                // An NSMenu is a window at `.popUpMenu` (101); no panel of this app sits there.
+                let menuLayer = Int(CGWindowLevelForKey(.popUpMenuWindow))
+                let ownMenus = content.windows.filter {
+                    $0.owningApplication?.processID == me && $0.windowLayer == menuLayer
+                }
                 let filter = SCContentFilter(display: display,
                                              excludingApplications: content.applications.filter { $0.processID == me },
-                                             exceptingWindows: [])
+                                             exceptingWindows: ownMenus)
                 let config = SCStreamConfiguration()
                 config.width = Int((size.width * scale).rounded())
                 config.height = Int((size.height * scale).rounded())

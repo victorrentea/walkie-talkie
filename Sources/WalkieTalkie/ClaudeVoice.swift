@@ -41,19 +41,16 @@ final class ClaudeVoice {
 
     // MARK: - The switch
 
-    static let defaultsKey = "wakeOpensClaudeVoice"
-    static let menuTitle = "Hey Claude opens Claude Desktop voice"
-
-    /// **`WT_CLAUDE_VOICE`** (environment, then `elevenlabs.env`), then the menu's
-    /// default. **On** unless one says off.
+    /// **`WT_CLAUDE_VOICE`** (environment, then `elevenlabs.env`). **On** unless one says off.
+    /// **No menu row since 2026-12-16** (Victor: *"I don't need two entries … merge"*): the wake
+    /// row alone, `Wake on "Hey Claude" → Claude Desktop voice`. The row's old default
+    /// (`wakeOpensClaudeVoice`) is no longer read — a stale *off* there had the wake word
+    /// open a Claude Code session behind a menu that no longer says so.
     static var enabled: Bool {
-        get {
-            if let raw = ProcessInfo.processInfo.environment["WT_CLAUDE_VOICE"] ?? ElevenLabsSource.fileValue("WT_CLAUDE_VOICE") {
-                return !["0", "false", "off", "no"].contains(raw.lowercased())
-            }
-            return UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true
+        if let raw = ProcessInfo.processInfo.environment["WT_CLAUDE_VOICE"] ?? ElevenLabsSource.fileValue("WT_CLAUDE_VOICE") {
+            return !["0", "false", "off", "no"].contains(raw.lowercased())
         }
-        set { UserDefaults.standard.set(newValue, forKey: defaultsKey) }
+        return true
     }
 
     static let bundleID = "com.anthropic.claudefordesktop"
@@ -191,6 +188,13 @@ final class ClaudeVoice {
     private var watchTimer: DispatchSourceTimer?
     private var _muted = false
     private var _callPid: pid_t = 0
+    /// 🔼 ← before the call's microphone opened (2026-12-16): the opening is dropped.
+    /// Each opening (a wake, a DJI Link resume) is a generation; a cancel names the one it ends,
+    /// so a flow still finishing on the queue never takes the next opening's cancel or misses its own.
+    private var _gen = 0
+    private var _cancelledGen = -1
+    private func cancelled(_ gen: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return _cancelledGen == gen }
+    private func nextGen() -> Int { lock.lock(); defer { lock.unlock() }; _gen += 1; return _gen }
 
     /// From the flow's start to the call's end. Read from any thread.
     var isBusy: Bool { lock.lock(); defer { lock.unlock() }; return _busy }
@@ -251,6 +255,7 @@ final class ClaudeVoice {
             return
         }
         lock.unlock()
+        let gen = nextGen()
         forgetPause()   // a new call: the paused one is not coming back
         setBusy(true)
         setPhase("opening")
@@ -259,13 +264,13 @@ final class ClaudeVoice {
         let mouse = NSEvent.mouseLocation
         queue.async { [weak self] in
             guard let self else { return }
-            let report = self.run(why: why, mouse: mouse)
+            let report = self.run(why: why, mouse: mouse, gen: gen)
             self.lock.lock(); self._last = report; self.lock.unlock()
             done?(report)
         }
     }
 
-    private func run(why: String, mouse: NSPoint) -> [String: Any] {
+    private func run(why: String, mouse: NSPoint, gen: Int) -> [String: Any] {
         let t0 = CFAbsoluteTimeGetCurrent()
         var steps: [Step] = []
         func ms() -> Int { Int((CFAbsoluteTimeGetCurrent() - t0) * 1000) }
@@ -390,6 +395,12 @@ final class ClaudeVoice {
             step("selected text pasted", pasted.ok, pasted.detail)
         }
 
+        // 🔼 ← while it opened: nothing is pressed (`abortOpening` already freed Walkie).
+        if cancelled(gen) {
+            step("voice button pressed", false, "cancelled by 🔼 ← before the press")
+            return report(ok: false, error: "cancelled")
+        }
+
         // 6. Pressed — **found again after the paste** (2026-12-10, the first live run: the
         // attachment re-rendered the composer and the button found before it answered
         // AXError -25202, invalid element). Re-found until it presses, ≤ `findWait`.
@@ -415,14 +426,28 @@ final class ClaudeVoice {
         let micGate = DispatchSemaphore(value: 0)
         var micAfter: Double?
         var endedEarly: String?
-        watch(from: CFAbsoluteTimeGetCurrent(), pid: pid) { event in
+        watch(from: CFAbsoluteTimeGetCurrent(), pid: pid, gen: gen) { event in
             switch event {
             case .micOpened(let after): micAfter = after
             case .ended(let why): endedEarly = why
             }
             micGate.signal()
         }
-        _ = micGate.wait(timeout: .now() + 16)
+        // **Pressed again when nothing came of it** (2026-12-16, the 10:14 misfire: one press
+        // answered success — Claude Desktop had just left full screen — yet voice mode never
+        // started, and the ticks ran until Victor quit Walkie). The microphone opens 0.25–0.75 s
+        // after a press that took (27 calls, 2026-12-09…16); at `repressAfter` with the start
+        // button still on the new chat, it is pressed once more.
+        if micGate.wait(timeout: .now() + Self.repressAfter) == .timedOut, !cancelled(gen) {
+            let w = Self.mainWindow(of: app) ?? window
+            if let hit = Self.find(in: w, matching: Self.isStartButton), Self.pageIsNewChat(url: hit.page) {
+                let again = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
+                step("voice button pressed again", again == .success,
+                     String(format: "no microphone %.1f s after the first press, the button still there — AXError %d",
+                            Self.repressAfter, again.rawValue))
+            }
+            _ = micGate.wait(timeout: .now() + 16 - Self.repressAfter)
+        }
         if let micAfter {
             step("the call's microphone opened", true, String(format: "%.2f s after the press", micAfter))
         } else {
@@ -436,13 +461,15 @@ final class ClaudeVoice {
     }
 
     static let frontWait: TimeInterval = 8
+    /// No microphone this long after the press = the press did not take (2026-12-16).
+    static let repressAfter: TimeInterval = 2.5
     static let findWait: TimeInterval = 8
 
     // MARK: - The call's watch
 
     /// Polls Claude Desktop's input at 4 Hz. `first` hears the first event; the end
     /// frees the app either way.
-    private func watch(from start: CFAbsoluteTime, pid: pid_t, first: @escaping (CallWatch.Event) -> Void) {
+    private func watch(from start: CFAbsoluteTime, pid: pid_t, gen: Int, first: @escaping (CallWatch.Event) -> Void) {
         var w = CallWatch(startedAt: start, quietEnds: Self.quietEnds)
         var told = false
         var objects: [AudioObjectID] = []
@@ -463,6 +490,13 @@ final class ClaudeVoice {
             // call and the watch ended it as *Claude Desktop quit*.
             let alive = ProcessClock.isAlive(pid)
             let muted = self.isMuted
+            // 🔼 ← before the microphone opened: the watch ends here, as if the call had.
+            if self.cancelled(gen), !w.onCall {
+                timer.cancel()
+                self.lock.lock(); if self.watchTimer === timer { self.watchTimer = nil }; self.lock.unlock()
+                if !told { told = true; first(.ended("cancelled by 🔼 ←")) }
+                return
+            }
             var voiceGone = false
             if muted, alive, now - lookedAt >= 2 {
                 lookedAt = now
@@ -537,6 +571,7 @@ final class ClaudeVoice {
     /// button is on the page (the flash says so). Off main.
     @discardableResult
     func silence() -> Bool {
+        if isBusy, !inCall { abortOpening(); return true }
         guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first else {
             flash("☎️ Claude Desktop is not running"); return false
         }
@@ -557,6 +592,23 @@ final class ClaudeVoice {
         VoiceDialog.chime(on: false)
         flash("🤫 Claude's voice stopped — the chat goes on")
         return true
+    }
+
+    /// **🔼 ← while voice mode is still opening** (2026-12-16, Victor: a misheard *Hey Santa*
+    /// left the ticks running with nothing to stop them but Quit). Before the call's microphone
+    /// opens there is no end button to press: the opening is dropped instead — the ticks stop,
+    /// the flow presses nothing more, its watch ends, Walkie hears again. Claude Desktop stays
+    /// where it is, on the new chat. Any thread.
+    func abortOpening() {
+        lock.lock()
+        guard _busy, _phase != "call" else { lock.unlock(); return }
+        _cancelledGen = _gen
+        lock.unlock()
+        Log.info("🎙️☎️ 🔼 ← — voice mode was still opening; dropped, nothing more is pressed")
+        StartChime.stopConnecting()
+        setPhase("idle")
+        setBusy(false)
+        flash("🗑️ Claude voice cancelled")
     }
 
     // MARK: - DJI Link in a call: Claude stops listening, the call stays (2026-12-14)
@@ -648,6 +700,7 @@ final class ClaudeVoice {
     private func resume() {
         lock.lock(); let pid = pausedPid; lock.unlock()
         forgetPause()
+        let gen = nextGen()
         setBusy(true)
         setPhase("opening")
         StartChime.startConnecting()
@@ -659,7 +712,7 @@ final class ClaudeVoice {
             var press: AXError = .failure
             var tries = 0
             let by = CFAbsoluteTimeGetCurrent() + Self.findWait
-            while press != .success, CFAbsoluteTimeGetCurrent() < by {
+            while press != .success, !self.cancelled(gen), CFAbsoluteTimeGetCurrent() < by {
                 tries += 1
                 if let w = Self.mainWindow(of: app), let hit = Self.find(in: w, matching: Self.isStartButton) {
                     press = AXUIElementPerformAction(hit.element, kAXPressAction as CFString)
@@ -667,6 +720,7 @@ final class ClaudeVoice {
                 }
                 Thread.sleep(forTimeInterval: 0.3)
             }
+            if self.cancelled(gen) { Log.info("🎙️☎️ resume dropped by 🔼 ← — nothing pressed"); return }
             guard press == .success else {
                 Log.info("🎙️☎️ ✗ resume — no \"Use voice mode\" to press after \(tries) look(s) (AXError \(press.rawValue))")
                 StartChime.stopConnecting()
@@ -677,7 +731,7 @@ final class ClaudeVoice {
             }
             Log.info("🎙️☎️ ✓ resume — \"Use voice mode\" pressed (\(tries) look(s))")
             self.setPhase("waiting for the call's microphone")
-            self.watch(from: CFAbsoluteTimeGetCurrent(), pid: pid) { event in
+            self.watch(from: CFAbsoluteTimeGetCurrent(), pid: pid, gen: gen) { event in
                 if case .ended(let why) = event { self.flash("☎️ Claude voice did not resume: \(why)") }
             }
         }

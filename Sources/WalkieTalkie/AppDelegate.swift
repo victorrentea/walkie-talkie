@@ -1876,10 +1876,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         status.onToggleAutoLocal = { [weak self] on in self?.setAutoLocal(on, from: "the Engine menu") }
         status.onToggleWakeWord = { [weak self] on in self?.setWakeWord(on) }
-        status.onToggleClaudeVoice = { on in
-            ClaudeVoice.enabled = on
-            Log.info("☎️ the wake word opens \(on ? "Claude Desktop's voice mode" : "a new Claude Code session") — from the menu")
-        }
         status.onOverrideWakeOnBattery = { [weak self] in self?.overrideWakeOnBattery() }
         status.onToggleLocalLive = { [weak self] on in
             LocalLive.isOn = on

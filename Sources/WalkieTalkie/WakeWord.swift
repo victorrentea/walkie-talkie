@@ -84,7 +84,14 @@ final class WakeWord {
         set { UserDefaults.standard.set(newValue, forKey: "wakeOnBattery") }
     }
 
-    static let menuTitle = "Wake on \"Hey, Claude\" / \"Hey, Santa\""   // no 👂, Victor 2026-12-04
+    /// One row since 2026-12-16 (Victor: *"merge these two menu entries … Wake on Hey Claude,
+    /// and Hey Claude opens Claude Desktop voice"*) — the `Hey Claude opens Claude Desktop voice`
+    /// row is gone. `WT_CLAUDE_VOICE=0` still sends the wake to a new Claude Code session; the
+    /// title says so then. No 👂 (Victor 2026-12-04).
+    static var menuTitle: String {
+        ClaudeVoice.enabled ? "Wake on \"Hey Claude\" → Claude Desktop voice"
+                            : "Wake on \"Hey Claude\" → new Claude Code session"
+    }
 
     /// `WT_WAKE_THRESHOLD`, 0…1. 0.5 is the model card's; fitted to his voice
     /// in `evals/wake-word/`.
