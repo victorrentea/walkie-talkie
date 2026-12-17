@@ -7806,7 +7806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Log.info("⚡ the question thread is back — \(saved.turns.count) turn(s)\(saved.shownAtQuit && fresh ? ", its pop-up reopened" : "")")
         guard saved.shownAtQuit, fresh, let last = saved.turns.last, !last.answer.isEmpty else { return }
         ReplyPanel.quickOpensAtCorner = true
-        ReplyPanel.show(last.answer, from: last.label ?? ReplyPanel.quickMark + "↳ …")
+        ReplyPanel.show(last.answer, from: last.label ?? ReplyPanel.quickMark + ReplyPanel.bsMark + "↳ …")
     }
 
     /// **⚡ The question goes to `QuickAsk`, the answer streams into the reply
@@ -7825,8 +7825,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           checked: ((_ web: String?, _ review: String?) -> Void)? = nil) {
         quickToken += 1
         let token = quickToken
-        // A follow-up's header says so: `⚡ ↳ <the question>`.
-        let label = ReplyPanel.quickMark + (followUp ? "↳ " : "") + question
+        // A follow-up's header says so: `⚡ (BS detector) ↳ <the question>`.
+        let label = ReplyPanel.quickMark + ReplyPanel.bsMark + (followUp ? "↳ " : "") + question
         // **Abroad, the question says where and asks for English** (2026-11-19,
         // `WorkshopCountry`): every stage — answer, 🌐, 😠, 🪏, the Google query — reads it.
         let place = WorkshopCountry.today()

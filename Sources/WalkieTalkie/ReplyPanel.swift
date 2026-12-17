@@ -652,6 +652,10 @@ enum ReplyPanel {
 
     /// The header of every ⚡ quick answer starts with it (`AppDelegate.askQuick`).
     static let quickMark = "⚡ "
+    /// **`(BS detector)` after the ⚡ in every question's header** (2026-12-17, Victor:
+    /// *"add in the top here … in parentheses, B uppercase, B S detector"*) — before the
+    /// question, so the header's `…` never cuts it. The prefix checks still read `quickMark`.
+    static let bsMark = "(BS detector) "
     static let deadHint = "The terminal died already"
     /// **What the name and the 📍 do, on hover** (2026-11-03, Victor: *"la hover pe
     /// numele titlului sesiunii să-mi apară un tooltip mic: Bring forward"*, *"pe

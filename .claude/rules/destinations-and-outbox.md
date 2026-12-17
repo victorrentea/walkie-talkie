@@ -489,6 +489,7 @@ can"*, on his subscription; *"the key to bind it to. I think forward and left"*.
   `HaloDestination.quick`, the 𝓯𝔁 menu's `Question` row, **Question mark** unless picked
   (Liquid cursor until 2026-10-11 — `replace-wispr-and-halo.md`).
   `quickAsk` is an `Envelope` field.
+- **The header reads `⚡ (BS detector) <the question>`** (2026-12-17, Victor: *"add in the top here … in parentheses, B uppercase, B S detector"*): `ReplyPanel.bsMark`, after `quickMark` and before the question (and a follow-up's `↳`), so the header's `…` never cuts it.
 - **The answer streams into the reply pop-up** (`ReplyPanel.live`), header `⚡ <the question>` so
   he sees what was heard, no tty, so only the ✕. It opens at once — an agent's open pop-up steps
   back to the head of the queue, a finished ⚡ one is replaced — and rewrites in place, top edge
