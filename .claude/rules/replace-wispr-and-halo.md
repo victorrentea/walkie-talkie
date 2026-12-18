@@ -352,6 +352,14 @@ will receive the input … [if it is] a hidden terminal … don't display the ar
   character under the caret (the head of a line); anything else → `bounds(location − 1, 1).maxX`.
   VS Code's chat input and IntelliJ's chat are a different story — see the Monaco note of 2026-10-22
   (the column is known to nobody outside the app; the pin stands at the start of its last line).
+- **Claude Desktop's composer: the tree built, then text markers** (2026-12-18, Victor: *"the caret
+  doesn't show up in Claude desktop chat window"*). Every reading there was `no focused element
+  (-25212)`: Electron builds its tree only when asked. On `-25212` from `com.anthropic.claudefordesktop`
+  `axCaretReading` sets `AXManualAccessibility` once a launch (`treeBuilt`, as `ClaudeVoice` does) and
+  asks again; never for VS Code. The composer (`AXTextArea`) then answers `AXBoundsForRange` with an
+  empty rect at the origin, so `markerCaret` asks `AXBoundsForTextMarkerRange` of
+  `AXSelectedTextMarkerRange` — measured 0×29 at the character after `:ie-`, photographed on the spot.
+  A marker box larger than `caretSized` (a whole field, Monaco's answer) is refused.
 - **The outline is 4 pt red — `Glyphs.mapPin`'s `systemRed`, the pin's own (2026-10-26, Victor: *"aceeași culoare cu pin-ul roșu, să se înțeleagă că e aceeași poveste"*; orange until then) — drawn inside the window's edge** (10 pt corners) — a maximised or tiled
   window has no outside. `.floating`, click-through, `sharingType = .none`.
 - **`CaretHalo.headsAt`** replaces the pointer as the heads' centre (`placeHeads`, `headsOrigin`);

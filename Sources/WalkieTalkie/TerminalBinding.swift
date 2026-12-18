@@ -2089,11 +2089,28 @@ final class TerminalBinding {
         return ax.point != nil ? ax : (nil, [ax.miss, ide.miss].compactMap { $0 }.joined(separator: "; "))
     }
 
+    /// Claude Desktop launches whose tree `axCaretReading` has built.
+    private static var treeBuilt: Set<pid_t> = []
+    private static let treeLock = NSLock()
+
     private static func axCaretReading(pid: pid_t, in window: CGRect) -> (point: NSPoint?, miss: String?) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.3)
         var focused: CFTypeRef?
-        let got = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &focused)
+        var got = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &focused)
+        // **Claude Desktop builds its tree only when asked** (2026-12-18, Victor: *"the
+        // caret doesn't show up in Claude desktop chat window"* — every reading since
+        // 2026-11-22 was `no focused element (-25212)`). `AXManualAccessibility`, as
+        // `ClaudeVoice` sets it on the same app, once a launch; then ask again.
+        // **Never VS Code** (screen-reader mode — `terminal-binding.md`).
+        if got == .noValue,
+           NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == claudeDesktop,
+           treeLock.withLock({ treeBuilt.insert(pid).inserted }) {
+            let set = AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            Log.info("🟧 Claude Desktop: AXManualAccessibility for its caret — AXError \(set.rawValue)")
+            Thread.sleep(forTimeInterval: 0.3)
+            got = AXUIElementCopyAttributeValue(app, kAXFocusedUIElementAttribute as CFString, &focused)
+        }
         guard got == .success, let f = focused, CFGetTypeID(f) == AXUIElementGetTypeID() else {
             return (nil, "no focused element (\(got.rawValue))")
         }
@@ -2123,6 +2140,25 @@ final class TerminalBinding {
                   let o = out, CFGetTypeID(o) == AXValueGetTypeID() else { return nil }
             var rect = CGRect.zero
             guard AXValueGetValue(unsafeBitCast(o, to: AXValue.self), .cgRect, &rect), rect.height > 0 else { return nil }
+            return rect
+        }
+        /// **Chromium's own caret: the selection's text-marker range, bounded**
+        /// (2026-12-18). Claude Desktop's composer answers `AXBoundsForRange` with
+        /// an empty rect at the origin, and its `AXBoundsForTextMarkerRange` with
+        /// the caret itself — zero wide, a line tall (measured 0×29 inside a
+        /// 1175×99 field). A box taller than a line is a whole field (Monaco's
+        /// answer, 2026-10-22), not a caret.
+        func markerCaret() -> CGRect? {
+            var marker: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, "AXSelectedTextMarkerRange" as CFString, &marker) == .success,
+                  let m = marker else { return nil }
+            var out: CFTypeRef?
+            guard AXUIElementCopyParameterizedAttributeValue(element, "AXBoundsForTextMarkerRange" as CFString,
+                                                             m, &out) == .success,
+                  let o = out, CFGetTypeID(o) == AXValueGetTypeID() else { return nil }
+            var rect = CGRect.zero
+            guard AXValueGetValue(unsafeBitCast(o, to: AXValue.self), .cgRect, &rect),
+                  rect.height > 0, rect.height <= caretSized.height, rect.width <= caretSized.width else { return nil }
             return rect
         }
         func text(_ location: Int, _ length: Int) -> String? {
@@ -2162,6 +2198,9 @@ final class TerminalBinding {
             } else if let empty = bounds(range.location, 0) {
                 caret = CGPoint(x: empty.minX, y: empty.midY)
             }
+        }
+        if caret == nil, textRoles.contains(role), let m = markerCaret() {
+            caret = CGPoint(x: m.minX, y: m.midY)
         }
         let own = ownFrame()
         if caret == nil, textRoles.contains(role), let own, own.height > 0,
