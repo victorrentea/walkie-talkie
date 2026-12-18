@@ -13324,7 +13324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// `HotkeyTap.onPointClick`: a wheel click while a prompt records (Logi mode).
     /// `cgPoint` is the event's (global, top-left of the main display). The click
-    /// itself reaches no app.
+    /// itself is replayed to the app under it too (2026-12-18 noon).
     private func filePointClick(at cgPoint: CGPoint, moment: Date,
                                 done: ((String?) -> Void)? = nil) {
         DispatchQueue.main.async { [weak self] in

@@ -43,8 +43,7 @@ The middle button held and dragged during a dictation selects a rectangle of the
   dictation. `areaPressHeld`: the press and every drag event under the threshold are swallowed; a drag
   (crop) or a halo dial keeps the release too, so the app underneath sees nothing; a press that ends as
   a click is replayed at the release (`replayMiddleClick`, down + up at the press's point, stamped
-  `replayStamp` so `areaDrag` passes it) — **only during a film since 2026-12-18; otherwise that click is
-  the pointer** (`onPointClick`, `screenshots-and-selection.md`, *👆 A wheel click points at the last picture*). Log `🛞 the held wheel press was a click — replayed …`. At rest
+  `replayStamp` so `areaDrag` passes it) — **always; in a prompt (not a film) it is also the pointer** (`onPointClick`, `screenshots-and-selection.md`, *👆 A wheel click points at the last picture*). Log `🛞 the held wheel press was a click — replayed …`. At rest
   and in a plain dictation the wheel is untouched, as before. The dial still sees the button through
   `CGEventSource.buttonState(.hidSystemState)`.
 

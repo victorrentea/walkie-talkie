@@ -2089,15 +2089,17 @@ final class HotkeyTap {
             // A held press that stayed a click is handed on now, whole.
             if held {
                 if !cropping && !dialed {
-                    // A prompt's wheel click is the pointer; during a film (which
-                    // lists clicks of its own) it still reaches the app.
+                    // A prompt's wheel click is the pointer **and still reaches the
+                    // app** (2026-12-18 noon, Victor: *"I clicked … the wheel on the
+                    // retina to close the tab, and you've blocked the event … just let
+                    // the click go through"*); during a film (which lists clicks of its
+                    // own) it is only replayed.
                     if let point = onPointClick, !FilmKeys.recording {
                         let at = areaPressAtCG, moment = Date()
-                        Log.info("👆 wheel click while a prompt records — the pointer, not replayed")
+                        Log.info("👆 wheel click while a prompt records — the pointer, and replayed")
                         DispatchQueue.global().async { point(at, moment) }
-                    } else {
-                        replayMiddleClick(at: areaPressAtCG)
                     }
+                    replayMiddleClick(at: areaPressAtCG)
                 }
                 return true
             }

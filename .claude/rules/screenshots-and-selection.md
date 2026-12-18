@@ -218,8 +218,9 @@ is unmeasured.** Tests `SelectionFlightTests` (the order and the flip).
 
 - **The wheel's, never the left button's** (the left click did it for one morning; Victor: *"orice click
   ai, orice mă plimb în aplicație … ajunge la prompt. Nu vreau. … click-ul pe rotiță"*). A prompt's held
-  wheel press (Logi mode, `areaPressHeld`) that stays a click is no longer replayed: `HotkeyTap.onPointClick`
-  gets the press's point, and it is filed as `[📸n👆x,y]` where
+  wheel press (Logi mode, `areaPressHeld`) that stays a click: `HotkeyTap.onPointClick`
+  gets the press's point **and the click is still replayed to the app** (noon, Victor: *"I clicked … the
+  wheel on the retina to close the tab, and you've blocked the event … let the click go through"*), and it is filed as `[📸n👆x,y]` where
   he clicked: `n` the newest picture of this prompt that shows that spot (`AppDelegate.pointedFrame`
   over `frameCoverage`, noted at each picture's **press**), x,y in `screenshot-n-original.jpg`'s pixels.
   It rides the selection slot (`clickSource`, like the typed note). No picture of that screen → nothing.
