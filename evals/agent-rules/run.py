@@ -30,10 +30,12 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS_ROOT = os.environ.get("WALKIE_SHOTS") or os.path.expanduser(
     "~/Library/Caches/ro.victorrentea.wispr-relay/shots")
-SHOTS = "2026-11-12-13-09-24"  # a real folder under $WALKIE_SHOTS, one frame in it
 # v3 (2026-11-13): a frame with a dragged box, its cut-out `screenshot-1.jpg` reading
 # "Claude Code v2.1.322" — copied from `fixture-v3/` into $WALKIE_SHOTS at start.
 SHOTS_V3 = "eval-agent-rules-v3"
+# 2026-12-18: the plain cases use it too — their own folder (2026-11-12-13-09-24) was pruned by
+# the 300-frame cap; its 📸0 also has Terminal at the left of the menu bar.
+SHOTS = SHOTS_V3
 AREA = "1085,85→1350,130"
 AREA_LONG = ("[📸1✂️ = user-selected area between corners (x,y) given in its token, cut out at "
              "📁/screenshot-1.jpg; full screen available at -800px and -original.jpg at 1920x1080px]")
@@ -177,6 +179,10 @@ def main():
     fixture = os.path.join(SHOTS_ROOT, SHOTS_V3)
     shutil.rmtree(fixture, ignore_errors=True)
     shutil.copytree(os.path.join(HERE, "fixture-v3"), fixture)
+    # Stamped now (2026-12-18): with the fixture's own old mtimes the app's 300-frame cap
+    # (`ScreenCapture.prune`, oldest first) deleted the copies at its next shot, mid-run.
+    for name in os.listdir(fixture):
+        os.utime(os.path.join(fixture, name))
     results = []
     with cf.ThreadPoolExecutor(args.workers) as pool:
         for r in pool.map(run, jobs):
