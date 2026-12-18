@@ -18082,3 +18082,24 @@ mic-….wav* (`avfaudio error 2003334207`) until the folder was recreated by han
 creates the folder whenever it is asked for, and `dropEmptySessions` leaves alone anything touched in the
 last day. A desk copy on this Mac also hears his mouse and opened a ⚡ question on his 🔼 ←: desk runs go
 in the lab guest.
+
+## 2026-12-18 — 👆 …the wheel's click, not the left button's (agent rules v5)
+
+Victor, the same morning, after using it: *"nu-mi place pentru că orice click ai, orice mă plimb în
+aplicație se consideră, ajunge la prompt. Nu vreau. Mai bine … click-ul pe rotiță … să facă bulinul ăla
+galben mic și să rețină locațiunea … Deci butonul stâng normal nu mai am el interceptat."* **Supersedes the
+left click of the section above** (`isPointClick` and the left button's bookkeeping are gone). A prompt's
+wheel press was already held back in Logi mode and replayed to the app when it stayed a click
+(`areaPressHeld`, 2026-10-08); that click is now `HotkeyTap.onPointClick` instead of `replayMiddleClick` —
+swallowed, the press's own point, the same `filePointClick`, token and ripple. A film still gets the replay;
+Wheel mode (the wheel click ends the dictation there) has no pointer. The rules said *left click*, so they
+went to v5 (`needed` asks v5 of a prompt with a click). Test `PointClickTests` drives the tap's `handle`.
+
+## 2026-12-18 — 🔄 The restart gate counts down on the Retina
+
+Victor: *"Oare poți … un counter pe ecran … restarting în cinci, patru, trei … din cinci în cinci secunde"*,
+then, before it was built into the app: *"give up on that … display yourself on Retina countdown timer …
+the gate itself outside of the actual code should warn. Don't pollute the code of the application."* So the
+pill is the gate's own (`tools/restart-countdown.swift`, run by `restart_gate.py wait --countdown`), not a
+route or a flash in Walkie. Photographed on the Retina from a desk run of the gate alone: `🔄 Walkie Talkie
+restarting in 3`. Rules: `build-and-launch.md`, *The gate counts down on the Retina before it says yes*.

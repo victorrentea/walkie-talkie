@@ -461,6 +461,15 @@ def cmd_wait(args) -> int:
         if v.refused:
             print("⛔️ refused — nothing was restarted", flush=True)
             return 4
+        if v.ready and args.countdown > 0:
+            # **The gate's own countdown, on the Retina** (2026-12-18, Victor: *"the gate itself
+            # outside of the actual code should warn"*): the helper is this script's, never the
+            # app's. A sentence started during it calls it off — back to waiting, a new one later.
+            off = countdown(gate, args.countdown, args.countdown_cmd)
+            if off:
+                print(f"⏸ countdown called off — {off}; waiting again", flush=True)
+                said, noted = None, ""
+                continue
         if v.ready:
             print(f"✅ nothing dictating or transcribing on any engine, {gate.quiet:.0f} s since the"
                   f" last ended dictation — safe to restart"
@@ -476,6 +485,32 @@ def cmd_wait(args) -> int:
             print(f"⏳ waiting for {v.waiting_for}", flush=True)
             said, said_at = key, now
         time.sleep(1)
+
+
+def countdown(gate: Gate, seconds: float, helper: str | None) -> str | None:
+    """`seconds` of the gate staying open, the helper's pill on the Retina meanwhile. None = it held
+    to the end; else why it was called off (the helper is killed by its own pid)."""
+    print(f"🔄 restarting in {int(seconds)} s — the countdown is on the Retina", flush=True)
+    shown = None
+    if helper and os.access(helper, os.X_OK):
+        try:
+            shown = subprocess.Popen([helper, str(int(seconds)), "Walkie Talkie"],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as e:
+            print(f"⚠️  the countdown pill could not be shown ({e}) — counting down anyway", flush=True)
+    end = time.time() + seconds
+    try:
+        while time.time() < end:
+            time.sleep(min(0.5, max(0.0, end - time.time())))
+            if not app_running():
+                return None
+            v, _ = observe_live(gate, time.time())
+            if v.refused or not v.ready:
+                return v.waiting_for or v.note or "the gate closed"
+        return None
+    finally:
+        if shown and shown.poll() is None:
+            shown.terminate()
 
 
 def cmd_once(_args) -> int:
@@ -506,6 +541,9 @@ def main(argv: list[str]) -> int:
     w.add_argument("--quiet", type=float, default=QUIET_AFTER_DELIVERY,
                    help="seconds after the last ended dictation (never below 5)")
     w.add_argument("--max-wait", type=float, default=1800.0)
+    w.add_argument("--countdown", type=float, default=0.0,
+                   help="once open, stay open this long with a pill on the Retina before saying yes")
+    w.add_argument("--countdown-cmd", default=None, help="the pill's binary (tools/restart-countdown.swift)")
     w.add_argument("--force", action="store_true",
                    help="a human's: go past an app that has not answered for 60 s (asks to type `force`)")
     w.set_defaults(func=cmd_wait)

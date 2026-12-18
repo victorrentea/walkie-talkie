@@ -384,3 +384,17 @@ Full history and reasoning: docs/journal.md — see the sections named after eac
   in `ElementPicker.respond`). **`respond` repairs any non-JSON body and logs its key paths**
   (`🧹 an answer that was not JSON, repaired — …`) instead of aborting — `try?` never catches the
   Objective-C exception it throws. The value that went bad is not known; the next one is logged.
+
+## The gate counts down on the Retina before it says yes (2026-12-18)
+
+Victor: *"display yourself on Retina countdown timer … the gate itself outside of the actual code should
+warn. Don't pollute the code of the application."* Once the gate is open, `restart_gate.py wait
+--countdown N` holds it open N more seconds (`RELAY_COUNTDOWN`, default 10, `0` = none; none on
+`--dry-run`) with `tools/restart-countdown.swift`'s pill at the bottom of the built-in display —
+`Walkie Talkie restarting in 10 s`, then `5`, `4` … `1`; click-through, never activating. A sentence
+started meanwhile calls it off (`⏸ countdown called off — …; waiting again`, the pill killed by its pid)
+and a new one runs at the next quiet. `relay-restart.sh` compiles the pill into `~/.walkie-talkie/bin/`
+when the source is newer; no `swiftc` → the countdown runs without it. **Nothing of it is in the app.**
+**Never edit `relay-restart.sh` while a run of it is going** — bash reads the file as it runs (a run
+finished with `unexpected EOF` after an edit, harmless that time because it was past the relaunch).
+

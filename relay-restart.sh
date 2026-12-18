@@ -7,7 +7,8 @@
 #   --build      build and sign into the staging folder first (ungated — a build may
 #                happen while he dictates); the bundle is swapped into /Applications
 #                only after the gate and the quit, right before the relaunch
-#   --dry-run    wait for the gate and say it would restart; touch nothing
+#   --dry-run    wait for the gate and say it would restart; touch nothing (no countdown)
+#   RELAY_COUNTDOWN=N  seconds of countdown pill on the Retina once the gate opens (default 10, 0 = none)
 #   --max-wait   give up after this long (default 1800 s = 30 min), exit 3
 #   --quiet      seconds since the last ended dictation (default 5, never below 5)
 #   --force      a HUMAN's, at a terminal: go past an app that has not answered for 60 s
@@ -95,8 +96,26 @@ relay_ports() { WALKIE_HOME="$RELAY_HOME" wt_ports; }
 # Block until the gate is open (see above). Exit status 3 when --max-wait ran out.
 # Exit status 4 when it refuses (the app has not answered for 60 s).
 relay_wait_idle() {
+  local count=0 pill=""
+  # **The gate's countdown on the Retina** (2026-12-18): once quiet, ${RELAY_COUNTDOWN:-10} s more
+  # with a pill saying so, called off by a sentence started meanwhile. The pill is this script's
+  # own (`tools/restart-countdown.swift`, compiled once), never the app's. Not on --dry-run.
+  if [ "${dry:-0}" != 1 ] && [ "${RELAY_COUNTDOWN:-10}" != 0 ]; then
+    count="${RELAY_COUNTDOWN:-10}"; pill="$(relay_countdown_pill)"
+  fi
   python3 "$RELAY_DIR/tools/restart_gate.py" wait --quiet "${RELAY_QUIET:-5}" \
-    --max-wait "${RELAY_MAX_WAIT:-1800}" ${RELAY_FORCE:+--force}
+    --max-wait "${RELAY_MAX_WAIT:-1800}" ${RELAY_FORCE:+--force} \
+    --countdown "$count" ${pill:+--countdown-cmd "$pill"}
+}
+
+# The countdown pill's binary, compiled when the source is newer; nothing if swiftc fails.
+relay_countdown_pill() {
+  local src="$RELAY_DIR/tools/restart-countdown.swift" bin="$RELAY_HOME/bin/restart-countdown"
+  if [ ! -x "$bin" ] || [ "$src" -nt "$bin" ]; then
+    mkdir -p "$RELAY_HOME/bin"
+    swiftc -O "$src" -o "$bin" >/dev/null 2>&1 || { echo "⚠️ the countdown pill did not compile — counting down without it" >&2; return 0; }
+  fi
+  echo "$bin"
 }
 
 # The tty it was pointed at, or nothing. Read *before* standing the app down —
