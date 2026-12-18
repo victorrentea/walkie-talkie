@@ -1068,6 +1068,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// off** — a Logi gesture ends with the mouse already moved, so there is no
     /// release worth waiting for and the shot is taken at the press.
     private var contextAtWheelRelease = false
+    /// **No 📸0 for a sentence opened by the bind chord** (2026-12-18, Victor:
+    /// *"când leg un terminal cu left button hold și apoi apăs forward, să nu
+    /// facă și poza … că fac poza la terminal"*): ◀️ held + 🔼 binds the terminal
+    /// in front and talks to it, so the context frame would only be a picture
+    /// of the terminal the prompt is going into. Set by `startDictation(noContext:)`,
+    /// read by `captureContext`; the shutter, crops and films still attach.
+    private var noContextShot = false
 
     // MARK: - The cancelled sentence, kept for five minutes
 
@@ -2954,7 +2961,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeys.onGestureBindAndDictate = { [weak self] in
             guard let self = self else { return }
             guard self.bindFrontmostTerminal(toggle: false) != nil else { return }
-            DispatchQueue.main.async { self.startDictation() }
+            DispatchQueue.main.async { self.startDictation(noContext: true) }
         }
         // ⬇️ held on the **back** button, mouse moved down. **The same call the
         // menu's Disconnect row makes**, so the gesture cannot end up meaning
@@ -6888,7 +6895,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// press, so the picture is of the screen his finger left.
     private func startDictation(spawn: Bool = false, paste: Bool = false,
                                 deferContext: Bool = false, clean: Bool = false, quick: Bool = false,
-                                followUp: Bool = false, wake: Bool = false) {
+                                followUp: Bool = false, wake: Bool = false, noContext: Bool = false) {
         // **☎️ Claude Desktop's voice call holds the room** (2026-12-09, `ClaudeVoice`):
         // both apps would hear him, so no Walkie sentence opens until the call ends.
         if ClaudeVoice.shared.isBusy, !(listening || source.isRecording) {
@@ -7028,6 +7035,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkeys.ownCleanSentence = clean
         submitAfterClean = false
         contextAtWheelRelease = deferContext
+        noContextShot = noContext
         // **W19 (2026-09-28): the folder menu only for a start the source took**
         // — with Wispr quit, 🔼 ↑ opened the menu and left `spawnPending` up for
         // a sentence that never started (TW15, 4/4 in the lab).
@@ -7097,6 +7105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             pasteMode = false
             caretPrompt = false
             contextAtWheelRelease = false
+            noContextShot = false
             overlay.flash("⚠️ \(why)", duration: 6)
             Log.error("\(source.name) did not start: \(why) — the gesture's flags cleared (spawnPending, pasteMode)")
             if parkedHere { liveSentence = nil; unparkIfIdle() }
@@ -8594,6 +8603,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dictationInFlight = false
         contextShotPending = false
         contextAtWheelRelease = false
+        noContextShot = false
         stateLock.unlock()
 
         guard !answeringInBackground else { return }
@@ -8869,8 +8879,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // **Capture: Screen at Start** (2026-10-15): off, the sentence
         // is booked exactly as before — the selection cleared, the clock
         // started, the ring grown — and 📸0 is simply not taken.
-        let takesPicture = AutoAttach.isOn(.screenshot)
-        if !takesPicture { Log.info("context screen skipped — Capture: Screen at Start is off") }
+        let takesPicture = AutoAttach.isOn(.screenshot) && !noContextShot
+        if noContextShot {
+            Log.info("context screen skipped — the sentence was opened by the bind chord (◀️ held + 🔼)")
+        } else if !takesPicture { Log.info("context screen skipped — Capture: Screen at Start is off") }
 
         stateLock.lock()
         let alreadyOpen = dictationInFlight
@@ -15258,7 +15270,7 @@ extension AppDelegate {
         var transcriptDisowned = false
         // the kind and the destination
         var localRecordingApp: String?
-        var kamikaze = false, contextAtWheelRelease = false
+        var kamikaze = false, contextAtWheelRelease = false, noContextShot = false
         var modelPick: ModelPick?
         var carriedQuestions: [QuickAsk.Turn] = []
         var interrupt = false, interruptTouched = false
@@ -15335,6 +15347,7 @@ extension AppDelegate {
         pendingFilms = []
         stateLock.lock()
         e.contextAtWheelRelease = contextAtWheelRelease
+        e.noContextShot = noContextShot
         e.pendingSelection = pendingSelection; e.pendingSelectionAt = pendingSelectionAt
         e.pendingSelectionIn = pendingSelectionIn; e.pendingSelectionMarker = pendingSelectionMarker
         e.pendingExtraSelections = pendingExtraSelections
@@ -15348,6 +15361,7 @@ extension AppDelegate {
         e.dictationStartedAt = dictationStartedAt
         e.dictationInFlight = dictationInFlight; e.contextShotPending = contextShotPending
         contextAtWheelRelease = false
+        noContextShot = false
         pendingSelection = nil; pendingSelectionAt = nil; pendingSelectionIn = nil; pendingSelectionMarker = nil
         pendingExtraSelections = []
         pendingScreen = nil; pendingShots = []
@@ -15384,6 +15398,7 @@ extension AppDelegate {
         pendingFilms = e.pendingFilms
         stateLock.lock()
         contextAtWheelRelease = e.contextAtWheelRelease
+        noContextShot = e.noContextShot
         pendingSelection = e.pendingSelection; pendingSelectionAt = e.pendingSelectionAt
         pendingSelectionIn = e.pendingSelectionIn; pendingSelectionMarker = e.pendingSelectionMarker
         pendingExtraSelections = e.pendingExtraSelections

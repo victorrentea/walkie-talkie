@@ -1251,6 +1251,10 @@ e nou — să afișeze pentru trei secunde, cu opțiunea de 80% pentru două sec
   its own used to be re-placed under the pointer every frame, but as a chip row it needs no
   placement of its own, only `setPasteHint(true)`/`layoutContent()`. When it is the chip's only row
   it is also what puts the chip on screen at all (`refreshPresence` counts rows).
+- **Under the destination row, never above it** (2026-12-18, Victor: *"să apară ăla sub iconița mică de
+  Walkie Talkie … ca să nu mai sară iconița"*). The chip hangs from its top edge, so the row laid out
+  above `titleRow` moved the walkie down a row when it came and back when it went; now it follows
+  `titleRow` (☠️ Kamikaze, when up, stays last).
 - Dropped in a cut when a ring goes up (`syncBorrowedGestures`): a hint about the last sentence has
   nothing to say over this one. `POST /test/paste-hint` fires one from a desk,
   `GET /test/state.pasteHint` reads it back, `WT_SHOOT_HINT=<path>` draws it on both grounds at its

@@ -2392,16 +2392,6 @@ private let heardLabel = NSTextField(labelWithString: "")
             localNowRow.isHidden = true
         }
 
-        // The paste row, the same way — see `pasteRow`.
-        if pasteHint {
-            pasteInfo.sizeToFit()
-            layoutGlyphRow(pasteRow, glyph: pasteGlyph, label: pasteInfo, width: innerWidth)
-            pasteRow.isHidden = false
-            rows.append((pasteRow, recordRowHeight))
-        } else {
-            pasteRow.isHidden = true
-        }
-
         // **The quotation.** A highlight is part of *this* message — it was read
         // at the shutter, it rides out with the words, and it goes when they do —
         // so it sits with the frames above it. (The ⌘⇧ pick row under it went
@@ -2452,6 +2442,21 @@ private let heardLabel = NSTextField(labelWithString: "")
             rows.append((titleRow, titleRowHeight))
         } else {
             titleRow.isHidden = true
+        }
+
+        // The paste row, the same way — see `pasteRow`. **Under the walkie, not
+        // over it** (2026-12-18, Victor: *"să apară ăla sub iconița mică de Walkie
+        // Talkie … ca să nu mai sară iconița"*): the chip hangs from its top edge,
+        // so a row put above the destination row moved the walkie down by a row
+        // when the hint came and back up when it went. Below it, only the chip's
+        // foot moves.
+        if pasteHint {
+            pasteInfo.sizeToFit()
+            layoutGlyphRow(pasteRow, glyph: pasteGlyph, label: pasteInfo, width: innerWidth)
+            pasteRow.isHidden = false
+            rows.append((pasteRow, recordRowHeight))
+        } else {
+            pasteRow.isHidden = true
         }
 
         // **☠️ Kamikaze, always the chip's last row** (2026-11-22, Victor:

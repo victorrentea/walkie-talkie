@@ -190,7 +190,7 @@ yields to `--label`).
   sentence a fast engine answers within the second; the key itself works from the first sample,
   `localNowRowDelay`), gone when the words land; `💻 Local now (loading)  ⌘⌃X` while the local
   weights are down (the key still works). Built like `📋 Re-paste ⌘V` (`installEmojiRow`,
-  `layoutGlyphRow`, both halo branches), placed after `☠️ Kamikaze` and before the paste row. A
+  `layoutGlyphRow`, both halo branches), placed after `☠️ Kamikaze`; the paste row sits under the destination row since 2026-12-18. A
   0.25 s tick runs while a take is available, to keep the second and `(loading)` honest. States
   page: `transcribing-local-now`, `transcribing-local-now-loading`. → `mouse-gestures.md`, *⌘⌃X*
   **With *Backup Local Pre-Transcribe* ON the row is the countdown `💻 local in 3s / ⌘⌃X ...`**
