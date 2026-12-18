@@ -839,7 +839,7 @@ final class WisprFlowSource: DictationSource {
     /// - **Read once.** Every caller on the delivery path comes here, so a
     ///   delivery costs one read rather than one per branch that wondered.
     static func pasteboardString() -> String? {
-        Clipboard.with { board in
+        Clipboard.read { board in
             guard board.types?.contains(.string) == true else { return nil }
             let before = board.changeCount
             let text = board.string(forType: .string)

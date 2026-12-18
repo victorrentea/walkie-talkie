@@ -103,7 +103,7 @@ enum CopiedItem {
         // The GIF's bytes or the page's `<img src>`, read under the lock and
         // fetched after it — a download must not hold the pasteboard.
         var gif: Data?, html: String?
-        let item = Clipboard.with { board -> CopiedItem? in
+        let item = Clipboard.read { board -> CopiedItem? in
             guard board.changeCount == count, let types = board.types else { return nil }
             if isSecret(types.map(\.rawValue)) {
                 Log.info("📋 clipboard moved (\(count)) — concealed, not attached")

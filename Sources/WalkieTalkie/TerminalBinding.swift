@@ -2789,7 +2789,7 @@ final class TerminalBinding {
     static let claudeDesktop = "com.anthropic.claudefordesktop"
 
     private static func paste(_ text: String, into app: NSRunningApplication) -> Bool {
-        let saved = Clipboard.with { $0.string(forType: .string) }
+        let saved = Clipboard.read { $0.string(forType: .string) }
 
         Clipboard.write(text)
         PasteboardTimeline.noteOwnWrite("terminal paste")

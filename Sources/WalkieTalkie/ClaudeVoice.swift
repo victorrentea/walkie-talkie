@@ -871,7 +871,7 @@ final class ClaudeVoice {
     /// **The board's sentence comes back** after (Q17: it holds the last sentence). Off main.
     static func pasteImage(at path: String, into app: AXUIElement, pid: pid_t) -> (ok: Bool, detail: String) {
         guard let png = pngData(of: path, maxEdge: pasteEdge) else { return (false, "could not read \(path)") }
-        let saved = Clipboard.with { $0.string(forType: .string) }
+        let saved = Clipboard.read { $0.string(forType: .string) }
         Clipboard.with { pb in
             pb.clearContents()
             pb.setData(png, forType: .png)
@@ -901,7 +901,7 @@ final class ClaudeVoice {
     /// A string pasted at the composer's focus (left there by `pasteImage`, or focused
     /// here), the board's sentence back after (Q17). Off main.
     static func pasteText(_ text: String, pid: pid_t) -> (ok: Bool, detail: String) {
-        let saved = Clipboard.with { $0.string(forType: .string) }
+        let saved = Clipboard.read { $0.string(forType: .string) }
         Clipboard.write(text)
         PasteboardTimeline.noteOwnWrite("claude voice selection")
         let app = AXUIElementCreateApplication(pid)

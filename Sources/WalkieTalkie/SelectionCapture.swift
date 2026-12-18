@@ -149,20 +149,20 @@ enum SelectionCapture {
         }
         guard Clipboard.changeCount != before else { return nil }
 
-        let copied = Clipboard.with { $0.string(forType: .string) }?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let copied = Clipboard.read { $0.string(forType: .string) }?.trimmingCharacters(in: .whitespacesAndNewlines)
         Clipboard.with { restoreClipboard($0, saved) }
         return (copied?.isEmpty == false) ? copied : nil
     }
 
     /// Snapshot every representation of the current clipboard item so restoring
     /// doesn't silently downgrade a rich copy (an image, RTF, a file URL) to
-    /// plain text. The lock is taken per type, not round the whole loop: a
-    /// lazily provided type is a round trip to its owner, and main's 20 Hz
-    /// `PasteboardTimeline.tick` waits on the same lock.
+    /// plain text. One hop to main per type, not one round the whole loop: a
+    /// lazily provided type is a round trip to its owner, and main should
+    /// breathe between two of them (`Clipboard.read` — why main at all).
     private static func snapshotClipboard() -> [NSPasteboard.PasteboardType: Data] {
         var saved: [NSPasteboard.PasteboardType: Data] = [:]
-        for type in Clipboard.with({ $0.types }) ?? [] {
-            if let data = Clipboard.with({ $0.data(forType: type) }) { saved[type] = data }
+        for type in Clipboard.read({ $0.types }) ?? [] {
+            if let data = Clipboard.read({ $0.data(forType: type) }) { saved[type] = data }
         }
         return saved
     }

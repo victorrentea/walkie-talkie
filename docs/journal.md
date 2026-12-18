@@ -18103,3 +18103,34 @@ the gate itself outside of the actual code should warn. Don't pollute the code o
 pill is the gate's own (`tools/restart-countdown.swift`, run by `restart_gate.py wait --countdown`), not a
 route or a flash in Walkie. Photographed on the Retina from a desk run of the gate alone: `🔄 Walkie Talkie
 restarting in 3`. Rules: `build-and-launch.md`, *The gate counts down on the Retina before it says yes*.
+
+## 2026-12-18 — 💥 The board is read on main: AppKit's paste telemetry races a background read
+
+The app died at 15:57:31, the instant a bound prompt opened 2.5 s after a selection gesture
+(`👁 he selected something 2.5s ago`), take 64. `Walkie Talkie-2026-12-18-155735.ips`: SIGSEGV at
+`0x68166` on `selectionQueue`, `probeRecentSelection` → `SelectionCapture.read` → `readViaClipboardProbe`
+→ `snapshotClipboard` → `data(forType:)` → `CFPasteboardCopyData` →
+`-[_CFPasteboardEntry requestDataForPasteboard:generation:immediatelyAvailableResult:]` (+1008) →
+`_CFXPCCreateXPCObjectFromCFObject` → `__CFXPCDictionaryApplier` → `CFGetTypeID`. Before the ⌘C, in the
+save. No other thread was in pasteboard code (the 2026-10-09 lock held); main was in `sendEvent` with a
+window-moved event. The automatic crash session found no cause and changed nothing.
+
+Read off CoreFoundation's and AppKit's disassembly (macOS 26.7.3): the call at +1004 serialises
+`pasteboard + 0x70`, a dictionary, into the `com.apple.pboard.request-data` message without retaining it.
+The only writer of that field is `CFPasteboardSetTelemetry` — release the old, retain the new, no queue,
+no lock — and AppKit calls it through `_NS_SetBasicPasteTelemetry` from
+`-[NSApplication _nextEventMatchingEventMask:untilDate:inMode:dequeue:]`, a fresh dictionary for **every
+event the main thread dequeues** (and from `sendAction:to:from:`). A read that must ask the daemon, off
+main, while main dequeues one event: use-after-free in the system's code. A plain reader under lldb never
+reaches the setter — it is the event loop's alone, which is why the 20 reads the first session tried
+could not fail.
+
+The fix: `Clipboard.read` runs the body on main (`DispatchQueue.main.sync`, under the same lock), and the
+seven places that read contents use it — the probe's save and its copied string, `AutoAttach.read`,
+`WisprFlowSource.pasteboardString`, the three *save the sentence before a paste* reads. `changeCount`
+and the writes stay where they were: they never reach `requestDataForPasteboard`, and the event tap must
+not wait on main. The cost is the one refused on 2026-10-09 — main waits while another app supplies
+promised data — which is every app's ⌘V. **Not reproduced on the desk**: the window is one event wide
+and a loop would have to rewrite Victor's clipboard between reads; the evidence is the report plus the
+disassembly.
+

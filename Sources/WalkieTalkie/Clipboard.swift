@@ -33,6 +33,44 @@ enum Clipboard {
         return try body(NSPasteboard.general)
     }
 
+    /// **Every read of the board's contents, on the main thread** (2026-12-18).
+    ///
+    /// The app died at 15:57:31 on `selectionQueue`, inside CoreFoundation,
+    /// while the drag probe was saving the board before its ⌘C:
+    ///
+    ///     EXC_BAD_ACCESS — CFGetTypeID → __CFXPCDictionaryApplier
+    ///       → _CFXPCCreateXPCObjectFromCFObject
+    ///       → -[_CFPasteboardEntry requestDataForPasteboard:generation:…]
+    ///       → CFPasteboardCopyData → -[NSPasteboard dataForType:]
+    ///       → SelectionCapture.snapshotClipboard()
+    ///
+    /// No other thread of ours was in pasteboard code — the lock above held.
+    /// The other party is AppKit: for **every event the main thread dequeues**
+    /// (`-[NSApplication _nextEventMatchingEventMask:…]` →
+    /// `_NS_SetBasicPasteTelemetry` → `CFPasteboardSetTelemetry`) it builds a
+    /// fresh *paste telemetry* dictionary and swaps it into the general
+    /// pasteboard — release the old, retain the new, no lock, no queue. And a
+    /// read whose bytes are not yet in this process (`requestDataForPasteboard`,
+    /// the round trip to the pasteboard daemon) serialises that same dictionary
+    /// into its XPC request without retaining it. A background read plus one
+    /// event on main in that instant is a use-after-free in macOS's own code
+    /// (26.7.3, read off the disassembly; main was in `sendEvent` with a
+    /// window-moved event it had just dequeued). AppKit's unwritten contract is
+    /// that the board is *read* on the thread that dequeues events.
+    ///
+    /// So a read hops to main, where no event can be dequeued under it. The
+    /// price is the one 2026-10-09 refused: main waits while another app
+    /// supplies promised data — as every app's main thread does on ⌘V.
+    /// `changeCount` and the writes never reach that request and stay on the
+    /// caller's thread, under the lock (the event tap must not wait on main).
+    ///
+    /// **Never call it from inside `with` off the main thread** — the caller
+    /// would hold the lock main is about to take.
+    static func read<T>(_ body: (NSPasteboard) -> T) -> T {
+        if Thread.isMainThread { return with(body) }
+        return DispatchQueue.main.sync { with(body) }
+    }
+
     static var changeCount: Int { with { $0.changeCount } }
 
     /// Replace the board with one string — every write this app makes.
