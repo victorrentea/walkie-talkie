@@ -303,7 +303,7 @@ session to be active right now"*.
   is already working in that project below the entry for that project … a bit indented to the
   right. So there are no more sub menus … leave Active Terminals … this extra space in front allows
   you also space to put the checkbox"*) — supersedes the chevron-and-submenu below. Each session is
-  a `FolderRow` with `indent` (`sessionIndent` 8 pt), `sessionFont` 15 pt, `sessionHeight` 24 pt,
+  a `FolderRow` with `indent` (`sessionIndent` 8 pt; 0 since 2026-12-18, the ✓ in `sessionGutter` 12 pt — Victor: *"mai redu spațiul din stânga rândurilor"*), `sessionFont` 15 pt, `sessionHeight` 24 pt,
   under its folder: the ✓ in the indent, the idle time or the rocking ball (2026-12-18; a ⏳ until then), Terminal's icon, the name; no star. A click
   binds it (`redirectSpawn`), exactly as an *Active Terminals* pick. The folder row's click still
   opens a new session. **Only *Active Terminals* keeps a submenu.**

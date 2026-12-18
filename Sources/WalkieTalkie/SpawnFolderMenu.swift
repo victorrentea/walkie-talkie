@@ -329,7 +329,12 @@ enum SpawnFolderMenu {
     /// How far a session line is pushed in under its folder — the room the ✓
     /// sits in (2026-10-09, *"this extra space in front allows you also space
     /// to put the checkbox"*).
-    static let sessionIndent: CGFloat = 8
+    /// **0 since 2026-12-18** (8 until then; Victor: *"mai redu spațiul din stânga
+    /// rândurilor"*) — the idle column in front of the terminal icon indents the line.
+    static let sessionIndent: CGFloat = 0
+    /// The ✓ column of a session line — just the tick's width (`checkGutter`, 18,
+    /// is the submenus' `NSMenu` state column) (2026-12-18).
+    static let sessionGutter: CGFloat = 12
 
     // MARK: - State
 
@@ -615,7 +620,7 @@ enum SpawnFolderMenu {
             let fraction = fractions[n % fractions.count]
             n += 1
             let height: CGFloat = session ? 9 : 11
-            var x = f.minX + rowInset + (session ? sessionIndent + checkGutter : 0)
+            var x = f.minX + rowInset + (session ? sessionIndent + sessionGutter + idleColumn + idleGap : 0)
             if view is FolderRow || view === workspaceRow {
                 // The mark's (or Terminal's icon's) place, as a rounded square.
                 let side: CGFloat = session ? iconSize - 4 : markSize - 4
@@ -793,7 +798,7 @@ enum SpawnFolderMenu {
         // long title truncates, the stats never do.
         let sessionWidth = sessions
             .map { min(maxNameWidth, (sessionText($0) as NSString).size(withAttributes: [.font: sessionFont]).width
-                   + sessionIndent + checkGutter + idleColumn + idleGap + iconSize + iconGap)
+                   + sessionIndent + sessionGutter + idleColumn + idleGap + iconSize + iconGap)
                    + contextWidth($0.contextTokens) }
             .max() ?? 0
         let widest = max(min(maxNameWidth, folderWidth), sessionWidth)
@@ -1694,7 +1699,7 @@ final class FolderRow: NSView {
                 let tick = NSAttributedString(string: "✓", attributes: [.font: font, .foregroundColor: ink])
                 tick.draw(at: NSPoint(x: x, y: (bounds.height - tick.size().height) / 2))
             }
-            x += SpawnFolderMenu.checkGutter
+            x += SpawnFolderMenu.sessionGutter
             // **Idle for, left of the terminal icon — or, working, a half-full ball
             // rocking left–right** (2026-12-18, Victor: *"în stânga rândului timpul de
             // când sunt inactive / sau clepsidra dacă acum rulează (ideal … bila pe
