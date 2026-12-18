@@ -1,10 +1,10 @@
-# click-proof — a left click as a pointer (2026-12-18)
+# click-proof — a click as a pointer (2026-12-18)
 
 Victor, 2026-12-18: *"Atunci când apăs cu mouse-ul butonul stâng, pe ecranul pe care s-a făcut și
 poză, aș vrea ca promptul dat agentului să-i spună că am apăsat cu mouse-ul la poziția aia … să
 fim mai rapid decât a trage decupajul … și fă niște evaluări să verifici că se înțelege agentul."*
 
-A bare left click while a prompt records travels as `[📸n👆x,y]` where he clicked in the words:
+A wheel click while a prompt records (a left click, the first morning) travels as `[📸n👆x,y]` where he clicked in the words:
 `n` is the newest picture of the prompt that shows that spot, `x,y` its pixels. **Does an agent
 find what he clicked on?**
 

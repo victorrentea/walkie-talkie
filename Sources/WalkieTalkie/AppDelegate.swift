@@ -13289,7 +13289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.setQuotes(quotes, pulse: .typed)
     }
 
-    // MARK: - A left click points at the last picture (2026-12-18)
+    // MARK: - A wheel click points at the last picture (2026-12-18)
 
     /// The `source` a click row carries in `pendingExtraSelections`; its `text`
     /// is the token's inside, `📸2👆1204,388`. A selection's slot and marker, so
@@ -13298,7 +13298,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The long envelope's row for `📸n👆x,y` — `AgentRules.text`'s bullet,
     /// for an agent without the rules. Measured: `evals/click-proof/`.
-    static let clickLegend = "[📸n👆x,y = a left click I made there while speaking — I am pointing at "
+    static let clickLegend = "[📸n👆x,y = a wheel click I made there while speaking — I am pointing at "
         + "what is under that spot; x,y are pixels of 📁/screenshot-n-original.jpg, top-left origin, "
         + "not of the 800px copy: crop the original around it to see it]"
 
@@ -13322,9 +13322,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return nil
     }
 
-    /// `HotkeyTap.onPointClick`: a bare left click while a prompt records.
+    /// `HotkeyTap.onPointClick`: a wheel click while a prompt records (Logi mode).
     /// `cgPoint` is the event's (global, top-left of the main display). The click
-    /// itself went through to the app under it; this only writes it down.
+    /// itself reaches no app.
     private func filePointClick(at cgPoint: CGPoint, moment: Date,
                                 done: ((String?) -> Void)? = nil) {
         DispatchQueue.main.async { [weak self] in

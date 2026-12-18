@@ -2,25 +2,50 @@ import XCTest
 import CoreGraphics
 @testable import WalkieTalkie
 
-/// The left click that points at the last picture (2026-12-18) and the
+/// The wheel click that points at the last picture (2026-12-18) and the
 /// A → B → A highlight that was dropped (same day).
 final class PointClickTests: XCTestCase {
-    // MARK: the tap's test
+    // MARK: the tap: a wheel click while a prompt records
 
-    func testABareShortClickPoints() {
-        XCTAssertTrue(HotkeyTap.isPointClick(held: 0.12, flags: [], swallowedDuring: false, inCrop: false))
-        // Caps Lock / fn are not shortcuts.
-        XCTAssertTrue(HotkeyTap.isPointClick(held: 0.12, flags: [.maskAlphaShift], swallowedDuring: false, inCrop: false))
+    private func wheel(_ type: CGEventType, _ x: CGFloat, _ y: CGFloat) -> CGEvent {
+        let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y),
+                        mouseButton: .center)!
+        e.setIntegerValueField(.mouseEventButtonNumber, value: 2)
+        e.flags = []
+        return e
     }
 
-    func testAShortcutAHoldAChordOrACropDoNot() {
-        XCTAssertFalse(HotkeyTap.isPointClick(held: 0.1, flags: [.maskCommand], swallowedDuring: false, inCrop: false))
-        XCTAssertFalse(HotkeyTap.isPointClick(held: 0.1, flags: [.maskShift], swallowedDuring: false, inCrop: false))
-        XCTAssertFalse(HotkeyTap.isPointClick(held: HotkeyTap.pointClickMaxHold, flags: [],
-                                              swallowedDuring: false, inCrop: false))
-        // ⬅️ held + 🔼 (the bind chord) swallowed the side button while it was down.
-        XCTAssertFalse(HotkeyTap.isPointClick(held: 0.5, flags: [], swallowedDuring: true, inCrop: false))
-        XCTAssertFalse(HotkeyTap.isPointClick(held: 0.1, flags: [], swallowedDuring: false, inCrop: true))
+    /// Logi mode, a prompt open: the held wheel press that stays a click is the
+    /// pointer — both halves taken, nothing replayed, handed over where it was
+    /// pressed. No event is posted (a replay would be).
+    func testAWheelClickInAPromptIsThePointer() {
+        let tap = HotkeyTap()
+        tap.dictating = true
+        let got = expectation(description: "pointed")
+        var at: CGPoint?
+        tap.onPointClick = { point, _ in at = point; got.fulfill() }
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDown, wheel(.otherMouseDown, 300, 200)))
+        XCTAssertTrue(tap.takesForTesting(.otherMouseDragged, wheel(.otherMouseDragged, 304, 203)), "under the drag threshold")
+        XCTAssertTrue(tap.takesForTesting(.otherMouseUp, wheel(.otherMouseUp, 304, 203)))
+        wait(for: [got], timeout: 2)
+        XCTAssertEqual(at, CGPoint(x: 300, y: 200), "where it was pressed")
+    }
+
+    /// A left click is not a pointer any more: it passes, and nothing is filed.
+    func testALeftClickIsNeverThePointer() {
+        let tap = HotkeyTap()
+        tap.dictating = true
+        var pointed = false
+        tap.onPointClick = { _, _ in pointed = true }
+        for type in [CGEventType.leftMouseDown, .leftMouseUp] {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 50, y: 50),
+                            mouseButton: .left)!
+            XCTAssertFalse(tap.takesForTesting(type, e))
+        }
+        let settled = expectation(description: "queues drained")
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { settled.fulfill() }
+        wait(for: [settled], timeout: 2)
+        XCTAssertFalse(pointed)
     }
 
     // MARK: into the frame's pixels

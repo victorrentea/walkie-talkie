@@ -91,8 +91,9 @@ and `GestureGuide.swift`. Hidden rows count too.
   `[📸1✂️1085,85→1350,130]` (~30 chars against 170–230). **The version needed is per message**
   (`AgentRules.needed`): v3 only with an area or a film, else v2 — sessions started before an
   upgrade keep the short form for plain prompts.
-- **v4 (2026-12-18): `📸n👆x,y`, the pointing left click** (original's pixels; `evals/click-proof/`,
-  35/35). Needed only by a prompt with a click; the long envelope carries `clickLegend`.
+- **v4 → v5 (2026-12-18): `📸n👆x,y`, the pointing click — the wheel's since v5** (a left click for one
+  morning); original's pixels, `evals/click-proof/` 35/35. Needed only by a prompt with a click; the long
+  envelope carries `clickLegend`.
 - **The one exception to *no per-message clause*: `AgentRules.replyNudge`** (`[a question →
   walkie-reply]`, 27 chars) under a `?` to **Copilot only** (2026-11-13). Copilot holds the rules yet
   skipped `walkie-reply` on 8/9 picture questions; no rewording fixed it (2/9), the nudge did (29/30).

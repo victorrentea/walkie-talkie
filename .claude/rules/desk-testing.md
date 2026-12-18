@@ -47,7 +47,7 @@ prefer the local engine.
 | `POST /test/dictation/start {"clock"?, "clean"?}` | open a dictation without talking; `clock` installs a wall-clock marker clock (no mic ⇒ no offsets otherwise); `clean` (2026-10-08) opens the **plain** sentence at the caret — attachments refused until `forward-right` (direct) promotes it |
 | `POST /test/selection {"text"}` | file a highlight via `fileSelection`; 409 outside a dictation |
 | `POST /test/area {x,y,w,h, "to"?}` | the wheel drag without the wheel (global Cocoa points; `to` = the ⇧-drag's move); only the crop overlay is skipped |
-| `POST /test/click {x, y}` | a pointing left click without the mouse (global **CG** points, top-left of the main display) → `filePointClick`; 200 `{token}` or 409 when nothing was filed (no prompt, plain, film, no picture of that screen, a fold) (2026-12-18) |
+| `POST /test/click {x, y}` | a pointing wheel click without the mouse (global **CG** points, top-left of the main display) → `filePointClick`; 200 `{token}` or 409 when nothing was filed (no prompt, plain, film, no picture of that screen, a fold) (2026-12-18) |
 | `POST /test/spawn` · `/test/spawn-folders` | a spawn; the folder menu alone |
 | `POST /test/spawn-pick {"tty"}` | a session line of the folder menu clicked (`redirectSpawn`) — 409 with no spawn pending (2026-10-08). With `/test/gesture {"name": "forward-up", "direct": true}` (mid-sentence: `convertDictationToSpawn`) it is the whole 🔼 ↑ → pick from a desk |
 | `POST /test/replace-wispr {"on"}` | the mode behind the forward button |

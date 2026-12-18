@@ -214,14 +214,17 @@ is unmeasured.** Tests `SelectionFlightTests` (the order and the flip).
   screen-share is an effect that is not on the projector — and changing it is a decision for those
   repos, not this one. → journal: *Nothing this app draws is in the picture (2026-09-14)*
 
-## 👆 A left click points at the last picture (2026-12-18)
+## 👆 A wheel click points at the last picture (2026-12-18)
 
-- A bare left click while a prompt records (`HotkeyTap.isPointClick`: no ⌘⌃⌥⇧, < 0.8 s, no drag, no
-  gesture swallowed while down, not a crop's) is **watched, never taken**, and filed as `[📸n👆x,y]` where
+- **The wheel's, never the left button's** (the left click did it for one morning; Victor: *"orice click
+  ai, orice mă plimb în aplicație … ajunge la prompt. Nu vreau. … click-ul pe rotiță"*). A prompt's held
+  wheel press (Logi mode, `areaPressHeld`) that stays a click is no longer replayed: `HotkeyTap.onPointClick`
+  gets the press's point, and it is filed as `[📸n👆x,y]` where
   he clicked: `n` the newest picture of this prompt that shows that spot (`AppDelegate.pointedFrame`
   over `frameCoverage`, noted at each picture's **press**), x,y in `screenshot-n-original.jpg`'s pixels.
   It rides the selection slot (`clickSource`, like the typed note). No picture of that screen → nothing.
-- Not in a plain dictation, a film (`FilmKeys` lists those clicks), or on this app's own windows. A
+- Not in a plain dictation (the press passes, as at rest), a film (the click is replayed), Wheel mode
+  (the wheel click is the dictation's stop there), or on this app's own windows. A
   second click within 0.5 s / 6 pt folds. Receipt: the shutter's yellow ripple at 0.55× (`markClick`).
 - The coordinates stay in the **original's** pixels: 35/35 against 34/35 for the 800 px copy's
   (`evals/click-proof/`). No cut-out per click — it bought nothing.

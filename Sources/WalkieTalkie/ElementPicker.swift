@@ -68,7 +68,7 @@ final class ElementPicker {
     /// cuts, attaches and counts, which is the part worth asserting.
     /// The second rect is the ⇧-drag's destination (`"to": {x, y, w, h}`).
     var onTestArea: ((NSRect?, NSRect?) -> [String: Any])?
-    /// **A left click while a prompt records, without the mouse** (2026-12-18):
+    /// **A pointing wheel click while a prompt records, without the mouse** (2026-12-18):
     /// `{x, y}` in global CG points (top-left of the main display), the click's
     /// own coordinates; enters at `filePointClick`, as the tap's `onPointClick`.
     var onTestClick: ((CGPoint) -> [String: Any])?
