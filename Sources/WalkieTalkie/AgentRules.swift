@@ -24,13 +24,16 @@ import Foundation
 /// it has the new text.
 enum AgentRules {
     /// Raise with any change to `text`.
-    static let version = 3
+    static let version = 4
 
     /// **The oldest rules a given envelope can lean on** (2026-11-13): v3 only
     /// added what `📸n✂️` areas and `🎦` films mean, so a prompt with neither is
     /// read the same by a v2 agent — the sessions already running keep the
     /// short form after an upgrade instead of falling back for every sentence.
-    static func needed(areasOrFilms: Bool) -> Int { areasOrFilms ? 3 : 2 }
+    /// v4 (2026-12-18) only added `📸n👆x,y`, the pointing click.
+    static func needed(areasOrFilms: Bool, clicks: Bool = false) -> Int {
+        clicks ? 4 : areasOrFilms ? 3 : 2
+    }
 
     static var beginMarker: String { "<!-- walkie-talkie rules v\(version) -->" }
     static let beginPrefix = "<!-- walkie-talkie rules v"
@@ -61,6 +64,9 @@ enum AgentRules {
     - **`📸n✂️x1,y1→x2,y2`** is a box he dragged on that screen, corners in the pixels of \
     `screenshot-n-original.jpg`; the box alone is cut out as `<folder>/screenshot-n.jpg` — look \
     at that first. `… moved to x1,y1→x2,y2`: what is in the first box should go to the second.
+    - **`📸n👆x,y`** is a left click he made there while speaking — he is pointing at what is \
+    under that spot of picture 📸n. x,y are pixels of `screenshot-n-original.jpg` (top-left \
+    origin), not of the 800px copy: to see the spot, crop the original around it.
     - **`🎦n`** (`⏺️`/`⏹️` in the words) is a screen recording. Its row names a contact sheet of \
     every frame, labelled `#n  m:ss.t` — look at it; `frame-NNNN.jpg` beside it are the frames \
     at full size, numbered as on the sheet. Do not open the video unless the frames cannot \

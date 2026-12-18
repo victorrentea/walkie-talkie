@@ -68,6 +68,10 @@ final class ElementPicker {
     /// cuts, attaches and counts, which is the part worth asserting.
     /// The second rect is the ⇧-drag's destination (`"to": {x, y, w, h}`).
     var onTestArea: ((NSRect?, NSRect?) -> [String: Any])?
+    /// **A left click while a prompt records, without the mouse** (2026-12-18):
+    /// `{x, y}` in global CG points (top-left of the main display), the click's
+    /// own coordinates; enters at `filePointClick`, as the tap's `onPointClick`.
+    var onTestClick: ((CGPoint) -> [String: Any])?
 
     /// A fabricated transcript, entering where a real one does.
     /// **A fabricated transcript, optionally with the timings a recogniser
@@ -628,6 +632,16 @@ final class ElementPicker {
                 to = NSRect(x: x, y: y, width: w, height: h)
             }
             respond(conn, 200, handler(rect, to))
+
+        // A pointing click, without the mouse — see `onTestClick`.
+        case ("POST", "/test/click"):
+            let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]
+            guard let handler = onTestClick else { return respond(conn, 503, ["error": "no handler"]) }
+            guard let x = body?["x"] as? Double, let y = body?["y"] as? Double else {
+                return respond(conn, 400, ["error": "x and y (global CG points) are required"])
+            }
+            let answer = handler(CGPoint(x: x, y: y))
+            respond(conn, (answer["ok"] as? Bool) == true ? 200 : 409, answer)
 
         // Wispr Flow's microphone, faked — see `onTestWispr`.
         case ("POST", "/test/wispr"):

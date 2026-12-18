@@ -43,7 +43,8 @@ final class AgentRulesTests: XCTestCase {
 
     func testOnlyAreasAndFilmsNeedTheNewestRules() {
         XCTAssertEqual(AgentRules.needed(areasOrFilms: false), 2)
-        XCTAssertEqual(AgentRules.needed(areasOrFilms: true), AgentRules.version)
+        XCTAssertEqual(AgentRules.needed(areasOrFilms: true), 3)
+        XCTAssertEqual(AgentRules.needed(areasOrFilms: false, clicks: true), AgentRules.version)
     }
 
     func testTheReplyNudgeRidesOnlyUnderAQuestion() {

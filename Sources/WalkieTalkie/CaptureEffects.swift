@@ -631,8 +631,24 @@ enum CaptureEffect: String, CaseIterable {
     /// The 2.5× bloom is untouched: shrinking both ends by the same factor
     /// keeps the gesture — a disc arriving small and spreading — and only
     /// changes the room it does it in.
-    private static func playTapRipple(into root: CALayer, target: CGPoint) {
-        let endDiameter = CaretHalo.innerRadius * 2
+    /// **The point click's receipt: the shutter's yellow ripple, smaller**
+    /// (2026-12-18, Victor: *"click-ul să facă un mic punct galben, exact ca
+    /// atunci când fac o poză, dar mai mic un pic"*). Main thread.
+    static let clickRippleScale: CGFloat = 0.55
+
+    static func playClickRipple(at point: NSPoint) {
+        guard let screen = screen(containing: point) else { return }
+        let (panel, view) = makePanel(on: screen)
+        let target = CGPoint(x: point.x - screen.frame.minX, y: point.y - screen.frame.minY)
+        playTapRipple(into: view.layer!, target: target, scale: clickRippleScale)
+        DispatchQueue.main.asyncAfter(deadline: .now() + CaptureEffect.tapRipple.totalDuration + 0.2) {
+            panel.orderOut(nil)
+            activePanels.removeAll { $0 === panel }
+        }
+    }
+
+    private static func playTapRipple(into root: CALayer, target: CGPoint, scale: CGFloat = 1) {
+        let endDiameter = CaretHalo.innerRadius * 2 * scale
         let startDiameter = endDiameter / 2.5
         let duration: CFTimeInterval = 0.55
 

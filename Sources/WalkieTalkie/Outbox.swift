@@ -94,7 +94,20 @@ enum Outbox {
         return f.string(from: Date())
     }()
 
-    static var shotsDir = cacheRoot.appendingPathComponent(sessionStamp)
+    /// **Made again whenever it is asked for** (2026-12-18). The WAVs, live
+    /// corrections, Wispr's take and the films are written straight into it, and
+    /// none of them made the folder: a second instance's launch cleanup
+    /// (`ScreenCapture.dropEmptySessions`) removed this one while it sat empty,
+    /// and every take after that failed with *cannot write mic-….wav* until the
+    /// app was restarted. One `mkdir` per write, nothing when it exists.
+    static var shotsDir: URL {
+        get {
+            try? FileManager.default.createDirectory(at: shotsDirStored, withIntermediateDirectories: true)
+            return shotsDirStored
+        }
+        set { shotsDirStored = newValue }
+    }
+    private static var shotsDirStored = cacheRoot.appendingPathComponent(sessionStamp)
 
     /// **One folder per dictation, stamped with the date and second it opened**
     /// (2026-10-01; nested inside the session's folder from 2026-09-20).

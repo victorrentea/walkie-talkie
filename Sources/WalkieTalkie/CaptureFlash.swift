@@ -289,6 +289,12 @@ enum CaptureFlash {
     /// their slow work (AX probe, screencapture) precisely so the panel is on
     /// screen first; an unconditional async hop would queue the flash behind that
     /// work and reintroduce the lag it exists to remove.
+    /// A click that pointed at a picture (`AppDelegate.filePointClick`): the
+    /// shutter's yellow dot, smaller. Main thread.
+    static func markClick(at point: NSPoint) {
+        CaptureEffect.playClickRipple(at: point)
+    }
+
     static func announce(cursor: NSPoint? = nil, cycleMarker: Bool = false) {
         let point = cursor ?? NSEvent.mouseLocation
         let show = {

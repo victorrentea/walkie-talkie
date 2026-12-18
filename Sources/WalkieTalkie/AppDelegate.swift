@@ -926,6 +926,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// whether or not a marker can be placed.
     private var picturesTaken = 0
 
+    /// **Which part of the desktop each picture of a prompt shows** (2026-12-18),
+    /// keyed by the prompt's `dictationStartedAt` and then by the picture's
+    /// number — set at the press, before the file exists, so a click right after
+    /// the shutter already finds its frame. Read by `filePointClick`. Keyed by
+    /// the opening rather than reset with the rest, so no reset site can forget
+    /// it; the newest few prompts are kept. Under `stateLock`.
+    private var frameCoverage: [Date: [Int: ScreenCapture.Coverage]] = [:]
+    /// The last point click filed: a second one on the same spot within
+    /// `pointClickFold` is the same gesture (a double click the tap saw as two).
+    private var lastPointClick: (opened: Date, at: CGPoint, when: Date)?
+    private static let pointClickFold: TimeInterval = 0.5
+
     /// How many markers of each kind this dictation has spoken; the next one is
     /// this plus one. Reset wherever `shotSources` is, because it has exactly
     /// that lifecycle — every dictation ends through `send`, `flushOrphaned`,
@@ -1760,6 +1772,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // it back off, because the one reason to repeat it is having changed
         // your mind.
         hotkeys.onTypeIn = { [weak self] cursor in self?.openTypeIn(at: cursor) }
+        hotkeys.onPointClick = { [weak self] point, moment in self?.filePointClick(at: point, moment: moment) }
         hotkeys.onGestureKamikaze = { [weak self] in
             DispatchQueue.main.async {
                 guard let self = self else { return }
@@ -3363,6 +3376,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return answer
         }
 
+        // **The pointing click, without the mouse** (2026-12-18) — enters at
+        // `filePointClick` like the tap's `onPointClick`; answers the row it filed.
+        picker.onTestClick = { [weak self] point in
+            guard let self else { return ["ok": false, "error": "gone"] }
+            let done = DispatchSemaphore(value: 0)
+            var filed: String?
+            self.filePointClick(at: point, moment: Date()) { filed = $0; done.signal() }
+            _ = done.wait(timeout: .now() + 2)
+            return filed.map { ["ok": true, "token": "[\($0)]"] }
+                ?? ["ok": false, "error": "not filed — no prompt recording, a plain one, a film, or no picture of that screen"]
+        }
+
         picker.onTestRedacting = { [weak self] on in self?.overlay.setRedacting(on, span: DictationEditor.typical) }
         picker.onTestDictationStart = { [weak self] wallClock, clean in
             guard let self = self else { return }
@@ -4855,6 +4880,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let marker = extra.marker else { continue }
             if extra.source == Self.typedSource {
                 selections[marker] = ShotMarker.Token.typed(extra.text)
+                continue
+            }
+            if extra.source == Self.clickSource {
+                selections[marker] = "[\(extra.text)]"
                 continue
             }
             if let window = Self.copiedWindow(extra.source) {
@@ -8908,6 +8937,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // captures at the press, the hold's length for a wheel that was still
         // being judged when it was let go.
         let offset = dictationStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+        if !alreadyOpen, takesPicture, let coverage = ScreenCapture.coverage(at: cursor) {
+            noteCoverageLocked(0, coverage)
+        }
         stateLock.unlock()
 
         // Say `📸 ×1` now, not when the subprocess returns.
@@ -12042,7 +12074,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The rules version this message's short envelope leans on — v3 once it
     /// carries an area or a film (`AgentRules.needed`).
     private static func rulesNeeded(_ m: Message) -> Int {
-        AgentRules.needed(areasOrFilms: !m.areas.isEmpty || m.films.contains { $0.sheet != nil })
+        AgentRules.needed(areasOrFilms: !m.areas.isEmpty || m.films.contains { $0.sheet != nil },
+                          clicks: m.extraSelections.contains { $0.source == clickSource })
     }
 
     /// `rulesKnown`: the destination holds `AgentRules` at this version, so the
@@ -12081,6 +12114,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // talking. Collapsing them would have every dictation drag a megabyte of
         // desktop into a context window nobody asked to spend.
         parts.append(contentsOf: artifactsClause(m, short: rulesKnown))
+        // The long envelope explains a click token the way the rules do (v4).
+        if !rulesKnown, m.extraSelections.contains(where: { $0.source == clickSource }) {
+            parts.append(clickLegend)
+        }
         if !rulesKnown, let clause = filmClause(m.films) { parts.append(clause) }
         // **The words, a blank line, then one clause per line** (Victor,
         // 2026-09-07: *"vreau să-i dai două linii goale … după mesajul dictat, și
@@ -12591,6 +12628,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return ShotMarker.Token.typed(row.text)
                     .replacingOccurrences(of: "[typed:", with: "[typed\(clock):")
             }
+            // `[📸2👆1204,388 at 0:08]` — the click's token with the clock.
+            if row.source == clickSource { return "[\(row.text)\(clock)]" }
             if let window = copiedWindow(row.source) {
                 return ShotMarker.Token.copied(clampForTerminal(row.text), app: appName(of: window))
                     .replacingOccurrences(of: "[copied:", with: "[copied\(clock):")
@@ -12988,6 +13027,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// one that missed. A **poll** that finds the same text has found nothing —
     /// saying so once a second would be a row flickering for the whole sentence
     /// about a highlight that has not changed.
+    /// Whether a highlight read now is new to the prompt: anything but the text
+    /// of the highlight filed last (the last highlight extra, else the frozen one).
+    static func isNovelHighlight(_ text: String, frozen: String?, extras: [SelectionRecord]) -> Bool {
+        let last = extras.last { row in
+            row.source != typedSource && row.source != clickSource && copiedWindow(row.source) == nil
+        }?.text ?? frozen
+        return last != text
+    }
+
     private func fileSelection(_ text: String, at offset: TimeInterval, opened: Date?,
                                announceOnRepeat: Bool) {
         // **Read before the lock is taken, never under it.** `WindowContext`
@@ -13007,9 +13055,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Log.info("↪ selection at \(Self.stamp(offset)) — the dictation ended first, dropped")
             return
         }
-        let isFrozen = pendingSelection == text
-        let isRepeat = pendingExtraSelections.last?.text == text
-        let novel = !isFrozen && !isRepeat
+        // **A repeat is the same text as the highlight filed last — not any
+        // highlight already carried** (2026-12-18, Victor: *"if I select A, some
+        // text, and then B, and then again A, A should come again into the
+        // prompt"*). It compared against the frozen slot too, so A → B → A
+        // dropped the second A whenever A was the prompt's first highlight.
+        // Typed notes, copies and clicks are not highlights and do not count.
+        let novel = Self.isNovelHighlight(text, frozen: pendingSelection, extras: pendingExtraSelections)
         // A dictation that opened with nothing highlighted has an empty frozen
         // slot, and the first thing he highlights mid-sentence belongs *there* —
         // it is the subject, arriving late. Only once that slot is taken does a
@@ -13080,6 +13132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if pendingSelection != nil { q.highlights += 1 }
         for extra in pendingExtraSelections {
             if extra.source == Self.typedSource { q.typed += 1 }
+            else if extra.source == Self.clickSource { continue }
             else if Self.copiedWindow(extra.source) != nil { q.copies += 1 }
             else { q.highlights += 1 }
         }
@@ -13166,11 +13219,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// can tell us where that press fell; the **cue** is the optional half, and
     /// its absence only means the token is listed in the footer instead of
     /// standing where he said it.
-    private func reservePicture(at moment: Date) -> Int? {
+    private func reservePicture(at moment: Date,
+                                coverage: ScreenCapture.Coverage? = nil) -> Int? {
         stateLock.lock()
         guard dictationInFlight else { stateLock.unlock(); return nil }
         picturesTaken += 1
         let number = picturesTaken
+        if let coverage { noteCoverageLocked(number, coverage) }
         let cued = cueLocked(.shot, index: number, at: moment)
         stateLock.unlock()
         if cued { speakMarker(.shot, number) }
@@ -13232,6 +13287,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // treatment (`📋 …`): the 1.5 s flash took the chip over and then left
         // nothing behind to say the note was attached.
         overlay.setQuotes(quotes, pulse: .typed)
+    }
+
+    // MARK: - A left click points at the last picture (2026-12-18)
+
+    /// The `source` a click row carries in `pendingExtraSelections`; its `text`
+    /// is the token's inside, `📸2👆1204,388`. A selection's slot and marker, so
+    /// it lands in the words where the click fell — the typed note's path.
+    static let clickSource = "👆 click"
+
+    /// The long envelope's row for `📸n👆x,y` — `AgentRules.text`'s bullet,
+    /// for an agent without the rules. Measured: `evals/click-proof/`.
+    static let clickLegend = "[📸n👆x,y = a left click I made there while speaking — I am pointing at "
+        + "what is under that spot; x,y are pixels of 📁/screenshot-n-original.jpg, top-left origin, "
+        + "not of the 800px copy: crop the original around it to see it]"
+
+    /// Under `stateLock`. Keeps the newest few prompts' coverage only.
+    private func noteCoverageLocked(_ number: Int, _ coverage: ScreenCapture.Coverage) {
+        guard let opened = dictationStartedAt else { return }
+        frameCoverage[opened, default: [:]][number] = coverage
+        if frameCoverage.count > 4, let oldest = frameCoverage.keys.min() {
+            frameCoverage[oldest] = nil
+        }
+    }
+
+    /// **The frame a click points into: the newest picture of this prompt that
+    /// shows that spot** (Victor: *"îi spui pe ultima poză făcută, s-a făcut
+    /// click acolo"*). Pure, for the tests: `coverage` by picture number.
+    static func pointedFrame(_ point: NSPoint,
+                             in coverage: [Int: ScreenCapture.Coverage]) -> (number: Int, pixel: CGPoint)? {
+        for number in coverage.keys.sorted(by: >) {
+            if let px = coverage[number]?.pixel(of: point) { return (number, px) }
+        }
+        return nil
+    }
+
+    /// `HotkeyTap.onPointClick`: a bare left click while a prompt records.
+    /// `cgPoint` is the event's (global, top-left of the main display). The click
+    /// itself went through to the app under it; this only writes it down.
+    private func filePointClick(at cgPoint: CGPoint, moment: Date,
+                                done: ((String?) -> Void)? = nil) {
+        DispatchQueue.main.async { [weak self] in
+            var filed: String?
+            defer { done?(filed) }
+            guard let self, self.listening, self.film == nil,
+                  !self.hotkeys.cleanSentenceOpen else { return }
+            let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+            let point = NSPoint(x: cgPoint.x, y: primaryHeight - cgPoint.y)
+            // A click on this app's own windows (the chip, a pop-up, the typing
+            // box) is using them, not pointing at the screen.
+            let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+            if NSApp.windows.contains(where: { $0.windowNumber == hit && $0.isVisible }) { return }
+
+            self.stateLock.lock()
+            guard let opened = self.dictationStartedAt, self.dictationInFlight else {
+                self.stateLock.unlock(); return
+            }
+            guard let (number, px) = Self.pointedFrame(point, in: self.frameCoverage[opened] ?? [:]) else {
+                self.stateLock.unlock()
+                Log.info("👆 click at \(Int(cgPoint.x)),\(Int(cgPoint.y)) — no picture of that screen in this prompt; not attached")
+                return
+            }
+            if let last = self.lastPointClick, last.opened == opened,
+               moment.timeIntervalSince(last.when) < Self.pointClickFold,
+               hypot(last.at.x - point.x, last.at.y - point.y) < 6 {
+                self.stateLock.unlock()
+                return
+            }
+            self.lastPointClick = (opened, point, moment)
+            let offset = moment.timeIntervalSince(opened)
+            let text = "📸\(number)👆\(Int(px.x)),\(Int(px.y))"
+            let marker = self.reserveMarkerLocked(.selection, at: moment)
+            self.pendingExtraSelections.append((at: offset, text: text, source: Self.clickSource, marker: marker))
+            self.stateLock.unlock()
+            filed = text
+            if let marker { self.speakMarker(.selection, marker) }
+            CaptureFlash.markClick(at: point)
+            Log.info("👆 click at \(Self.stamp(offset)) → [\(text)]"
+                     + (marker.map { ", marker \($0)" } ?? ", no marker — it goes under the words"))
+        }
     }
 
     // MARK: - Copied while a prompt records (2026-10-15, `AutoAttach.clipboard`)
@@ -13607,7 +13741,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Beside the flash and for its reason: the confirmation — the one he
         // sees and the one Wispr hears — belongs on the keypress, not on the
         // subprocess.
-        let marker = reservePicture(at: takenAt)
+        let marker = reservePicture(at: takenAt, coverage: ScreenCapture.coverage(at: cursor))
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self = self else { return }
@@ -13879,7 +14013,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                           frozen: CGImage? = nil) -> String? {
         // A dragged rectangle is a picture in the same list and gets the same
         // marker; the gesture it belongs to is the release, which is here.
-        let marker = reservePicture(at: takenAt)
+        let marker = reservePicture(at: takenAt, coverage: ScreenCapture.coverage(of: screen))
         stateLock.lock()
         let openNow = dictationInFlight
         let startedAt = dictationStartedAt

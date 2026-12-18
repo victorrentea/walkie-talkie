@@ -47,6 +47,50 @@ enum ScreenCapture {
         let size: CGSize?
     }
 
+    /// **What part of the desktop a frame shows, and at how many pixels**
+    /// (2026-12-18) — so a left click made later in the prompt can be put into
+    /// that frame's own pixels (`AppDelegate.filePointClick`). Worked out at the
+    /// press from the same inputs `grab` uses: the display under the pointer,
+    /// cut to the magnifier's visible rectangle while zoomed.
+    struct Coverage: Equatable {
+        /// Global Cocoa points (bottom-left origin), the rectangle the frame shows.
+        let rect: CGRect
+        /// The frame's size in pixels: `rect` at the display's backing scale.
+        let pixels: CGSize
+
+        /// `point` (global Cocoa) in the frame's pixels, top-left origin; nil
+        /// when the frame does not show it.
+        func pixel(of point: NSPoint) -> CGPoint? {
+            guard rect.width > 0, rect.height > 0, rect.contains(point) else { return nil }
+            let fx = (point.x - rect.minX) / rect.width
+            let fy = (rect.maxY - point.y) / rect.height
+            return CGPoint(x: min((fx * pixels.width).rounded(.down), pixels.width - 1),
+                           y: min((fy * pixels.height).rounded(.down), pixels.height - 1))
+        }
+    }
+
+    /// The coverage of a whole-display frame shot with the pointer at `cursor`.
+    static func coverage(at cursor: NSPoint) -> Coverage? {
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(cursor, $0.frame, false) })
+        else { return nil }
+        let primaryHeight = NSScreen.screens.first?.frame.height ?? 0
+        let rect = MagnifierViewport.displayID(of: screen)
+            .flatMap { MagnifierViewport.visibleRect(of: $0) }
+            .map { MagnifierViewport.appKit($0, primaryHeight: primaryHeight) } ?? screen.frame
+        return coverage(rect, scale: screen.backingScaleFactor)
+    }
+
+    /// An area frame: the whole of `screen`, unmagnified.
+    static func coverage(of screen: NSScreen) -> Coverage? {
+        coverage(screen.frame, scale: screen.backingScaleFactor)
+    }
+
+    private static func coverage(_ rect: CGRect, scale: CGFloat) -> Coverage? {
+        guard rect.width > 0, rect.height > 0 else { return nil }
+        return Coverage(rect: rect, pixels: CGSize(width: (rect.width * scale).rounded(),
+                                                   height: (rect.height * scale).rounded()))
+    }
+
     static func grab(cursor: NSPoint? = nil, offset: TimeInterval? = nil,
                      index: Int? = nil, into folder: URL? = nil) -> Frame? {
         guard Permissions.probeScreenRecording() else {
@@ -630,7 +674,14 @@ enum ScreenCapture {
             let contents = (try? fm.contentsOfDirectory(at: session,
                                                         includingPropertiesForKeys: nil,
                                                         options: [.skipsHiddenFiles])) ?? []
-            if contents.isEmpty { try? fm.removeItem(at: session) }
+            // **Only a day old or more** (2026-12-18): an empty session folder
+            // may be another running instance's (a desk copy beside the
+            // installed app), whose next take writes into it.
+            let modified = (try? session.resourceValues(forKeys: [.contentModificationDateKey]))?
+                .contentModificationDate ?? .distantPast
+            if contents.isEmpty, Date().timeIntervalSince(modified) > 86_400 {
+                try? fm.removeItem(at: session)
+            }
         }
     }
 

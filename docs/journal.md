@@ -18038,3 +18038,47 @@ subtitle track) — plus a ring on the sheet's cell where it landed.
 - Desk: the shoot harness's `WT_SHOOT_FILM_KEYS` adds a click, a right click and a drag; the sheet
   rings them on cells #6, #8, #11. Tests: `FilmKeysTests` (pixels, folding, drag, the tap's `handle`).
 
+
+## 2026-12-18 — 👆 A left click points at the last picture
+
+Victor: *"Atunci când apăs cu mouse-ul butonul … stâng, pe ecranul pe care s-a făcut și poză, aș vrea
+ca promptul dat agentului să-i spună că am apăsat cu mouse-ul la poziția aia … să fim mai rapid decât a
+trage decupajul. Fac click. Și ideal, în timpul promptării, click-ul să facă un mic punct galben, exact
+ca atunci când fac o poză, dar mai mic … Dacă se schimbă ce se vede pe ecran … apăs poza din nou. Dacă
+nu … să pot să dau doar click … și în prompt îi spui: pe ultima poză făcută, s-a făcut click acolo."*
+
+- **The tap watches, never takes** (`HotkeyTap.onPointClick`; the left button is how the Mac is used).
+  A pointing click is bare (no ⌘⌃⌥⇧), under 0.8 s, not dragged, no gesture swallowed while it was down
+  (the bind chord), not a crop's press or the locked box's drop (`isPointClick`). Only while a prompt
+  records — not a plain dictation (silently), not during a film (the film already lists clicks, `FilmKeys`),
+  not on this app's own windows.
+- **Which picture: the newest of the prompt that shows that spot** (`AppDelegate.pointedFrame`). Each
+  picture's coverage — the display under the pointer, cut to the magnifier while zoomed, at its backing
+  scale — is noted **at the press** (`ScreenCapture.Coverage`, `frameCoverage`), so a click right after
+  the shutter already finds its frame. No picture of that screen → nothing filed, a log line.
+- **`[📸n👆x,y]` in the words where he clicked**, x,y in `screenshot-n-original.jpg`'s pixels — a
+  selection-slot row (`clickSource`), the typed note's path: inline at its marker, `[📸n👆x,y at 0:08]`
+  under the words when it cannot be placed. A second click within 0.5 s and 6 pt is the same one.
+- **The receipt is the shutter's yellow ripple at 0.55×** (`CaptureFlash.markClick`).
+- **Agent rules v4** add the token; the long envelope carries `clickLegend`. `AgentRules.needed` asks v4
+  only of a prompt with a click.
+- **Measured** (`evals/click-proof/`, 45 runs): the original's pixels 35/35 clicks named right on Sonnet
+  and Opus; the 800 px copy's pixels 34/35 (right cell, misread text); a cut-out per click no better.
+- Proved end to end in the lab guest through `POST /test/click {x,y}` (global CG points): two clicks
+  after a ✂️ area → `astasi [📸1👆400,300] peasta [📸1👆1400,1000]`, the double click folded.
+
+## 2026-12-18 — ↪ A → B → A files A again
+
+Victor: *"if I select A, some text, and then B, and then again A, A should come again into the prompt."*
+`fileSelection` dropped a highlight equal to the frozen slot (the prompt's first highlight) however many
+came between. A repeat is now only the same text as the highlight filed **last**
+(`AppDelegate.isNovelHighlight`; typed notes, copies and clicks are not highlights).
+
+## 2026-12-18 — 📁 The session folder is made again on every write
+
+A `.build/debug` desk copy launched beside the installed app removed the installed app's empty session
+folder in its launch cleanup (`dropEmptySessions`), and every take after it failed with *cannot write
+mic-….wav* (`avfaudio error 2003334207`) until the folder was recreated by hand. `Outbox.shotsDir` now
+creates the folder whenever it is asked for, and `dropEmptySessions` leaves alone anything touched in the
+last day. A desk copy on this Mac also hears his mouse and opened a ⚡ question on his 🔼 ←: desk runs go
+in the lab guest.

@@ -724,6 +724,7 @@ final class HotkeyTap {
 
     /// Swallow, and say which branch did it.
     private func swallow(_ why: String, _ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+        lastSwallowAt = CACurrentMediaTime()
         trace("SWALLOWED by \(why)", type, event)
         return nil
     }
@@ -1446,6 +1447,25 @@ final class HotkeyTap {
     /// click. Four points: a hand resting on a mouse moves one or two.
     private static let selectionDragSlop: CGFloat = 4
 
+    /// **A bare left click while a prompt records points at the last picture**
+    /// (2026-12-18, Victor: *"când apăs cu mouse-ul butonul stâng … promptul dat
+    /// agentului să-i spună că am apăsat cu mouse-ul la poziția aia … mai rapid
+    /// decât a trage decupajul"*). Watched, never taken — the click still reaches
+    /// the app under it. Handed over: where (global CG points, top-left origin)
+    /// and when. `AppDelegate.filePointClick` decides whether a picture covers it.
+    var onPointClick: ((CGPoint, Date) -> Void)?
+    /// Not a pointing click: held this long or longer, it was a press for
+    /// something else (the bind chord's ⬅️ held is 0.3 s, and it swallows).
+    static let pointClickMaxHold: CFTimeInterval = 0.8
+    /// When this tap last swallowed anything — a gesture made while the left
+    /// button was down makes its release not a click. Tap thread only.
+    private var lastSwallowAt: CFTimeInterval = 0
+    /// The press began over a crop (drawing, or the locked box's left-click
+    /// drop): that release belongs to the crop. Tap thread only.
+    private var leftDownInCrop = false
+    /// ⌘/⌃/⌥/⇧ held at the release: a shortcut click, not pointing.
+    private var leftReleaseFlags: CGEventFlags = []
+
     /// **When he last did something that selects text**, on the tap's own clock.
     ///
     /// The point of it is what it is *not*: a poll. Every gesture that selects
@@ -1527,6 +1547,7 @@ final class HotkeyTap {
     private func noteLeftRelease(at point: CGPoint, clicks: Int64 = 1) {
         let wasDown = leftDownAt > 0
         let from = leftDownPoint
+        let downAt = leftDownAt
         leftDownAt = 0
         leftDownPoint = .zero
         guard wasDown else { return }
@@ -1549,8 +1570,27 @@ final class HotkeyTap {
                 : CGRect(x: point.x - 60, y: point.y - 11, width: 120, height: 22)
             stateLock.lock(); lastSelectionArea = (area, CACurrentMediaTime()); stateLock.unlock()
         }
+        if !dragged, clicks == 1, Self.isPointClick(held: CACurrentMediaTime() - downAt,
+                                                     flags: leftReleaseFlags,
+                                                     swallowedDuring: lastSwallowAt >= downAt,
+                                                     inCrop: leftDownInCrop || areaCropping),
+           dictating, !ownCleanSentence, !FilmKeys.recording {
+            let moment = Date()
+            DispatchQueue.global().async { [weak self] in self?.onPointClick?(point, moment) }
+        }
         guard dictating, dragged else { return }
         DispatchQueue.global().async { [weak self] in self?.onSelectionDragEnded?() }
+    }
+
+    /// **A press that is only a click, made for nothing else** — the pure half of
+    /// `onPointClick`'s test, so it can be tested: short, bare (⌘/⌃/⌥/⇧-click
+    /// is a shortcut), no gesture swallowed while it was down (the bind chord),
+    /// not a crop's.
+    static func isPointClick(held: CFTimeInterval, flags: CGEventFlags,
+                             swallowedDuring: Bool, inCrop: Bool) -> Bool {
+        let mods: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift]
+        return held < pointClickMaxHold && flags.intersection(mods).isEmpty
+            && !swallowedDuring && !inCrop
     }
 
     private var leftIsHeld: Bool { leftDownAt > 0 && CACurrentMediaTime() - leftDownAt >= Self.chordHoldSeconds }
@@ -3235,8 +3275,10 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             case .leftMouseDown:
                 leftDownAt = CACurrentMediaTime()
                 leftDownPoint = event.location
+                leftDownInCrop = areaCropping || areaBoxLocked
                 return Unmanaged.passUnretained(event)
             case .leftMouseUp:
+                leftReleaseFlags = event.flags
                 noteLeftRelease(at: event.location,
                                 clicks: event.getIntegerValueField(.mouseEventClickState))
                 return Unmanaged.passUnretained(event)
@@ -3266,9 +3308,11 @@ private let VK_ESCAPE: CGKeyCode = 0x35        // esc
             if type == .leftMouseDown {
                 leftDownAt = CACurrentMediaTime()
                 leftDownPoint = event.location
+                leftDownInCrop = areaCropping || areaBoxLocked
                 return Unmanaged.passUnretained(event)
             }
             if type == .leftMouseUp {
+                leftReleaseFlags = event.flags
                 noteLeftRelease(at: event.location,
                                 clicks: event.getIntegerValueField(.mouseEventClickState))
                 return Unmanaged.passUnretained(event)

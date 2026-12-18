@@ -214,6 +214,19 @@ is unmeasured.** Tests `SelectionFlightTests` (the order and the flip).
   screen-share is an effect that is not on the projector — and changing it is a decision for those
   repos, not this one. → journal: *Nothing this app draws is in the picture (2026-09-14)*
 
+## 👆 A left click points at the last picture (2026-12-18)
+
+- A bare left click while a prompt records (`HotkeyTap.isPointClick`: no ⌘⌃⌥⇧, < 0.8 s, no drag, no
+  gesture swallowed while down, not a crop's) is **watched, never taken**, and filed as `[📸n👆x,y]` where
+  he clicked: `n` the newest picture of this prompt that shows that spot (`AppDelegate.pointedFrame`
+  over `frameCoverage`, noted at each picture's **press**), x,y in `screenshot-n-original.jpg`'s pixels.
+  It rides the selection slot (`clickSource`, like the typed note). No picture of that screen → nothing.
+- Not in a plain dictation, a film (`FilmKeys` lists those clicks), or on this app's own windows. A
+  second click within 0.5 s / 6 pt folds. Receipt: the shutter's yellow ripple at 0.55× (`markClick`).
+- The coordinates stay in the **original's** pixels: 35/35 against 34/35 for the 800 px copy's
+  (`evals/click-proof/`). No cut-out per click — it bought nothing.
+- **A repeat highlight is only the one filed last** (2026-12-18, `isNovelHighlight`): A → B → A files A again.
+
 ## The selection: frozen, and not outliving the dictation
 
 - **No *unconditional* probe at the gesture — reverted the same day it shipped** (2026-09-16). `stashSelection` briefly stashed whatever was already highlighted as the subject, on every destination, and is deleted. Victor: *"să nu mai preia automat selecția la începutul dictării, pentru că deseori rămâne selectat textul care nu are treabă cu ce am spus. Să preia doar textul selectat în timpul dictării."* A highlight left over from something else is not the subject just because it is still on screen.
