@@ -181,6 +181,13 @@ have stars, *"un pătrat cu colțuri rotunjite, care să mi-l aducă în față 
   `RaiseButton.grey` (`ProjectIcons.grey` of the glyph) at 0.5, 0.75 on a lit line; its colours at
   full opacity only on its own hover, on the pill.
 
+- **`3m · 142k` beside the 🤲: idle for, context held** (2026-12-18, Victor: *"when's the last time they
+  were active … the end of the last turn … the token size … as compact as you can"*). Dim, 12 pt
+  monospaced digits, right-aligned against the 🤲; the name truncates, the stats never do (not counted
+  in `maxNameWidth`). Idle = `statusUpdatedAt` of `sessions/<pid>.json`, only when not busy (the ⏳
+  says *now*); tokens = the last main-chain assistant `usage` (input + cache read + cache write) in
+  the transcript's last 512 KB (`TerminalBinding.turnStats`). Format: `ActiveTerminals.stats`.
+
 ## Active terminals — the last row (the first until 2026-11-03) (2026-09-23 → 2026-11-20, removed)
 
 **Since 2026-11-03** (Victor: *"mută Active Terminals ca Other terminals, în locul Workspace.

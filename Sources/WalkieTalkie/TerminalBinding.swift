@@ -1534,9 +1534,57 @@ final class TerminalBinding {
             // to die"*) — hidden from 2026-10-07 until then. See
             // `ActiveTerminals.isKamikaze`.
             let title = titles[tty].flatMap { $0.isEmpty ? nil : $0 }
+            let stats = turnStats(pid: pid)
             return ActiveTerminals.Session(tty: tty, directory: dir, title: title, busy: state.busy,
-                                           kamikazed: state.kamikazed)
+                                           kamikazed: state.kamikazed,
+                                           idleSince: state.busy ? nil : stats.idleSince,
+                                           contextTokens: stats.contextTokens)
         }
+    }
+
+    /// **When the session's last turn ended, and how much context it holds now**
+    /// (2026-12-18, the dim `3m · 142k` on the spawn menu's session lines).
+    /// `statusUpdatedAt` (ms) is when Claude Code last changed `status` — for an idle
+    /// session, the end of its turn. The tokens are the last main-chain assistant
+    /// record's `usage` (input + cache read + cache write = the prompt it was sent),
+    /// read from the transcript's last 512 KB only; a record with no usage (a
+    /// `<synthetic>` one) is skipped. Either answer is nil when it cannot be read.
+    static func turnStats(pid: Int32) -> (idleSince: Date?, contextTokens: Int?) {
+        guard let (json, transcript) = sessionRecord(pid: pid) else { return (nil, nil) }
+        let idle = (json["statusUpdatedAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        return (idle, transcript.flatMap(contextTokens(transcript:)))
+    }
+
+    static func contextTokens(transcript: URL) -> Int? {
+        guard let handle = try? FileHandle(forReadingFrom: transcript) else { return nil }
+        defer { try? handle.close() }
+        let window: UInt64 = 512 * 1024
+        guard let end = try? handle.seekToEnd() else { return nil }
+        try? handle.seek(toOffset: end > window ? end - window : 0)
+        guard let data = try? handle.readToEnd() else { return nil }
+        let marker = Data(#""usage""#.utf8), assistant = Data(#""type":"assistant""#.utf8)
+        for line in data.split(separator: UInt8(ascii: "\n")).reversed()
+        where line.range(of: marker) != nil && line.range(of: assistant) != nil {
+            guard let record = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any],
+                  record["isSidechain"] as? Bool != true,
+                  let usage = (record["message"] as? [String: Any])?["usage"] as? [String: Any] else { continue }
+            let total = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
+                .reduce(0) { $0 + ((usage[$1] as? Int) ?? 0) }
+            if total > 0 { return total }
+        }
+        return nil
+    }
+
+    /// `~/.claude/sessions/<pid>.json`, parsed, and the transcript it names.
+    private static func sessionRecord(pid: Int32) -> (json: [String: Any], transcript: URL?)? {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let file = home.appendingPathComponent(".claude/sessions/\(pid).json")
+        guard let data = try? Data(contentsOf: file),
+              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
+        guard let id = json["sessionId"] as? String, let cwd = json["cwd"] as? String else { return (json, nil) }
+        let folder = String((cwd as NSString).standardizingPath.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        return (json, home.appendingPathComponent(".claude/projects")
+            .appendingPathComponent(folder).appendingPathComponent("\(id).jsonl"))
     }
 
     /// **What Claude Code itself says about the session on `pid`** — from
@@ -1547,16 +1595,9 @@ final class TerminalBinding {
     /// missing or unreadable answers *idle, never kamikazed* — the session is
     /// still offered, as it was before either question was asked.
     static func agentState(pid: Int32) -> (busy: Bool, kamikazed: Bool) {
-        let home = FileManager.default.homeDirectoryForCurrentUser
-        let file = home.appendingPathComponent(".claude/sessions/\(pid).json")
-        guard let data = try? Data(contentsOf: file),
-              let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return (false, false) }
+        guard let (json, transcript) = sessionRecord(pid: pid) else { return (false, false) }
         let busy = (json["status"] as? String) == "busy"
-        guard let id = json["sessionId"] as? String, let cwd = json["cwd"] as? String else { return (busy, false) }
-        let folder = String((cwd as NSString).standardizingPath.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
-        let transcript = home.appendingPathComponent(".claude/projects")
-            .appendingPathComponent(folder).appendingPathComponent("\(id).jsonl")
-        return (busy, sentKamikaze(transcript: transcript))
+        return (busy, transcript.map(sentKamikaze(transcript:)) ?? false)
     }
 
     /// **Whether a transcript holds a user prompt with `kamikaze` on a line of

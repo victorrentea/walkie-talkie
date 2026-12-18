@@ -42,6 +42,20 @@ final class ActiveTerminalsTests: XCTestCase {
         XCTAssertEqual(folder.last?.kamikazed, true)
     }
 
+    func testStatsSayIdleForAndContextCompactly() {
+        // 2026-12-18: `3m · 142k` beside the 🤲; a busy one has no idle time.
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-200), contextTokens: 142_400, now: now), "3m · 142k")
+        XCTAssertEqual(ActiveTerminals.stats(idleSince: nil, contextTokens: 1_234_000, now: now), "1.2M")
+        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-30), contextTokens: nil, now: now), "now")
+        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-7_300), contextTokens: 840, now: now), "2h · 840")
+        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-200_000), contextTokens: nil, now: now), "2d")
+        XCTAssertNil(ActiveTerminals.stats(idleSince: nil, contextTokens: nil, now: now))
+        var s = session("ttys009", "/Users/v/workspace/walkie-talkie")
+        s.contextTokens = 50_000
+        XCTAssertEqual(ActiveTerminals.items([s], boundTTY: nil).first?.stats, "50k")
+    }
+
     func testNoSessionsIsNoRows() {
         XCTAssertEqual(ActiveTerminals.items([], boundTTY: "ttys004"), [])
     }

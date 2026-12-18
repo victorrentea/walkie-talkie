@@ -47,6 +47,12 @@ enum ActiveTerminals {
         /// **Told `kamikaze`: it closes when its turn ends** — drawn as a 💀
         /// in the ⏳'s place (2026-11-19).
         var kamikazed: Bool = false
+        /// **When its last turn ended** — Claude Code's `statusUpdatedAt` in the
+        /// same `sessions/<pid>.json`, read only while it is not busy (2026-12-18).
+        var idleSince: Date? = nil
+        /// **The context it holds now, in tokens** — the last main-chain assistant
+        /// record's `usage` (input + cache read + cache write) (2026-12-18).
+        var contextTokens: Int? = nil
     }
 
     /// One submenu row, already decided.
@@ -59,6 +65,8 @@ enum ActiveTerminals {
         let bound: Bool
         var busy: Bool = false
         var kamikazed: Bool = false
+        /// `3m · 142k` — drawn dim beside the 🤲 (`stats`), nil when nothing is known.
+        var stats: String? = nil
     }
 
     /// **Sessions → rows.** The folder name alone when it is unique; when two
@@ -94,7 +102,9 @@ enum ActiveTerminals {
         sessions.indices
             .map { Item(tty: short(sessions[$0].tty), name: names[$0],
                         bound: short(sessions[$0].tty) == bound, busy: sessions[$0].busy,
-                        kamikazed: sessions[$0].kamikazed) }
+                        kamikazed: sessions[$0].kamikazed,
+                        stats: stats(idleSince: sessions[$0].idleSince,
+                                     contextTokens: sessions[$0].contextTokens)) }
             // **A 💀 line comes last** (2026-11-20, Victor: *"the Kamikaze line should
             // come always the last"*) — a session on its way out is the least likely pick.
             .sorted {
@@ -102,6 +112,34 @@ enum ActiveTerminals {
                 let order = $0.name.localizedStandardCompare($1.name)
                 return order == .orderedSame ? $0.tty < $1.tty : order == .orderedAscending
             }
+    }
+
+    // MARK: - Idle for, and how full (2026-12-18)
+
+    /// **`3m · 142k`: how long ago its last turn ended, and the context it holds**
+    /// (Victor, 2026-12-18: *"when's the last time they were active … the end of the
+    /// last turn … the token size … as compact as you can display them"*). A busy
+    /// session has no idle time — its ⏳ already says *now* — so it reads `142k` alone.
+    static func stats(idleSince: Date?, contextTokens: Int?, now: Date = Date()) -> String? {
+        let parts = [idleSince.map { ago($0, now: now) }, contextTokens.map(tokens)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// `now`, `7m`, `3h`, `2d` — minutes under an hour, hours under a day.
+    static func ago(_ date: Date, now: Date = Date()) -> String {
+        let s = max(0, now.timeIntervalSince(date))
+        if s < 60 { return "now" }
+        if s < 3600 { return "\(Int(s / 60))m" }
+        if s < 86_400 { return "\(Int(s / 3600))h" }
+        return "\(Int(s / 86_400))d"
+    }
+
+    /// `840`, `12k`, `142k`, `1.2M`.
+    static func tokens(_ n: Int) -> String {
+        if n < 1000 { return "\(n)" }
+        if n < 1_000_000 { return "\(Int((Double(n) / 1000).rounded()))k" }
+        let m = Double(n) / 1_000_000
+        return m < 10 ? String(format: "%.1fM", m) : "\(Int(m.rounded()))M"
     }
 
     // MARK: - Under the folder rows (2026-10-07)

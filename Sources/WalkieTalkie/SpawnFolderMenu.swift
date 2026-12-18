@@ -184,6 +184,9 @@ enum SpawnFolderMenu {
         /// whose window is gone, to be resumed (`claude --resume`) and given the
         /// sentence; `path` is its folder.
         var closed: RecentlyClosed.Session? = nil
+        /// **A session line's `3m · 142k`** (2026-12-18) — idle for, context held;
+        /// drawn dim, right-aligned against the 🤲 (`ActiveTerminals.stats`).
+        var stats: String? = nil
     }
 
     /// **The folder rows, in the order they are drawn**: the pinned ones,
@@ -296,6 +299,14 @@ enum SpawnFolderMenu {
     /// Terminal's own icon in front of a session row — *an existing running
     /// session* — and the gap after it.
     static let iconSize: CGFloat = 18
+    /// A session line's `3m · 142k` (2026-12-18): small, digits of one width, and
+    /// the gap between it and the name it follows.
+    static let statsFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    static let statsGap: CGFloat = 10
+    static func statsWidth(_ stats: String?) -> CGFloat {
+        guard let stats else { return 0 }
+        return ceil((stats as NSString).size(withAttributes: [.font: statsFont]).width) + statsGap
+    }
     static let iconGap: CGFloat = 6
     /// In front of every folder name: *a click here opens a new session*.
     static let sparkle = "✨ "
@@ -515,7 +526,7 @@ enum SpawnFolderMenu {
 
     private static func choice(_ item: ActiveTerminals.Item) -> Choice {
         Choice(name: item.name, path: "", tty: item.tty, bound: item.bound, busy: item.busy,
-               kamikazed: item.kamikazed)
+               kamikazed: item.kamikazed, stats: item.stats)
     }
 
     /// Look for the running sessions off the main thread and hand them to
@@ -768,11 +779,13 @@ enum SpawnFolderMenu {
         let folderWidth = all
             .map { ((sparkle + $0.name) as NSString).size(withAttributes: [.font: rowFont]).width }
             .max() ?? 0
+        // The `3m · 142k` beside the 🤲 is not counted against `maxNameWidth`: a
+        // long title truncates, the stats never do.
         let sessionWidth = sessions
-            .map { (sessionText($0) as NSString).size(withAttributes: [.font: sessionFont]).width
-                   + sessionIndent + checkGutter + iconSize + iconGap }
+            .map { min(maxNameWidth, (sessionText($0) as NSString).size(withAttributes: [.font: sessionFont]).width
+                   + sessionIndent + checkGutter + iconSize + iconGap) + statsWidth($0.stats) }
             .max() ?? 0
-        let widest = min(maxNameWidth, max(folderWidth, sessionWidth))
+        let widest = max(min(maxNameWidth, folderWidth), sessionWidth)
         let headerWidth = (header as NSString).size(withAttributes: [.font: headerFont]).width
         // **Measured for its longest label**, so the answer arriving
         // (`fillActive`) rewrites the row without resizing the panel under the
@@ -1702,8 +1715,20 @@ final class FolderRow: NSView {
                                       attributes: [.font: font, .foregroundColor: ink,
                                                    .paragraphStyle: style])
         let size = text.size()
-        let width = bounds.width - x - SpawnFolderMenu.rowInset
+        var width = bounds.width - x - SpawnFolderMenu.rowInset
             - (choice.tty == nil ? SpawnFolderMenu.starSize : raises ? SpawnFolderMenu.starSize + SpawnFolderMenu.starGap : 0)
+        // **`3m · 142k`, dim, right-aligned against the 🤲** (2026-12-18, Victor:
+        // *"right next to the hands … the end of the last turn … the token size …
+        // as compact as you can"*); the name gives up its width, never the stats.
+        if raises, let stats = choice.stats {
+            let dim = lit ? NSColor.white.withAlphaComponent(0.75) : NSColor.secondaryLabelColor
+            let label = NSAttributedString(string: stats, attributes: [.font: SpawnFolderMenu.statsFont,
+                                                                        .foregroundColor: dim])
+            let w = label.size().width
+            let right = bounds.width - SpawnFolderMenu.rowInset - SpawnFolderMenu.starSize - 5 - 4
+            label.draw(at: NSPoint(x: right - w, y: (bounds.height - label.size().height) / 2))
+            width = right - w - SpawnFolderMenu.statsGap - x
+        }
         text.draw(with: NSRect(x: x, y: (bounds.height - size.height) / 2,
                                width: width, height: size.height),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
