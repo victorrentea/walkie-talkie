@@ -65,8 +65,11 @@ enum ActiveTerminals {
         let bound: Bool
         var busy: Bool = false
         var kamikazed: Bool = false
-        /// `3m · 142k` — drawn dim beside the 🤲 (`stats`), nil when nothing is known.
-        var stats: String? = nil
+        /// When its last turn ended — `3m` left of the terminal icon; nil while busy
+        /// (the ball) or unknown.
+        var idleSince: Date? = nil
+        /// The context it holds, in tokens — `142k` beside the 🤲, coloured by `heat`.
+        var contextTokens: Int? = nil
     }
 
     /// **Sessions → rows.** The folder name alone when it is unique; when two
@@ -103,8 +106,8 @@ enum ActiveTerminals {
             .map { Item(tty: short(sessions[$0].tty), name: names[$0],
                         bound: short(sessions[$0].tty) == bound, busy: sessions[$0].busy,
                         kamikazed: sessions[$0].kamikazed,
-                        stats: stats(idleSince: sessions[$0].idleSince,
-                                     contextTokens: sessions[$0].contextTokens)) }
+                        idleSince: sessions[$0].busy ? nil : sessions[$0].idleSince,
+                        contextTokens: sessions[$0].contextTokens) }
             // **A 💀 line comes last** (2026-11-20, Victor: *"the Kamikaze line should
             // come always the last"*) — a session on its way out is the least likely pick.
             .sorted {
@@ -116,14 +119,11 @@ enum ActiveTerminals {
 
     // MARK: - Idle for, and how full (2026-12-18)
 
-    /// **`3m · 142k`: how long ago its last turn ended, and the context it holds**
-    /// (Victor, 2026-12-18: *"when's the last time they were active … the end of the
-    /// last turn … the token size … as compact as you can display them"*). A busy
-    /// session has no idle time — its ⏳ already says *now* — so it reads `142k` alone.
-    static func stats(idleSince: Date?, contextTokens: Int?, now: Date = Date()) -> String? {
-        let parts = [idleSince.map { ago($0, now: now) }, contextTokens.map(tokens)].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
+    // How long ago its last turn ended — left of the terminal icon, a rocking
+    // half-full ball instead while it works — and the context it holds, beside
+    // the 🤲 (Victor, 2026-12-18: *"when's the last time they were active … the
+    // token size … as compact as you can"*, then *"timpul în stânga iconiței de
+    // terminal … sau … bila pe jumate plină animată stg-dr"*).
 
     /// `now`, `7m`, `3h`, `2d` — minutes under an hour, hours under a day.
     static func ago(_ date: Date, now: Date = Date()) -> String {
@@ -133,6 +133,14 @@ enum ActiveTerminals {
         if s < 86_400 { return "\(Int(s / 3600))h" }
         return "\(Int(s / 86_400))d"
     }
+
+    /// **How full: 0 dim, 1 orange past 200k, 2 red past 500k** (2026-12-18, Victor:
+    /// *"tokenii să fie portocalii peste 200k și roșii peste 500k"*).
+    static func heat(_ tokens: Int) -> Int { tokens > 500_000 ? 2 : tokens > 200_000 ? 1 : 0 }
+
+    /// **How fresh: 2 red under 15 min, 1 orange under an hour, 0 grey** (2026-12-18,
+    /// Victor: *"timpul să fie portocaliu < 1h și roșu < 15m, altfel gri"*).
+    static func idleHeat(_ seconds: TimeInterval) -> Int { seconds < 900 ? 2 : seconds < 3600 ? 1 : 0 }
 
     /// `840`, `12k`, `142k`, `1.2M`.
     static func tokens(_ n: Int) -> String {

@@ -184,9 +184,12 @@ enum SpawnFolderMenu {
         /// whose window is gone, to be resumed (`claude --resume`) and given the
         /// sentence; `path` is its folder.
         var closed: RecentlyClosed.Session? = nil
-        /// **A session line's `3m · 142k`** (2026-12-18) — idle for, context held;
-        /// drawn dim, right-aligned against the 🤲 (`ActiveTerminals.stats`).
-        var stats: String? = nil
+        /// **A session line's `3m`** (2026-12-18) — idle since, left of the terminal
+        /// icon; nil while busy (the rocking ball is drawn there) or unknown.
+        var idleSince: Date? = nil
+        /// **…and its context, `142k`**, right-aligned against the 🤲, orange past
+        /// 200k, red past 500k (`ActiveTerminals.heat`).
+        var contextTokens: Int? = nil
     }
 
     /// **The folder rows, in the order they are drawn**: the pinned ones,
@@ -299,14 +302,21 @@ enum SpawnFolderMenu {
     /// Terminal's own icon in front of a session row — *an existing running
     /// session* — and the gap after it.
     static let iconSize: CGFloat = 18
-    /// A session line's `3m · 142k` (2026-12-18): small, digits of one width, and
-    /// the gap between it and the name it follows.
+    /// A session line's `3m` and `142k` (2026-12-18): small, digits of one width.
     static let statsFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    /// The gap between the name and the `142k` that follows it.
     static let statsGap: CGFloat = 10
-    static func statsWidth(_ stats: String?) -> CGFloat {
-        guard let stats else { return 0 }
-        return ceil((stats as NSString).size(withAttributes: [.font: statsFont]).width) + statsGap
+    static func contextWidth(_ tokens: Int?) -> CGFloat {
+        guard let tokens else { return 0 }
+        return ceil((ActiveTerminals.tokens(tokens) as NSString).size(withAttributes: [.font: statsFont]).width) + statsGap
     }
+    /// The idle column left of the terminal icon — as wide as its widest label
+    /// (`now`, `59m`, `23h`, in the semibold of a fresh one), the `3m` right-aligned
+    /// in it, the rocking ball centred — then a gap.
+    static let idleColumn: CGFloat = ["now", "59m", "23h"]
+        .map { ceil(($0 as NSString).size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)]).width) }
+        .max() ?? 24
+    static let idleGap: CGFloat = 5
     static let iconGap: CGFloat = 6
     /// In front of every folder name: *a click here opens a new session*.
     static let sparkle = "✨ "
@@ -526,7 +536,7 @@ enum SpawnFolderMenu {
 
     private static func choice(_ item: ActiveTerminals.Item) -> Choice {
         Choice(name: item.name, path: "", tty: item.tty, bound: item.bound, busy: item.busy,
-               kamikazed: item.kamikazed, stats: item.stats)
+               kamikazed: item.kamikazed, idleSince: item.idleSince, contextTokens: item.contextTokens)
     }
 
     /// Look for the running sessions off the main thread and hand them to
@@ -783,7 +793,8 @@ enum SpawnFolderMenu {
         // long title truncates, the stats never do.
         let sessionWidth = sessions
             .map { min(maxNameWidth, (sessionText($0) as NSString).size(withAttributes: [.font: sessionFont]).width
-                   + sessionIndent + checkGutter + iconSize + iconGap) + statsWidth($0.stats) }
+                   + sessionIndent + checkGutter + idleColumn + idleGap + iconSize + iconGap)
+                   + contextWidth($0.contextTokens) }
             .max() ?? 0
         let widest = max(min(maxNameWidth, folderWidth), sessionWidth)
         let headerWidth = (header as NSString).size(withAttributes: [.font: headerFont]).width
@@ -1113,7 +1124,8 @@ enum SpawnFolderMenu {
         // used to replace the hourglass (2026-11-19), which made a kamikaze still
         // working look exactly like one already done and about to close. The
         // skull is ☠️, the glyph of the reply pop-up's kill button, not 💀.
-        (choice.kamikazed ? "☠️ " : "") + (choice.busy ? "⏳ " : "") + choice.name
+        // The ⏳ is the rocking ball left of the terminal icon since 2026-12-18.
+        (choice.kamikazed ? "☠️ " : "") + choice.name
     }
 
     /// The submenu's rows: the live sessions, or one dimmed `Looking…` while
@@ -1683,6 +1695,28 @@ final class FolderRow: NSView {
                 tick.draw(at: NSPoint(x: x, y: (bounds.height - tick.size().height) / 2))
             }
             x += SpawnFolderMenu.checkGutter
+            // **Idle for, left of the terminal icon — or, working, a half-full ball
+            // rocking left–right** (2026-12-18, Victor: *"în stânga rândului timpul de
+            // când sunt inactive / sau clepsidra dacă acum rulează (ideal … bila pe
+            // jumate plină animată stg-dr)"*).
+            if !choice.tty!.isEmpty {
+                let col = NSRect(x: x, y: 0, width: SpawnFolderMenu.idleColumn, height: bounds.height)
+                let dim = lit ? NSColor.white.withAlphaComponent(0.75) : NSColor.secondaryLabelColor
+                if choice.busy {
+                    Self.drawBall(in: col, ink: lit ? .white : .labelColor)
+                } else if let since = choice.idleSince {
+                    // Red under 15 min, orange under an hour, grey past it.
+                    let heat = ActiveTerminals.idleHeat(Date().timeIntervalSince(since))
+                    let label = NSAttributedString(
+                        string: ActiveTerminals.ago(since),
+                        attributes: [.font: heat > 0 ? NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+                                                     : SpawnFolderMenu.statsFont,
+                                     .foregroundColor: [dim, NSColor.systemOrange, NSColor.systemRed][heat]])
+                    let s = label.size()
+                    label.draw(at: NSPoint(x: col.maxX - s.width, y: (bounds.height - s.height) / 2))
+                }
+                x += SpawnFolderMenu.idleColumn + SpawnFolderMenu.idleGap
+            }
             // **Terminal's icon: an existing, running session** (2026-10-07),
             // against the ✨ of the folder rows, which open a new one.
             if !choice.tty!.isEmpty, let icon = Self.terminalIcon {
@@ -1717,13 +1751,17 @@ final class FolderRow: NSView {
         let size = text.size()
         var width = bounds.width - x - SpawnFolderMenu.rowInset
             - (choice.tty == nil ? SpawnFolderMenu.starSize : raises ? SpawnFolderMenu.starSize + SpawnFolderMenu.starGap : 0)
-        // **`3m · 142k`, dim, right-aligned against the 🤲** (2026-12-18, Victor:
-        // *"right next to the hands … the end of the last turn … the token size …
-        // as compact as you can"*); the name gives up its width, never the stats.
-        if raises, let stats = choice.stats {
+        // **`142k`, right-aligned against the 🤲** (2026-12-18, Victor: *"right next to
+        // the hands … the token size … as compact as you can"*); dim, **orange past
+        // 200k, red past 500k** (*"portocalii peste 200k și roșii peste 500k"*). The
+        // name gives up its width, never the count.
+        if raises, let tokens = choice.contextTokens {
             let dim = lit ? NSColor.white.withAlphaComponent(0.75) : NSColor.secondaryLabelColor
-            let label = NSAttributedString(string: stats, attributes: [.font: SpawnFolderMenu.statsFont,
-                                                                        .foregroundColor: dim])
+            let ink = [dim, NSColor.systemOrange, NSColor.systemRed][ActiveTerminals.heat(tokens)]
+            let font = ActiveTerminals.heat(tokens) > 0
+                ? NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold) : SpawnFolderMenu.statsFont
+            let label = NSAttributedString(string: ActiveTerminals.tokens(tokens),
+                                           attributes: [.font: font, .foregroundColor: ink])
             let w = label.size().width
             let right = bounds.width - SpawnFolderMenu.rowInset - SpawnFolderMenu.starSize - 5 - 4
             label.draw(at: NSPoint(x: right - w, y: (bounds.height - label.size().height) / 2))
@@ -1732,6 +1770,36 @@ final class FolderRow: NSView {
         text.draw(with: NSRect(x: x, y: (bounds.height - size.height) / 2,
                                width: width, height: size.height),
                   options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+
+    /// **The half-full ball, its fill rocking left ↔ right** — Claude Code's own
+    /// ◐ / ◑ working mark, set in motion: a ring, and inside it a half-disc band
+    /// sliding from the left half to the right half and back every 1.4 s.
+    static func drawBall(in column: NSRect, ink: NSColor, at time: CFTimeInterval = CACurrentMediaTime()) {
+        let d: CGFloat = 11
+        let ball = NSRect(x: column.midX - d / 2, y: column.midY - d / 2, width: d, height: d)
+        let phase = (1 - cos(2 * .pi * time / 1.4)) / 2
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(ovalIn: ball).addClip()
+        ink.setFill()
+        NSRect(x: ball.minX + phase * d / 2, y: ball.minY, width: d / 2, height: d).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        let ring = NSBezierPath(ovalIn: ball.insetBy(dx: 0.6, dy: 0.6))
+        ring.lineWidth = 1.2
+        ink.setStroke()
+        ring.stroke()
+    }
+
+    /// A working line redraws its ball ~30×/s while it is on screen.
+    private var ballTimer: Timer?
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        ballTimer?.invalidate()
+        ballTimer = nil
+        guard window != nil, choice.busy, !(choice.tty ?? "").isEmpty else { return }
+        let t = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.needsDisplay = true }
+        RunLoop.main.add(t, forMode: .common)
+        ballTimer = t
     }
 
     /// Terminal.app's own icon, drawn once — what a session row stands behind.

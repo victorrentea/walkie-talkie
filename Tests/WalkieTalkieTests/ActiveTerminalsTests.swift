@@ -22,11 +22,12 @@ final class ActiveTerminalsTests: XCTestCase {
     }
 
     func testAKamikazeStillWorkingWearsBothSkullAndHourglass() {
-        // 2026-11-28: ☠️ and ⏳ side by side; the skull no longer hides the hourglass.
+        // 2026-11-28: ☠️ and ⏳ side by side; since 2026-12-18 the ⏳ is the rocking ball
+        // left of the terminal icon, so the name carries the ☠️ alone.
         let both = SpawnFolderMenu.Choice(name: "petclinic", path: "", busy: true, kamikazed: true)
-        XCTAssertEqual(SpawnFolderMenu.sessionText(both), "☠️ ⏳ petclinic")
+        XCTAssertEqual(SpawnFolderMenu.sessionText(both), "☠️ petclinic")
         XCTAssertEqual(SpawnFolderMenu.sessionText(.init(name: "a", path: "", kamikazed: true)), "☠️ a")
-        XCTAssertEqual(SpawnFolderMenu.sessionText(.init(name: "a", path: "", busy: true)), "⏳ a")
+        XCTAssertEqual(SpawnFolderMenu.sessionText(.init(name: "a", path: "", busy: true)), "a")
         XCTAssertEqual(SpawnFolderMenu.sessionText(.init(name: "a", path: "")), "a")
     }
 
@@ -45,15 +46,22 @@ final class ActiveTerminalsTests: XCTestCase {
     func testStatsSayIdleForAndContextCompactly() {
         // 2026-12-18: `3m · 142k` beside the 🤲; a busy one has no idle time.
         let now = Date(timeIntervalSince1970: 1_000_000)
-        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-200), contextTokens: 142_400, now: now), "3m · 142k")
-        XCTAssertEqual(ActiveTerminals.stats(idleSince: nil, contextTokens: 1_234_000, now: now), "1.2M")
-        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-30), contextTokens: nil, now: now), "now")
-        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-7_300), contextTokens: 840, now: now), "2h · 840")
-        XCTAssertEqual(ActiveTerminals.stats(idleSince: now.addingTimeInterval(-200_000), contextTokens: nil, now: now), "2d")
-        XCTAssertNil(ActiveTerminals.stats(idleSince: nil, contextTokens: nil, now: now))
+        XCTAssertEqual(ActiveTerminals.ago(now.addingTimeInterval(-200), now: now), "3m")
+        XCTAssertEqual(ActiveTerminals.ago(now.addingTimeInterval(-30), now: now), "now")
+        XCTAssertEqual(ActiveTerminals.ago(now.addingTimeInterval(-7_300), now: now), "2h")
+        XCTAssertEqual(ActiveTerminals.ago(now.addingTimeInterval(-200_000), now: now), "2d")
+        XCTAssertEqual(ActiveTerminals.tokens(142_400), "142k")
+        XCTAssertEqual(ActiveTerminals.tokens(1_234_000), "1.2M")
+        XCTAssertEqual(ActiveTerminals.tokens(840), "840")
         var s = session("ttys009", "/Users/v/workspace/walkie-talkie")
         s.contextTokens = 50_000
-        XCTAssertEqual(ActiveTerminals.items([s], boundTTY: nil).first?.stats, "50k")
+        s.idleSince = Date().addingTimeInterval(-600)
+        XCTAssertEqual(ActiveTerminals.items([s], boundTTY: nil).first?.contextTokens, 50_000)
+        XCTAssertEqual([150_000, 200_001, 500_001].map(ActiveTerminals.heat), [0, 1, 2])
+        XCTAssertNotNil(ActiveTerminals.items([s], boundTTY: nil).first?.idleSince)
+        XCTAssertEqual([60, 1000, 4000].map(ActiveTerminals.idleHeat), [2, 1, 0])
+        s.busy = true   // working: the ball, no idle time
+        XCTAssertNil(ActiveTerminals.items([s], boundTTY: nil).first?.idleSince)
     }
 
     func testNoSessionsIsNoRows() {

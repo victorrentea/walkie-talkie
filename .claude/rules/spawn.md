@@ -181,12 +181,17 @@ have stars, *"un pătrat cu colțuri rotunjite, care să mi-l aducă în față 
   `RaiseButton.grey` (`ProjectIcons.grey` of the glyph) at 0.5, 0.75 on a lit line; its colours at
   full opacity only on its own hover, on the pill.
 
-- **`3m · 142k` beside the 🤲: idle for, context held** (2026-12-18, Victor: *"when's the last time they
-  were active … the end of the last turn … the token size … as compact as you can"*). Dim, 12 pt
-  monospaced digits, right-aligned against the 🤲; the name truncates, the stats never do (not counted
-  in `maxNameWidth`). Idle = `statusUpdatedAt` of `sessions/<pid>.json`, only when not busy (the ⏳
-  says *now*); tokens = the last main-chain assistant `usage` (input + cache read + cache write) in
-  the transcript's last 512 KB (`TerminalBinding.turnStats`). Format: `ActiveTerminals.stats`.
+- **Idle time left of the terminal icon, context right against the 🤲** (2026-12-18, Victor: *"when's
+  the last time they were active … the token size … as compact as you can"*, then *"timpul în stânga
+  iconiței de terminal … sau … bila pe jumate plină animată stg-dr"*, *"tokenii portocalii peste 200k
+  și roșii peste 500k"*, *"timpul portocaliu < 1h și roșu < 15m, altfel gri"*). `now` / `7m` / `3h` /
+  `2d` (`ActiveTerminals.ago`) in a fixed column (`idleColumn`), red < 15 min, orange < 1 h, grey past
+  (`idleHeat`); **a busy session has no time: a half-full ball whose fill rocks left ↔ right every 1.4 s
+  (`FolderRow.drawBall`, 30 Hz while on screen) — the ⏳ in the name is gone**. Tokens `142k` / `1.2M`
+  (`tokens`), grey, orange > 200k, red > 500k (`heat`), never truncated (not in `maxNameWidth`).
+  Idle = `statusUpdatedAt` of `sessions/<pid>.json`, only when not busy; tokens = the last main-chain
+  assistant `usage` (input + cache read + cache write) in the transcript's last 512 KB
+  (`TerminalBinding.turnStats`).
 
 ## Active terminals — the last row (the first until 2026-11-03) (2026-09-23 → 2026-11-20, removed)
 
@@ -299,7 +304,7 @@ session to be active right now"*.
   right. So there are no more sub menus … leave Active Terminals … this extra space in front allows
   you also space to put the checkbox"*) — supersedes the chevron-and-submenu below. Each session is
   a `FolderRow` with `indent` (`sessionIndent` 8 pt), `sessionFont` 15 pt, `sessionHeight` 24 pt,
-  under its folder: the ✓ in the indent, Terminal's icon, ⏳ when busy, the name; no star. A click
+  under its folder: the ✓ in the indent, the idle time or the rocking ball (2026-12-18; a ⏳ until then), Terminal's icon, the name; no star. A click
   binds it (`redirectSpawn`), exactly as an *Active Terminals* pick. The folder row's click still
   opens a new session. **Only *Active Terminals* keeps a submenu.**
 - ~~**Drawn from the first frame: the last opening's sessions**~~ (→ 2026-11-20, the ghost below).
@@ -324,7 +329,7 @@ session to be active right now"*.
   `regroup()` runs when the sessions land and after a star. Folder submenus name the task from the
   tab title, else the subfolder, else the folder, `· tty` on a tie (`folderItems`).
 - **Folder rows wear ✨ in front of the name (*opens a new session*); session rows wear Terminal's
-  icon (*a running session*) after the ✓ column, and ⏳ when busy.**
+  icon (*a running session*) after the ✓ column, and the rocking ball when busy (⏳ until 2026-12-18).**
 - **Busy and kamikaze come from Claude Code's own `~/.claude/sessions/<pid>.json`** (`status`,
   `sessionId`, `cwd`; `TerminalBinding.agentState`) — the pid is the one owning `.last-<pid>`.
   **A session any of whose user prompts has `kamikaze` on a line of its own is offered nowhere**
